@@ -25,7 +25,7 @@ before(async () => {
     create function realtime.topic() returns text language sql stable as
       $$ select current_setting('realtime.topic', true) $$;
   `);
-  for (const migration of ['20261121000100_first_space.sql', '20261121000200_room_style.sql', '20261121000300_couple_onboarding.sql', '20261126000200_six_digit_invitation_codes.sql', '20261127000100_onboarding_while_waiting.sql', '20261127000200_avatar_customization.sql', '20261127000300_task_backlog_details.sql', '20261127000400_expenses.sql', '20261127000500_live_room_presence.sql', '20261128000100_courier_role_avatar.sql', '20261128000200_courier_work.sql', '20261128000300_self_deletion.sql', '20261128000400_vehicle_odometer.sql', '20261128000500_partner_courier_logging.sql', '20261128000600_miss_you_signals.sql', '20261128000700_room_furniture.sql']) {
+  for (const migration of ['20261121000100_first_space.sql', '20261121000200_room_style.sql', '20261121000300_couple_onboarding.sql', '20261126000200_six_digit_invitation_codes.sql', '20261127000100_onboarding_while_waiting.sql', '20261127000200_avatar_customization.sql', '20261127000300_task_backlog_details.sql', '20261127000400_expenses.sql', '20261127000500_live_room_presence.sql', '20261128000100_courier_role_avatar.sql', '20261128000200_courier_work.sql', '20261128000300_self_deletion.sql', '20261128000400_vehicle_odometer.sql', '20261128000500_partner_courier_logging.sql', '20261128000600_miss_you_signals.sql', '20261128000700_room_furniture.sql', '20261129000100_rinde_ruc.sql']) {
     await db.exec(await readFile('supabase/migrations/' + migration, 'utf8'));
   }
   await db.exec(`
@@ -238,6 +238,33 @@ test('la pareja registra cobros y gastos sólo con permiso y en jornada activa',
   await as(a, 'update courier_accounts set allow_partner_logging = true where user_id = $1', [a]);
   assert.equal((await value(b, 'select courier_partner_context()')).shift, null);
   await assert.rejects(as(b, "select courier_partner_add_receipt($1, 10, 'cash')", [shift]), /Active shift unavailable/);
+});
+
+test('el RUC del perfil identifica gastos y conserva el valor usado', async () => {
+  const category = await value(a, "select id from courier_categories where name = 'Comida de trabajo'");
+  assert.equal(await value(b, 'update courier_accounts set ruc = $1 where user_id = $2 returning ruc', ['12345678901', a]), undefined);
+  await assert.rejects(as(a, 'update courier_accounts set ruc = $1 where user_id = $2', ['123', a]), /check constraint/);
+  await assert.rejects(as(a, `insert into courier_expenses(user_id,category_id,amount,description,paid_with_ruc)
+    values ($1,$2,10,'Peaje RUC',true)`, [a, category]), /Configure your RUC first/);
+  await as(a, 'update courier_accounts set ruc = $1 where user_id = $2', ['12345678901', a]);
+  const expense = await value(a, `insert into courier_expenses(user_id,category_id,amount,description,paid_with_ruc)
+    values ($1,$2,10,'Peaje RUC',true) returning id`, [a, category]);
+  assert.equal(await value(a, 'select ruc from courier_expenses where id = $1', [expense]), '12345678901');
+  await as(a, 'update courier_accounts set ruc = $1 where user_id = $2', ['10987654321', a]);
+  assert.equal(await value(a, 'select ruc from courier_expenses where id = $1', [expense]), '12345678901');
+  await as(a, 'update courier_expenses set amount = 12, paid_with_ruc = true where id = $1', [expense]);
+  assert.equal(await value(a, 'select ruc from courier_expenses where id = $1', [expense]), '12345678901');
+  await as(a, 'update courier_expenses set paid_with_ruc = false where id = $1', [expense]);
+  assert.equal(await value(a, 'select ruc from courier_expenses where id = $1', [expense]), null);
+});
+
+test('una plataforma sin historial se elimina y otra con jornadas se conserva', async () => {
+  const unused = await value(a, "insert into courier_platforms(user_id,name) values ($1,'Sin uso') returning id", [a]);
+  assert.equal(await value(a, 'delete from courier_platforms where id = $1 returning id', [unused]), unused);
+  const used = await value(a, "select id from courier_platforms where name = 'PedidosYa'");
+  await assert.rejects(as(a, 'delete from courier_platforms where id = $1', [used]), /foreign key constraint/);
+  assert.equal(await value(a, 'update courier_platforms set active = false where id = $1 returning active', [used]), false);
+  await as(a, 'update courier_platforms set active = true where id = $1', [used]);
 });
 
 test('Te extraño llega sólo a la pareja, persiste y limita envíos repetidos', async () => {

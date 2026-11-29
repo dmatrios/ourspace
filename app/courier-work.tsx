@@ -9,16 +9,22 @@ import { connect } from '../lib/supabase';
 import { allRows } from '../lib/supabase-pages';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
-type Account = { user_id: string; enabled: boolean; allow_partner_logging: boolean; display_name: string | null; earning_mode: 'daily' | 'shift'; weekly_goal: string | null };
+type Account = { user_id: string; enabled: boolean; allow_partner_logging: boolean; display_name: string | null; earning_mode: 'daily' | 'shift'; weekly_goal: string | null; ruc: string | null };
 type Platform = { id: string; name: string; active: boolean; cash_limit: string | null };
 type Vehicle = { name: string; odometer_km: string | null };
 type Shift = { id: string; platform_id: string; status: 'active' | 'paused' | 'completed'; started_at: string; ended_at: string | null;
   odometer_start: string | null; odometer_end: string | null; opening_cash: string; cash_counted: string | null };
 type Pause = { id: string; shift_id: string; started_at: string; ended_at: string | null;
   odometer_pause: string | null; odometer_resume: string | null };
-type ShiftSummary = { gross: number; receipts: number; cashReceipts: number; cashSpent: number; expenses: number; fuel: number };
+type ShiftMovement = { id: string; kind: 'Cobro' | 'Gasto' | 'Combustible'; amount: string;
+  occurred_at: string; description: string; payment_method: string | null };
+type UnlinkedReceipt = { id: string; amount: string; occurred_at: string; description: string; payment_method: string };
+type ShiftSummary = { gross: number; receipts: number; cashReceipts: number; cashSpent: number;
+  expenses: number; fuel: number; earningCount: number; dailyEarning: boolean;
+  movements: ShiftMovement[]; unlinked: UnlinkedReceipt[] };
 const currency = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' });
 const dateTime = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima' });
+const paymentLabels: Record<string, string> = { cash: 'Efectivo', yape: 'Yape', plin: 'Plin', card: 'Tarjeta' };
 
 function money(value: string | number | null) { return currency.format(Number(value ?? 0)); }
 function cents(value: string | number | null) {
@@ -42,16 +48,20 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [section, setSection] = useState<'jornadas' | 'finanzas' | 'reportes' | 'ajustes'>('jornadas');
+  const [financeEntry, setFinanceEntry] = useState<'earnings' | 'receipts' | 'expenses' | 'fuel'>('earnings');
   const [startPlatform, setStartPlatform] = useState('');
   const [earningMode, setEarningMode] = useState('daily');
+  const [vehicleName, setVehicleName] = useState('');
   const [pauseOdometer, setPauseOdometer] = useState('');
   const [summaryId, setSummaryId] = useState<string | null>(null);
+  const [closeFlowId, setCloseFlowId] = useState<string | null>(null);
+  const [clockNow, setClockNow] = useState(() => Date.now());
   const [summary, setSummary] = useState<ShiftSummary | null>(null);
   const [summaryReload, setSummaryReload] = useState(0);
 
   const refresh = useCallback(async () => {
     const [profile, available, transport, history, breaks] = await Promise.all([
-      client.from('courier_accounts').select('user_id,enabled,allow_partner_logging,display_name,earning_mode,weekly_goal').eq('user_id', userId).maybeSingle(),
+      client.from('courier_accounts').select('user_id,enabled,allow_partner_logging,display_name,earning_mode,weekly_goal,ruc').eq('user_id', userId).maybeSingle(),
       allRows<Platform>(client, 'courier_platforms', 'id,name,active,cash_limit'),
       client.from('courier_vehicles').select('name,odometer_km').eq('user_id', userId).maybeSingle(),
       allRows<Shift>(client, 'courier_shifts', 'id,platform_id,status,started_at,ended_at,odometer_start,odometer_end,opening_cash,cash_counted'),
@@ -61,6 +71,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
     if (error) throw error;
     setAccount(profile.data); setEarningMode(profile.data?.earning_mode ?? 'daily');
     setPlatforms(available.sort((a, b) => a.name.localeCompare(b.name))); setVehicle(transport.data);
+    setVehicleName((current) => current || transport.data?.name || '');
     setShifts(history.sort((a, b) => b.started_at.localeCompare(a.started_at)));
     setPauses(breaks.sort((a, b) => b.started_at.localeCompare(a.started_at))); setLoaded(true);
   }, [client, userId]);
@@ -74,16 +85,28 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
   }, [refresh]);
 
   useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
     if (!summaryId) return;
     let active = true;
     const load = async () => {
-      const [earnings, receipts, expenses, fuel] = await Promise.all([
+      const shift = shifts.find((item) => item.id === summaryId);
+      if (!shift) return;
+      const day = localDateTime(shift.started_at).slice(0, 10);
+      const [earnings, daily, receipts, expenses, fuel, unlinked] = await Promise.all([
         client.from('courier_earnings').select('reported_amount,tips,bonuses,tips_included,bonuses_included').eq('shift_id', summaryId),
-        client.from('courier_receipts').select('amount,payment_method').eq('shift_id', summaryId),
-        client.from('courier_expenses').select('amount,payment_method').eq('shift_id', summaryId),
-        client.from('courier_fuel').select('amount,payment_method').eq('shift_id', summaryId),
+        client.from('courier_earnings').select('id').eq('platform_id', shift.platform_id).eq('earned_on', day).eq('mode', 'daily'),
+        client.from('courier_receipts').select('id,amount,payment_method,description,occurred_at').eq('shift_id', summaryId),
+        client.from('courier_expenses').select('id,amount,payment_method,description,occurred_at').eq('shift_id', summaryId),
+        client.from('courier_fuel').select('id,amount,payment_method,notes,occurred_at').eq('shift_id', summaryId),
+        client.from('courier_receipts').select('id,amount,payment_method,description,occurred_at')
+          .eq('platform_id', shift.platform_id).is('shift_id', null)
+          .gte('occurred_at', shift.started_at).lte('occurred_at', shift.ended_at ?? new Date().toISOString()),
       ]);
-      if (!active || earnings.error || receipts.error || expenses.error || fuel.error) return;
+      if (!active || earnings.error || daily.error || receipts.error || expenses.error || fuel.error || unlinked.error) return;
       const gross = (earnings.data ?? []).reduce((sum, item) => sum + cents(item.reported_amount) +
         (item.tips_included ? 0 : cents(item.tips)) + (item.bonuses_included ? 0 : cents(item.bonuses)), 0);
       const receiptTotal = (receipts.data ?? []).reduce((sum, item) => sum + cents(item.amount), 0);
@@ -91,13 +114,23 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
         .reduce((sum, item) => sum + cents(item.amount), 0);
       const cashSpent = [...(expenses.data ?? []), ...(fuel.data ?? [])].filter((item) => item.payment_method === 'cash')
         .reduce((sum, item) => sum + cents(item.amount), 0);
+      const movements: ShiftMovement[] = [
+        ...(receipts.data ?? []).map((item) => ({ id: item.id, kind: 'Cobro' as const, amount: item.amount,
+          payment_method: item.payment_method, occurred_at: item.occurred_at, description: item.description })),
+        ...(expenses.data ?? []).map((item) => ({ id: item.id, kind: 'Gasto' as const, amount: item.amount,
+          payment_method: item.payment_method, occurred_at: item.occurred_at, description: item.description })),
+        ...(fuel.data ?? []).map((item) => ({ id: item.id, kind: 'Combustible' as const, amount: item.amount,
+          payment_method: item.payment_method, occurred_at: item.occurred_at, description: item.notes })),
+      ].sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
       setSummary({ gross, receipts: receiptTotal, cashReceipts, cashSpent,
         expenses: (expenses.data ?? []).reduce((sum, item) => sum + cents(item.amount), 0),
-        fuel: (fuel.data ?? []).reduce((sum, item) => sum + cents(item.amount), 0) });
+        fuel: (fuel.data ?? []).reduce((sum, item) => sum + cents(item.amount), 0),
+        earningCount: earnings.data?.length ?? 0, dailyEarning: Boolean(daily.data?.length),
+        movements, unlinked: unlinked.data ?? [] });
     };
     void load();
     return () => { active = false; };
-  }, [client, summaryId, summaryReload]);
+  }, [client, shifts, summaryId, summaryReload]);
 
   async function act(operation: () => Promise<void>, success: string) {
     setBusy(true); setMessage('');
@@ -128,6 +161,15 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
     }, 'Preferencias guardadas.');
   }
 
+  function saveRuc(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = String(new FormData(event.currentTarget).get('ruc') ?? '').trim();
+    if (value && !/^\d{11}$/.test(value)) { setMessage('El RUC debe tener exactamente 11 dígitos.'); return; }
+    void act(async () => { const { error } = await client.from('courier_accounts')
+      .update({ ruc: value || null }).eq('user_id', userId); if (error) throw error;
+    }, 'RUC guardado para tus próximos gastos.');
+  }
+
   function addPlatform(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = event.currentTarget; const data = new FormData(form);
     void act(async () => {
@@ -148,8 +190,33 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
     }, 'Jornada iniciada con la hora del servidor.');
   }
 
+  function saveCloseEarning(event: FormEvent<HTMLFormElement>, shift: Shift) {
+    event.preventDefault();
+    const form = event.currentTarget; const data = new FormData(form);
+    void act(async () => {
+      const { error } = await client.from('courier_earnings').insert({
+        user_id: userId, platform_id: shift.platform_id, shift_id: shift.id, mode: 'shift',
+        earned_on: localDateTime(shift.started_at).slice(0, 10), reported_amount: data.get('reported_amount'),
+        tips: data.get('tips'), bonuses: data.get('bonuses'), orders: Number(data.get('orders')),
+        tips_included: data.get('tips_included') === 'on', bonuses_included: data.get('bonuses_included') === 'on',
+        notes: String(data.get('notes') ?? '').trim(),
+      });
+      if (error) throw error;
+      setSummaryReload((count) => count + 1);
+    }, 'Ganancia guardada. El cierre ya muestra el resultado.');
+  }
+
+  function linkReceipt(receiptId: string, shiftId: string) {
+    void act(async () => {
+      const { error } = await client.from('courier_receipts').update({ shift_id: shiftId }).eq('id', receiptId);
+      if (error) throw error;
+      setSummaryReload((count) => count + 1);
+    }, 'Cobro asociado a esta jornada.');
+  }
+
   const openShift = shifts.find((item) => item.status !== 'completed');
   const activePlatforms = platforms.filter((item) => item.active);
+  function openFinance(entry: typeof financeEntry) { setFinanceEntry(entry); setSection('finanzas'); }
 
   return <section className="panel courier-panel">
     <h1>Trabajo de reparto</h1>
@@ -171,10 +238,29 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
             </button>)}
         </nav>
         {section === 'jornadas' && <div className="courier-section">
+          {shifts.length === 0 && <div className="courier-shift-active">
+            <h2>Primeros pasos en reparto</h2>
+            <p>1. Elige tu vehículo y revisa tus plataformas. 2. Inicia tu primera jornada. 3. Anota cobros y gastos cuando ocurran. 4. Al finalizar, registra la ganancia que informa la plataforma.</p>
+            <div className="courier-actions"><button type="button" className="secondary" onClick={() => setSection('ajustes')}>
+              {vehicle ? 'Revisar vehículo y plataformas' : 'Configurar vehículo'}</button>
+              <button type="button" className="secondary" onClick={() => openFinance('receipts')}>Ver cómo anotar un cobro</button></div>
+          </div>}
+          <div className="courier-actions" aria-label="Registro rápido">
+            <button type="button" className="secondary" onClick={() => openFinance('receipts')}>+ Cobro</button>
+            <button type="button" className="secondary" onClick={() => openFinance('expenses')}>+ Gasto</button>
+            <button type="button" className="secondary" onClick={() => openFinance('fuel')}>+ Combustible</button>
+            <button type="button" className="secondary" onClick={() => openFinance('earnings')}>+ Ganancia</button>
+          </div>
           <h2>Tu jornada</h2>
           {openShift ? <div className="courier-shift-active">
             <strong>{platforms.find((item) => item.id === openShift.platform_id)?.name ?? 'Plataforma'} · {openShift.status === 'paused' ? 'En pausa' : 'En curso'}</strong>
             <p>Comenzó {dateTime.format(new Date(openShift.started_at))} · Efectivo inicial {money(openShift.opening_cash)}</p>
+            <p>Tiempo efectivo: {(() => {
+              const paused = pauses.filter((item) => item.shift_id === openShift.id).reduce((sum, item) => sum +
+                (new Date(item.ended_at ?? clockNow).getTime() - new Date(item.started_at).getTime()), 0);
+              const minutes = Math.max(0, Math.floor((clockNow - new Date(openShift.started_at).getTime() - paused) / 60000));
+              return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;
+            })()}</p>
             <button type="button" className="secondary" onClick={() => { setSummaryId(openShift.id); setSummary(null); setSummaryReload((count) => count + 1); }}>Ver caja actual</button>
             {summaryId === openShift.id && <div>
               {!summary ? <p>Cargando caja…</p> : <>
@@ -198,7 +284,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
             <form className="courier-form" onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget);
               void act(async () => { const { error } = await client.rpc('courier_transition_shift', {
                 p_shift_id: openShift.id, p_action: 'finish', p_odometer: String(data.get('odometer_end') ?? '') || null,
-              }); if (error) throw error; setSummaryId(openShift.id); setSummary(null); setSummaryReload((count) => count + 1);
+              }); if (error) throw error; setSummaryId(openShift.id); setCloseFlowId(openShift.id); setSummary(null); setSummaryReload((count) => count + 1);
               }, 'Jornada terminada. Registra la ganancia y cuenta el efectivo.'); }}>
               <label>Odómetro final (km)<input type="number" name="odometer_end" min="0" step="0.1"
                 required={openShift.odometer_start != null && openShift.status !== 'paused'} disabled={openShift.odometer_start == null} /></label>
@@ -227,7 +313,8 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
                 {item.odometer_pause ? ` · Pausa ${item.odometer_pause} km` : ''}
                 {item.odometer_resume ? ` · Reanudó ${item.odometer_resume} km` : ''}</li>)}</ul></details>}
               {shift.status === 'completed' && <>
-                <button type="button" className="secondary" onClick={() => { setSummaryId(shift.id); setSummary(null); setSummaryReload((count) => count + 1); }}>Ver cierre</button>
+                <button type="button" className="secondary" onClick={() => { setSummaryId(shift.id); setCloseFlowId(shift.id);
+                  setSummary(null); setSummaryReload((count) => count + 1); }}>Ver cierre</button>
                 {summaryId === shift.id && <div className="courier-shift-active">
                   <strong>Resumen de cierre</strong>
                   {!summary ? <p>Cargando movimientos…</p> : <>
@@ -235,7 +322,35 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
                     <p>Gastos {money(summary.expenses / 100)} · Combustible {money(summary.fuel / 100)}</p>
                     <p>Caja esperada {money((cents(shift.opening_cash) + summary.cashReceipts - summary.cashSpent) / 100)}
                       {shift.cash_counted != null ? ` · Diferencia ${money((cents(shift.cash_counted) - cents(shift.opening_cash) - summary.cashReceipts + summary.cashSpent) / 100)}` : ''}</p>
-                    {!summary.gross && <button type="button" onClick={() => setSection('finanzas')}>Registrar ganancia de esta jornada</button>}
+                    {summary.movements.length > 0 && <details><summary>Movimientos ({summary.movements.length})</summary>
+                      <ul className="courier-list">{summary.movements.map((item) => <li key={`${item.kind}-${item.id}`}>
+                        <strong>{item.kind} · {money(item.amount)}</strong>
+                        <p>{dateTime.format(new Date(item.occurred_at))} · {paymentLabels[item.payment_method ?? ''] ?? 'Sin medio'}
+                          {item.description ? ` · ${item.description}` : ''}</p>
+                      </li>)}</ul></details>}
+                    {summary.unlinked.length > 0 && <details open={closeFlowId === shift.id}><summary>Cobros sin jornada en este horario ({summary.unlinked.length})</summary>
+                      <ul className="courier-list">{summary.unlinked.map((item) => <li key={item.id}>
+                        <strong>{money(item.amount)} · {paymentLabels[item.payment_method] ?? item.payment_method}</strong>
+                        <p>{dateTime.format(new Date(item.occurred_at))}{item.description ? ` · ${item.description}` : ''}</p>
+                        <button type="button" disabled={busy} onClick={() => linkReceipt(item.id, shift.id)}>Asociar a esta jornada</button>
+                      </li>)}</ul></details>}
+                    {closeFlowId === shift.id && <div>
+                      <h3>Completar el cierre</h3>
+                      {summary.earningCount > 0 ? <p>Ganancia de esta jornada registrada.</p>
+                        : summary.dailyEarning ? <p>Ya existe una ganancia diaria para esta plataforma y fecha. Puedes revisar ese registro en Cobros y gastos.</p>
+                          : <form className="courier-form" onSubmit={(event) => saveCloseEarning(event, shift)}>
+                            <p>Escribe el importe informado por la plataforma. Los cobros individuales se muestran aparte y no se suman de nuevo.</p>
+                            <label>Ganancia informada (PEN)<input type="number" name="reported_amount" min="0" step="0.01" required /></label>
+                            <label>Propinas (PEN)<input type="number" name="tips" min="0" step="0.01" defaultValue="0" required /></label>
+                            <label>Bonos (PEN)<input type="number" name="bonuses" min="0" step="0.01" defaultValue="0" required /></label>
+                            <label>Pedidos<input type="number" name="orders" min="0" step="1" defaultValue="0" required /></label>
+                            <label>Notas<input name="notes" maxLength={500} /></label>
+                            <label className="courier-check"><input type="checkbox" name="tips_included" /> Propinas incluidas en el importe</label>
+                            <label className="courier-check"><input type="checkbox" name="bonuses_included" /> Bonos incluidos en el importe</label>
+                            <button disabled={busy}>Guardar ganancia</button>
+                          </form>}
+                      <button type="button" className="secondary" onClick={() => setCloseFlowId(null)}>Terminar por ahora</button>
+                    </div>}
                   </>}
                 </div>}
                 <form className="courier-form" onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget);
@@ -261,6 +376,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
           })}</ul>}
         </div>}
         {section === 'finanzas' && <CourierFinance client={client} userId={userId} platforms={platforms} shifts={shifts}
+          ruc={account.ruc} initialSection={financeEntry}
           earningMode={account.earning_mode} onSaved={async () => { await refresh(); setSummaryReload((count) => count + 1); }} />}
         {section === 'reportes' && <CourierReports client={client} platforms={platforms} weeklyGoal={account.weekly_goal} />}
         {section === 'ajustes' && <div className="courier-section">
@@ -282,6 +398,13 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
             <label>Meta semanal (PEN)<input type="number" name="weekly_goal" min="0.01" step="0.01" defaultValue={account.weekly_goal ?? ''} /></label>
             <button disabled={busy}>Guardar preferencias</button>
           </form>
+          <h2>RUC para gastos</h2>
+          <p>Se usará cuando marques un gasto como pagado con RUC. Puedes cambiarlo o quitarlo aquí; los gastos anteriores conservan el número que usaron.</p>
+          <form className="courier-form" onSubmit={saveRuc}>
+            <label>Tu RUC<input name="ruc" inputMode="numeric" pattern="[0-9]{11}" maxLength={11}
+              defaultValue={account.ruc ?? ''} placeholder="11 dígitos" /></label>
+            <button disabled={busy}>Guardar RUC</button>
+          </form>
           <h2>Plataformas</h2>
           <form className="courier-form" onSubmit={addPlatform}>
             <label>Nombre de la plataforma<input name="name" maxLength={80} placeholder="Ej. PedidosYa" required /></label>
@@ -298,15 +421,27 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
               <label className="courier-check"><input type="checkbox" name="active" defaultChecked={item.active} /> Activa</label>
               <button disabled={busy}>Guardar</button>
             </form>
+            <button type="button" className="text-button" disabled={busy} onClick={() => {
+              if (!window.confirm(`¿Eliminar ${item.name}? Si tiene historial, desconéctala en su lugar.`)) return;
+              void act(async () => { const { error } = await client.from('courier_platforms').delete().eq('id', item.id);
+                if (error?.code === '23503') throw new Error('La plataforma tiene historial. Desactívala para conservar sus jornadas y cobros.');
+                if (error) throw error;
+              }, 'Plataforma eliminada.');
+            }}>Eliminar plataforma</button>
           </li>)}</ul>}
           <h2>Vehículo</h2>
           <form className="courier-form" onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget);
             void act(async () => { const { error } = await client.from('courier_vehicles').upsert({ user_id: userId,
-              name: String(data.get('name')).trim(), odometer_km: String(data.get('odometer_km') ?? '') || null,
+              name: vehicleName, odometer_km: String(data.get('odometer_km') ?? '') || null,
             }); if (error) throw error; }, 'Vehículo guardado.'); }}>
-            <label>Nombre<input name="name" maxLength={80} defaultValue={vehicle?.name ?? ''} placeholder="Moto, bici o auto" required /></label>
+            <PixelSelect label="Tipo de vehículo" name="name" value={vehicleName}
+              options={[...(vehicleName && !['Bicicleta', 'Moto', 'Carro'].includes(vehicleName)
+                ? [{ value: vehicleName, label: vehicleName }] : []),
+                { value: '', label: 'Elige vehículo' }, { value: 'Bicicleta', label: 'Bicicleta' },
+                { value: 'Moto', label: 'Moto' }, { value: 'Carro', label: 'Carro' }]}
+              onValueChange={setVehicleName} />
             <label>Odómetro actual (km)<input type="number" name="odometer_km" min="0" step="0.1" defaultValue={vehicle?.odometer_km ?? ''} /></label>
-            <button disabled={busy}>Guardar vehículo</button>
+            <button disabled={busy || !vehicleName}>Guardar vehículo</button>
           </form>
         </div>}
       </>}

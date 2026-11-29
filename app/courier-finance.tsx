@@ -16,7 +16,7 @@ type Receipt = { id: string; platform_id: string; shift_id: string | null; amoun
   cash_received: string | null; description: string; occurred_at: string; entered_by: string | null };
 type Expense = { id: string; category_id: string; shift_id: string | null; amount: string; description: string;
   occurred_at: string; payment_method: string | null; cash_paid: string | null; ruc: string | null; notes: string;
-  recurring_id: string | null; due_date: string | null; entered_by: string | null };
+  recurring_id: string | null; due_date: string | null; entered_by: string | null; paid_with_ruc: boolean };
 type Fuel = { id: string; shift_id: string | null; amount: string; liters: string | null; odometer_km: string | null;
   full_tank: boolean; occurred_at: string; payment_method: string | null; cash_paid: string | null; notes: string };
 type Recurring = { id: string; category_id: string; description: string; amount: string; cadence: 'weekly' | 'monthly'; anchor_date: string; active: boolean };
@@ -60,8 +60,8 @@ function nextDue(rule: Recurring, payments: Expense[]) {
   return date.toISOString().slice(0, 10);
 }
 
-function ExpenseEditor({ item, categories, busy, onSave }: {
-  item: Expense; categories: Category[]; busy: boolean;
+function ExpenseEditor({ item, categories, ruc, busy, onSave }: {
+  item: Expense; categories: Category[]; ruc: string | null; busy: boolean;
   onSave: (values: FormData, categoryId: string, paymentMethod: string) => void;
 }) {
   const [categoryId, setCategoryId] = useState(item.category_id);
@@ -75,7 +75,8 @@ function ExpenseEditor({ item, categories, busy, onSave }: {
         onValueChange={setCategoryId} />
       <PixelSelect label="Método" name="method" value={paymentMethod} options={methods} onValueChange={setPaymentMethod} />
       {paymentMethod === 'cash' && <label>Efectivo entregado<input name="cash_paid" type="number" min="0" step="0.01" defaultValue={item.cash_paid ?? ''} /></label>}
-      <label>RUC<input name="ruc" defaultValue={item.ruc ?? ''} maxLength={20} /></label>
+      <label className="courier-check"><input type="checkbox" name="paid_with_ruc" defaultChecked={item.paid_with_ruc}
+        disabled={!ruc && !item.paid_with_ruc} /> Se pagó con mi RUC {ruc ? `(${ruc})` : '· configúralo en Ajustes'}</label>
       <label>Nota<input name="notes" defaultValue={item.notes} maxLength={500} /></label>
       <button disabled={busy}>Guardar edición</button>
     </form>
@@ -136,8 +137,9 @@ function CategoryRemoval({ item, categories, busy, onRemove }: {
   </details>;
 }
 
-export default function CourierFinance({ client, userId, platforms, shifts, earningMode, onSaved }: {
-  client: Client; userId: string; platforms: Platform[]; shifts: Shift[]; earningMode: 'daily' | 'shift'; onSaved: () => Promise<void>;
+export default function CourierFinance({ client, userId, platforms, shifts, earningMode, ruc, initialSection = 'earnings', onSaved }: {
+  client: Client; userId: string; platforms: Platform[]; shifts: Shift[]; earningMode: 'daily' | 'shift'; ruc: string | null;
+  initialSection?: 'earnings' | 'receipts' | 'expenses' | 'fuel'; onSaved: () => Promise<void>;
 }) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [earnings, setEarnings] = useState<Earning[]>([]);
@@ -153,7 +155,7 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
   const [expenseDraft] = useState(() => readCourierDraft(userId, 'expense'));
   const receiptForm = useRef<HTMLFormElement>(null);
   const expenseForm = useRef<HTMLFormElement>(null);
-  const [section, setSection] = useState<'earnings' | 'receipts' | 'expenses' | 'fuel'>('earnings');
+  const [section, setSection] = useState<'earnings' | 'receipts' | 'expenses' | 'fuel'>(initialSection);
   const [platformId, setPlatformId] = useState('');
   const [shiftId, setShiftId] = useState('');
   const [receiptPlatformId, setReceiptPlatformId] = useState(receiptDraft?.platform ?? '');
@@ -174,7 +176,7 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
       allRows<Category>(client, 'courier_categories', 'id,name,kind,active'),
       allRows<Earning>(client, 'courier_earnings', 'id,platform_id,shift_id,earned_on,mode,reported_amount,tips,bonuses,tips_included,bonuses_included,orders,notes,revision'),
       allRows<Receipt>(client, 'courier_receipts', 'id,platform_id,shift_id,amount,payment_method,cash_received,description,occurred_at,entered_by'),
-      allRows<Expense>(client, 'courier_expenses', 'id,category_id,shift_id,amount,description,occurred_at,payment_method,cash_paid,ruc,notes,recurring_id,due_date,entered_by'),
+      allRows<Expense>(client, 'courier_expenses', 'id,category_id,shift_id,amount,description,occurred_at,payment_method,cash_paid,ruc,notes,recurring_id,due_date,entered_by,paid_with_ruc'),
       allRows<Fuel>(client, 'courier_fuel', 'id,shift_id,amount,liters,odometer_km,full_tank,occurred_at,payment_method,cash_paid,notes'),
       allRows<Recurring>(client, 'courier_recurring', 'id,category_id,description,amount,cadence,anchor_date,active'),
       allRows<History>(client, 'courier_earnings_history', 'id,earning_id,before_value,after_value,changed_at'),
@@ -351,7 +353,7 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
           description: String(data.get('description')).trim(), amount: moneyInput(data.get('amount')),
           occurred_at: paidDate(String(data.get('occurred_on'))), payment_method: expenseMethod,
           cash_paid: expenseMethod === 'cash' ? moneyInput(data.get('cash_paid'), true) : null,
-          ruc: String(data.get('ruc') ?? '').trim() || null, notes: String(data.get('notes') ?? ''),
+          paid_with_ruc: data.get('paid_with_ruc') === 'on', notes: String(data.get('notes') ?? ''),
         }); if (error) throw error; form.reset(); clearCourierDraft(userId, 'expense'); }, 'Gasto registrado.'); }}>
         <label>Descripción<input name="description" maxLength={200} defaultValue={expenseDraft?.description ?? ''} required /></label>
         <label>Importe (PEN)<input name="amount" type="number" min="0.01" step="0.01" defaultValue={expenseDraft?.amount ?? ''} required /></label>
@@ -362,7 +364,9 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
         <PixelSelect label="Jornada" name="shift" value={expenseShiftId} options={shiftOptions} onValueChange={setExpenseShiftId} />
         <PixelSelect label="Método de pago" name="method" value={expenseMethod} options={methods} onValueChange={setExpenseMethod} />
         {expenseMethod === 'cash' && <label>Efectivo entregado (opcional)<input name="cash_paid" type="number" min="0" step="0.01" defaultValue={expenseDraft?.cash_paid ?? ''} /></label>}
-        <label>RUC (opcional)<input name="ruc" maxLength={20} defaultValue={expenseDraft?.ruc ?? ''} /></label>
+        <label className="courier-check"><input type="checkbox" name="paid_with_ruc"
+          defaultChecked={Boolean(ruc && expenseDraft?.paid_with_ruc === 'on')} disabled={!ruc} />
+          Se pagó con mi RUC {ruc ? `(${ruc})` : '· configúralo en Ajustes'}</label>
         <label>Nota<input name="notes" maxLength={500} defaultValue={expenseDraft?.notes ?? ''} /></label>
         <button disabled={busy || activeCategories.length === 0}>Guardar gasto</button>
         <button type="button" className="secondary" onClick={() => { if (expenseForm.current) { saveCourierDraft(userId, 'expense', expenseForm.current); setMessage('Borrador del gasto guardado en este navegador por 7 días.'); } }}>Guardar borrador</button>
@@ -415,12 +419,12 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
         <p>{dateTime.format(new Date(item.occurred_at))} · {categories.find((cat) => cat.id === item.category_id)?.name}
           {item.shift_id ? ' · Jornada' : ''} {item.ruc ? ` · RUC ${item.ruc}` : ''}
           {item.entered_by && item.entered_by !== userId ? ' · Registrado por tu pareja' : ''}</p>
-        <ExpenseEditor item={item} categories={categories} busy={busy} onSave={(data, categoryId, paymentMethod) => void act(async () => {
+        <ExpenseEditor item={item} categories={categories} ruc={ruc} busy={busy} onSave={(data, categoryId, paymentMethod) => void act(async () => {
           const { error } = await client.from('courier_expenses').update({
             description: String(data.get('description') ?? '').trim(), amount: moneyInput(data.get('amount')),
             occurred_at: paidDate(String(data.get('occurred_on'))), category_id: categoryId,
             payment_method: paymentMethod, cash_paid: paymentMethod === 'cash' ? moneyInput(data.get('cash_paid'), true) : null,
-            ruc: String(data.get('ruc') ?? '').trim() || null, notes: String(data.get('notes') ?? ''),
+            paid_with_ruc: data.get('paid_with_ruc') === 'on', notes: String(data.get('notes') ?? ''),
           }).eq('id', item.id); if (error) throw error;
         }, 'Gasto actualizado.')} />
         <button className="text-button" disabled={busy} onClick={() => { if (!window.confirm('¿Eliminar este gasto?')) return;

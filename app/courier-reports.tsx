@@ -133,9 +133,17 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
         (item.tips_included ? 0 : cents(item.tips)) + (item.bonuses_included ? 0 : cents(item.bonuses)), 0) }));
     const byCategory = categories.map((category) => ({ name: category.name,
       total: periodExpenses.filter((item) => item.category_id === category.id).reduce((sum, item) => sum + cents(item.amount), 0) }));
-    const byDay = Array.from(new Set(periodEarnings.map((item) => item.earned_on))).sort().map((day) => ({ day,
-      total: periodEarnings.filter((item) => item.earned_on === day).reduce((sum, item) => sum + cents(item.reported_amount) +
-        (item.tips_included ? 0 : cents(item.tips)) + (item.bonuses_included ? 0 : cents(item.bonuses)), 0) }));
+    const limaDay = (timestamp: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric',
+      month: '2-digit', day: '2-digit' }).format(new Date(timestamp));
+    const byDay = Array.from(new Set([
+      ...periodEarnings.map((item) => item.earned_on), ...periodExpenses.map((item) => limaDay(item.occurred_at)),
+      ...periodFuel.map((item) => limaDay(item.occurred_at)),
+    ])).sort().map((day) => ({ day,
+      income: periodEarnings.filter((item) => item.earned_on === day).reduce((sum, item) => sum + cents(item.reported_amount) +
+        (item.tips_included ? 0 : cents(item.tips)) + (item.bonuses_included ? 0 : cents(item.bonuses)), 0),
+      spent: periodExpenses.filter((item) => limaDay(item.occurred_at) === day).reduce((sum, item) => sum + cents(item.amount), 0) +
+        periodFuel.filter((item) => limaDay(item.occurred_at) === day).reduce((sum, item) => sum + cents(item.amount), 0),
+    }));
     const orders = periodEarnings.reduce((sum, item) => sum + item.orders, 0) || periodReceipts.length;
     return { gross, operational, personal, fuelSpent, receipts: periodReceipts, expenses: periodExpenses, fuel: periodFuel,
       workedHours: Math.max(0, workedMs) / 3600000, km, byPlatform, byCategory, byDay, orders };
@@ -152,6 +160,7 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
     return traveled > 0 && liters > 0 && !unknownRefill && refills.every((item) => item.liters != null) ? traveled / liters : null;
   }).filter((value): value is number => value !== null);
   const result = report.gross - report.operational - report.fuelSpent;
+  const remaining = result - report.personal;
   const goalPercent = weeklyGoal && period === 'week' ? Math.round(report.gross / cents(weeklyGoal) * 100) : null;
   const label = `${range.start} a ${range.end} (fin exclusivo)`;
 
@@ -174,6 +183,7 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
         <p><span>Combustible comprado</span><strong>{money(report.fuelSpent)}</strong></p>
         <p><span>Resultado operativo</span><strong>{money(result)}</strong></p>
         <p><span>Gastos personales</span><strong>{money(report.personal)}</strong></p>
+        <p><span>Saldo tras todos los gastos</span><strong>{money(remaining)}</strong></p>
         <p><span>Horas efectivas</span><strong>{report.workedHours.toFixed(1)} h</strong></p>
         <p><span>Pedidos</span><strong>{report.orders}</strong></p>
         <p><span>Kilómetros medidos</span><strong>{report.km.toFixed(1)} km</strong></p>
@@ -188,10 +198,13 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
           <div><span>{item.name}</span><strong>{money(item.total)}</strong></div>
           <div className="courier-bar"><span style={{ width: `${Math.max(3, item.total / Math.max(report.gross, 1) * 100)}%` }} /></div>
         </div>)}</div>}
-      <h2>Ganancia por día</h2>
-      {report.byDay.length === 0 ? <p>Sin ganancias registradas.</p> : <div className="courier-bars">
-        {report.byDay.map((item) => <div key={item.day}><div><span>{item.day}</span><strong>{money(item.total)}</strong></div>
-          <div className="courier-bar"><span style={{ width: `${Math.max(3, item.total / Math.max(...report.byDay.map((day) => day.total), 1) * 100)}%` }} /></div>
+      <h2>Ingresos y gastos por día</h2>
+      {report.byDay.length === 0 ? <p>Sin movimientos registrados.</p> : <div className="courier-bars">
+        {report.byDay.map((item) => <div key={item.day}>
+          <div><span>{item.day} · Ganancia</span><strong>{money(item.income)}</strong></div>
+          <div className="courier-bar"><span style={{ width: `${Math.max(0, item.income / Math.max(...report.byDay.flatMap((day) => [day.income, day.spent]), 1) * 100)}%` }} /></div>
+          <div><span>Gastos y combustible</span><strong>{money(item.spent)}</strong></div>
+          <div className="courier-bar"><span style={{ width: `${Math.max(0, item.spent / Math.max(...report.byDay.flatMap((day) => [day.income, day.spent]), 1) * 100)}%` }} /></div>
         </div>)}</div>}
       <h2>Por categoría de gasto</h2>
       <ul className="courier-list">{report.byCategory.filter((item) => item.total > 0).map((item) => <li key={item.name}>
@@ -219,10 +232,11 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
         'Our Space - Reporte de reparto', label, `Ganancia bruta: ${money(report.gross)}`,
         `Gastos operativos: ${money(report.operational)}`, `Combustible: ${money(report.fuelSpent)}`,
         `Resultado operativo: ${money(result)}`, `Gastos personales: ${money(report.personal)}`,
+        `Saldo tras todos los gastos: ${money(remaining)}`,
         `Horas efectivas: ${report.workedHours.toFixed(1)}`, `Pedidos: ${report.orders}`,
         `Kilometros medidos: ${report.km.toFixed(1)}`,
         ...report.byPlatform.map((item) => `${item.name}: ${money(item.total)}`),
-        ...report.byDay.map((item) => `${item.day}: ${money(item.total)}`),
+        ...report.byDay.map((item) => `${item.day}: ingresos ${money(item.income)}, gastos ${money(item.spent)}`),
         ...report.byCategory.filter((item) => item.total > 0).map((item) => `${item.name}: ${money(item.total)}`),
       ], `ourspace-reparto-${range.start}.pdf`)}>Descargar PDF</button>
     </>}
