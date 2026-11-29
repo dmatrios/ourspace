@@ -25,7 +25,7 @@ before(async () => {
     create function realtime.topic() returns text language sql stable as
       $$ select current_setting('realtime.topic', true) $$;
   `);
-  for (const migration of ['20261121000100_first_space.sql', '20261121000200_room_style.sql', '20261121000300_couple_onboarding.sql', '20261126000200_six_digit_invitation_codes.sql', '20261127000100_onboarding_while_waiting.sql', '20261127000200_avatar_customization.sql', '20261127000300_task_backlog_details.sql', '20261127000400_expenses.sql', '20261127000500_live_room_presence.sql', '20261128000100_courier_role_avatar.sql', '20261128000200_courier_work.sql', '20261128000300_self_deletion.sql', '20261128000400_vehicle_odometer.sql', '20261128000500_partner_courier_logging.sql', '20261128000600_miss_you_signals.sql', '20261128000700_room_furniture.sql', '20261129000100_rinde_ruc.sql', '20261129000200_shared_goals.sql']) {
+  for (const migration of ['20261121000100_first_space.sql', '20261121000200_room_style.sql', '20261121000300_couple_onboarding.sql', '20261126000200_six_digit_invitation_codes.sql', '20261127000100_onboarding_while_waiting.sql', '20261127000200_avatar_customization.sql', '20261127000300_task_backlog_details.sql', '20261127000400_expenses.sql', '20261127000500_live_room_presence.sql', '20261128000100_courier_role_avatar.sql', '20261128000200_courier_work.sql', '20261128000300_self_deletion.sql', '20261128000400_vehicle_odometer.sql', '20261128000500_partner_courier_logging.sql', '20261128000600_miss_you_signals.sql', '20261128000700_room_furniture.sql', '20261129000100_rinde_ruc.sql', '20261129000200_shared_goals.sql', '20261129000300_couple_chat.sql']) {
     await db.exec(await readFile('supabase/migrations/' + migration, 'utf8'));
   }
   await db.exec(`
@@ -338,6 +338,23 @@ test('las metas compartidas protegen a la pareja, detectan cambios y desbloquean
   assert.ok((await value(b, 'select get_room_layout($1)', [home])).unlocked_kinds.includes('lamp'));
 });
 
+test('el chat guarda mensajes sólo para integrantes vinculados y protege el canal privado', async () => {
+  const home = await value(a, 'select id from spaces');
+  const first = await value(a, `insert into couple_messages(space_id,sender_id,body)
+    values ($1,$2,'¿Nos vemos luego?') returning id`, [home, a]);
+  assert.equal(await value(b, 'select body from couple_messages where id = $1', [first]), '¿Nos vemos luego?');
+  await as(b, `insert into couple_messages(space_id,sender_id,body) values ($1,$2,'¡Sí!')`, [home, b]);
+  assert.deepEqual(await as(c, 'select * from couple_messages'), []);
+  await assert.rejects(as(c, `insert into couple_messages(space_id,sender_id,body) values ($1,$2,'Ajeno')`, [home, c]), /row-level security/);
+  await assert.rejects(as(b, `insert into couple_messages(space_id,sender_id,body) values ($1,$2,'Falso')`, [home, a]), /row-level security/);
+  await assert.rejects(as(a, `insert into couple_messages(space_id,sender_id,body) values ($1,$2,'   ')`, [home, a]), /check constraint/);
+  await assert.rejects(as(a, 'update couple_messages set body = $1 where id = $2', ['Editado', first]), /permission denied/);
+  assert.deepEqual(await asRealtime(c, `ourspace:chat:${home}`, 'select extension from realtime.messages'), []);
+  await assert.rejects(asRealtime(c, `ourspace:chat:${home}`, "insert into realtime.messages(extension) values ('broadcast')"), /row-level security/);
+  await asRealtime(a, `ourspace:chat:${home}`, "insert into realtime.messages(extension) values ('broadcast')");
+  assert.ok((await asRealtime(b, `ourspace:chat:${home}`, 'select extension from realtime.messages')).length > 0);
+});
+
 test('una tarea privada queda aislada, la compartida persiste y el exmiembro pierde acceso', async () => {
   const home = await value(a, 'select id from spaces');
   await as(a, 'insert into tasks(owner_id, title) values ($1, $2)', [a, 'Privada']);
@@ -365,10 +382,14 @@ test('una tarea privada queda aislada, la compartida persiste y el exmiembro pie
   assert.deepEqual(await as(a, 'select * from room_styles'), []);
   assert.deepEqual(await as(a, 'select * from shared_goals'), []);
   assert.deepEqual(await as(b, 'select * from shared_goals'), []);
+  assert.deepEqual(await as(a, 'select * from couple_messages'), []);
+  assert.deepEqual(await as(b, 'select * from couple_messages'), []);
+  assert.deepEqual(await asRealtime(a, `ourspace:chat:${home}`, 'select extension from realtime.messages'), []);
   assert.equal(await value(b, "select save_room_style('forest', 2)"), false);
   const archive = await value(b, 'select export_separated_space()');
   assert.deepEqual(archive.tasks.map(task => task.title), ['Compartida']);
   assert.deepEqual(archive.goals.map(goal => goal.title), ['Viaje juntos']);
+  assert.deepEqual(archive.messages.map(msg => msg.body), ['¿Nos vemos luego?', '¡Sí!']);
   assert.deepEqual(archive.expenses.map(expense => expense.description), ['Casa']);
   assert.equal(archive.room.palette, 'night');
   assert.equal(archive.onboarding.relationship_since, '2024-01-12');
@@ -378,6 +399,7 @@ test('una tarea privada queda aislada, la compartida persiste y el exmiembro pie
   assert.deepEqual((await db.query('select * from private.couple_introductions')).rows, []);
   assert.deepEqual((await db.query('select * from public.expenses where space_id = $1', [home])).rows, []);
   assert.deepEqual((await db.query('select * from public.shared_goals where space_id = $1', [home])).rows, []);
+  assert.deepEqual((await db.query('select * from public.couple_messages where space_id = $1', [home])).rows, []);
   assert.deepEqual(await as(b, 'select * from tasks'), []);
   assert.equal(await value(a, 'select title from tasks'), 'Privada');
 });

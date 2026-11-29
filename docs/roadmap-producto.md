@@ -20,7 +20,7 @@ Esta lista recoge las funciones solicitadas para la app de pareja y el estado ac
 
 - [x] Presencia simultánea de ambos avatares y movimiento en vivo en el mismo espacio.
 - [ ] Notificaciones entre integrantes, incluyendo “Te extraño”. El aviso dentro de la app funciona; falta push con la app cerrada.
-- [ ] Chat en tiempo real dentro de Our Space.
+- [x] Chat en tiempo real dentro de Our Space, con historial y consulta periódica de respaldo. Falta recorrerlo con las dos cuentas reales.
 - [ ] Animaciones e interacciones de abrazo, beso y tomarse de la mano.
 - [ ] Interacción humorística del chipotle chillón, con animación de encogerse.
 

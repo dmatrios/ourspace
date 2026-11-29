@@ -6,6 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import CoupleOnboarding, { type CoupleOnboardingData } from './couple-onboarding';
+import CoupleChat from './couple-chat';
 import GoogleCalendar from './google-calendar';
 import { defaultAvatar, type AvatarAppearance, type MemberAvatar } from './avatar';
 import InvitationActions from './invitation-actions';
@@ -239,7 +240,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   const [goalReadError, setGoalReadError] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [invite, setInvite] = useState('');
-  const [tab, setTab] = useState<'home' | 'tasks' | 'goals' | 'expenses' | 'courier' | 'account'>('home');
+  const [tab, setTab] = useState<'home' | 'tasks' | 'goals' | 'chat' | 'expenses' | 'courier' | 'account'>('home');
   const [message, setMessage] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [readError, setReadError] = useState(false);
@@ -415,6 +416,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         <button aria-pressed={tab === 'home'} onClick={() => setTab('home')}>Casa</button>
         <button aria-pressed={tab === 'tasks'} onClick={() => setTab('tasks')}>Tareas</button>
         <button aria-pressed={tab === 'goals'} onClick={() => setTab('goals')}>Metas</button>
+        <button aria-pressed={tab === 'chat'} onClick={() => setTab('chat')}>Chat</button>
         <button aria-pressed={tab === 'expenses'} onClick={() => setTab('expenses')}>Gastos</button>
         <button aria-pressed={tab === 'courier'} onClick={() => setTab('courier')}>Reparto</button>
         <button aria-pressed={tab === 'account'} onClick={() => setTab('account')}>Mi cuenta</button>
@@ -560,6 +562,9 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
       ) : tab === 'goals' ? (
         <SharedGoals client={client} userId={userId} spaceId={space?.id ?? null} canEdit={canEditHome}
           goals={goals} readError={goalReadError} onSaved={refresh} />
+      ) : tab === 'chat' ? (
+        <CoupleChat client={client} userId={userId} spaceId={space?.id ?? null} state={space?.state ?? null}
+          partnerName={onboarding?.introductions.find((intro) => !intro.is_mine)?.display_name ?? 'Tu pareja'} />
       ) : tab === 'tasks' ? (
         <section className="panel">
           <h1>Tareas</h1>
