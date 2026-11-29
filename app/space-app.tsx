@@ -10,6 +10,7 @@ import GoogleCalendar from './google-calendar';
 import { defaultAvatar, type AvatarAppearance, type MemberAvatar } from './avatar';
 import InvitationActions from './invitation-actions';
 import MissYou from './miss-you';
+import SharedGoals, { overallGoalPercent, type SharedGoal } from './shared-goals';
 import PixelSelect, { type PixelSelectOption } from './pixel-select';
 import { connect } from '../lib/supabase';
 import { defaultRoomStyle, roomPalettes, type RoomPalette, type RoomStyle } from '../lib/room-style';
@@ -234,9 +235,11 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   const [roomStyle, setRoomStyle] = useState<RoomStyle | null>(null);
   const [space, setSpace] = useState<Space | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [goals, setGoals] = useState<SharedGoal[]>([]);
+  const [goalReadError, setGoalReadError] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [invite, setInvite] = useState('');
-  const [tab, setTab] = useState<'home' | 'tasks' | 'expenses' | 'courier' | 'account'>('home');
+  const [tab, setTab] = useState<'home' | 'tasks' | 'goals' | 'expenses' | 'courier' | 'account'>('home');
   const [message, setMessage] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [readError, setReadError] = useState(false);
@@ -284,9 +287,14 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     const stylePromise = home.data && home.data.state !== 'waiting'
       ? client.from('room_styles').select('palette,revision').eq('space_id', home.data.id).maybeSingle()
       : null;
-    const [style, introduction] = await Promise.all([
+    const goalsPromise = home.data && (home.data.state === 'paired' || home.data.state === 'retained')
+      ? client.from('shared_goals').select('id,space_id,title,description,target_value,current_value,unit,due_on,revision,created_at')
+        .eq('space_id', home.data.id)
+      : null;
+    const [style, introduction, goalsResult] = await Promise.all([
       stylePromise ?? Promise.resolve(null),
       introductionPromise ?? Promise.resolve(null),
+      goalsPromise ?? Promise.resolve(null),
     ]);
     if (current !== generation.current) return;
     if (home.error || list.error || request.error) {
@@ -298,6 +306,8 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     setSpace(home.data);
     setOnboarding(introduction && !introduction.error ? introduction.data : null);
     setRoomStyle(style && !style.error ? style.data ?? defaultRoomStyle : null);
+    setGoals(goalsResult && !goalsResult.error ? goalsResult.data as SharedGoal[] : []);
+    setGoalReadError(Boolean(goalsResult?.error));
     setTasks(list.data.filter((item) => item.space_id === null || item.space_id === home.data?.id));
     setPending(request.data);
     if (home.data?.state !== 'waiting') setInvite('');
@@ -404,6 +414,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
       <nav aria-label="Vistas" className="tabs">
         <button aria-pressed={tab === 'home'} onClick={() => setTab('home')}>Casa</button>
         <button aria-pressed={tab === 'tasks'} onClick={() => setTab('tasks')}>Tareas</button>
+        <button aria-pressed={tab === 'goals'} onClick={() => setTab('goals')}>Metas</button>
         <button aria-pressed={tab === 'expenses'} onClick={() => setTab('expenses')}>Gastos</button>
         <button aria-pressed={tab === 'courier'} onClick={() => setTab('courier')}>Reparto</button>
         <button aria-pressed={tab === 'account'} onClick={() => setTab('account')}>Mi cuenta</button>
@@ -431,10 +442,13 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
               <div className="house-progress">
                 <p role="status">{completed} de {homeTasks.length} tareas de la casa completadas</p>
                 {homeTasks.length > 0 && <progress aria-label="Progreso de tareas de la casa" value={completed} max={homeTasks.length} />}
+                {goals.length > 0 && <p>{overallGoalPercent(goals)}% de avance en metas compartidas</p>}
               </div>
-              <Room key={space.id} completed={completed} palette={roomStyle?.palette ?? 'forest'} avatar={memberAvatar}
+              <Room key={space.id} completed={completed} goalProgress={overallGoalPercent(goals)} goalCount={goals.length}
+                palette={roomStyle?.palette ?? 'forest'} avatar={memberAvatar}
                 client={client} spaceId={space.id} userId={userId} ownerId={space.owner_id} paired={space.state === 'paired'}
-                canEdit={canEditHome} onAvatarChange={saveAvatar} openTasks={() => setTab('tasks')} />
+                canEdit={canEditHome} onAvatarChange={saveAvatar} openTasks={() => setTab('tasks')}
+                openGoals={() => setTab('goals')} />
               {canEditHome && roomStyle && (
                 <fieldset className="room-palettes" disabled={busy}>
                   <legend>Decoración de la casa</legend>
@@ -543,6 +557,9 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
             </>
           )}
         </section>
+      ) : tab === 'goals' ? (
+        <SharedGoals client={client} userId={userId} spaceId={space?.id ?? null} canEdit={canEditHome}
+          goals={goals} readError={goalReadError} onSaved={refresh} />
       ) : tab === 'tasks' ? (
         <section className="panel">
           <h1>Tareas</h1>

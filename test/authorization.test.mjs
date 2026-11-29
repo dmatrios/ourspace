@@ -25,7 +25,7 @@ before(async () => {
     create function realtime.topic() returns text language sql stable as
       $$ select current_setting('realtime.topic', true) $$;
   `);
-  for (const migration of ['20261121000100_first_space.sql', '20261121000200_room_style.sql', '20261121000300_couple_onboarding.sql', '20261126000200_six_digit_invitation_codes.sql', '20261127000100_onboarding_while_waiting.sql', '20261127000200_avatar_customization.sql', '20261127000300_task_backlog_details.sql', '20261127000400_expenses.sql', '20261127000500_live_room_presence.sql', '20261128000100_courier_role_avatar.sql', '20261128000200_courier_work.sql', '20261128000300_self_deletion.sql', '20261128000400_vehicle_odometer.sql', '20261128000500_partner_courier_logging.sql', '20261128000600_miss_you_signals.sql', '20261128000700_room_furniture.sql', '20261129000100_rinde_ruc.sql']) {
+  for (const migration of ['20261121000100_first_space.sql', '20261121000200_room_style.sql', '20261121000300_couple_onboarding.sql', '20261126000200_six_digit_invitation_codes.sql', '20261127000100_onboarding_while_waiting.sql', '20261127000200_avatar_customization.sql', '20261127000300_task_backlog_details.sql', '20261127000400_expenses.sql', '20261127000500_live_room_presence.sql', '20261128000100_courier_role_avatar.sql', '20261128000200_courier_work.sql', '20261128000300_self_deletion.sql', '20261128000400_vehicle_odometer.sql', '20261128000500_partner_courier_logging.sql', '20261128000600_miss_you_signals.sql', '20261128000700_room_furniture.sql', '20261129000100_rinde_ruc.sql', '20261129000200_shared_goals.sql']) {
     await db.exec(await readFile('supabase/migrations/' + migration, 'utf8'));
   }
   await db.exec(`
@@ -317,6 +317,27 @@ test('los muebles se comparten, se mueven con revisión y se desbloquean por log
   assert.ok((await value(b, 'select get_room_layout($1)', [home])).unlocked_kinds.includes('chair'));
 });
 
+test('las metas compartidas protegen a la pareja, detectan cambios y desbloquean decoración', async () => {
+  const home = await value(a, 'select id from spaces');
+  assert.deepEqual(await as(c, 'select * from shared_goals'), []);
+  await assert.rejects(as(c, `insert into shared_goals(space_id,created_by,title,target_value,unit)
+    values ($1,$2,'Ajena',10,'pasos')`, [home, c]), /row-level security/);
+  const goal = await value(a, `insert into shared_goals(space_id,created_by,title,target_value,unit)
+    values ($1,$2,'Viaje juntos',10,'ahorros') returning id`, [home, a]);
+  assert.equal(await value(b, 'select title from shared_goals where id = $1', [goal]), 'Viaje juntos');
+  assert.equal(await value(c, 'select title from shared_goals where id = $1', [goal]), undefined);
+  await assert.rejects(as(b, 'update shared_goals set space_id = $1 where id = $2', [home, goal]), /permission denied/);
+  assert.equal(await value(b, 'update shared_goals set current_value = 5 where id = $1 and revision = 0 returning revision', [goal]), 1);
+  assert.equal(await value(a, 'update shared_goals set current_value = 6 where id = $1 and revision = 0 returning id', [goal]), undefined);
+  await assert.rejects(as(a, 'update shared_goals set current_value = 11 where id = $1', [goal]), /check constraint/);
+  assert.equal(await value(a, 'update shared_goals set current_value = 10 where id = $1 and revision = 1 returning revision', [goal]), 2);
+  await as(a, 'update shared_goals set current_value = 9 where id = $1', [goal]);
+  const layout = await value(b, 'select get_room_layout($1)', [home]);
+  assert.equal(layout.progress.completed_goals, 0);
+  assert.ok(layout.unlocked_kinds.includes('lamp'));
+  assert.ok((await value(b, 'select get_room_layout($1)', [home])).unlocked_kinds.includes('lamp'));
+});
+
 test('una tarea privada queda aislada, la compartida persiste y el exmiembro pierde acceso', async () => {
   const home = await value(a, 'select id from spaces');
   await as(a, 'insert into tasks(owner_id, title) values ($1, $2)', [a, 'Privada']);
@@ -342,9 +363,12 @@ test('una tarea privada queda aislada, la compartida persiste y el exmiembro pie
   ]), 'unavailable');
   assert.equal(await value(b, 'update tasks set completed = false where id = $1 returning completed', [shared]), undefined);
   assert.deepEqual(await as(a, 'select * from room_styles'), []);
+  assert.deepEqual(await as(a, 'select * from shared_goals'), []);
+  assert.deepEqual(await as(b, 'select * from shared_goals'), []);
   assert.equal(await value(b, "select save_room_style('forest', 2)"), false);
   const archive = await value(b, 'select export_separated_space()');
   assert.deepEqual(archive.tasks.map(task => task.title), ['Compartida']);
+  assert.deepEqual(archive.goals.map(goal => goal.title), ['Viaje juntos']);
   assert.deepEqual(archive.expenses.map(expense => expense.description), ['Casa']);
   assert.equal(archive.room.palette, 'night');
   assert.equal(archive.onboarding.relationship_since, '2024-01-12');
@@ -353,6 +377,7 @@ test('una tarea privada queda aislada, la compartida persiste y el exmiembro pie
   assert.deepEqual((await db.query('select * from public.room_styles')).rows, []);
   assert.deepEqual((await db.query('select * from private.couple_introductions')).rows, []);
   assert.deepEqual((await db.query('select * from public.expenses where space_id = $1', [home])).rows, []);
+  assert.deepEqual((await db.query('select * from public.shared_goals where space_id = $1', [home])).rows, []);
   assert.deepEqual(await as(b, 'select * from tasks'), []);
   assert.equal(await value(a, 'select title from tasks'), 'Privada');
 });

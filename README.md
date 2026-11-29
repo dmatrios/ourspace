@@ -42,6 +42,12 @@ La interfaz comprueba los cambios de la otra persona cada cinco segundos mientra
 
 En **Gastos** se pueden registrar y editar importes en PEN con fecha, categoría y descripción. Los gastos personales sólo los ve su titular; los compartidos se ven en la casa y permiten indicar cuál integrante pagó. La migración `20261127000400_expenses.sql` añade estas tablas y permisos. Los totales personales y compartidos se calculan por separado.
 
+## Metas compartidas
+
+En **Metas**, los dos integrantes pueden crear objetivos con una cantidad y una unidad (por ejemplo, soles ahorrados o paseos hechos), fecha deseada y pasos acordados. Cada persona puede anotar avances de uno en uno o editar el valor exacto. Cada meta muestra su porcentaje y la casa muestra el promedio: el jardín de metas crece conforme avanzan. Completar una meta desbloquea la lámpara; completar tres también puede desbloquear las flores. Los desbloqueos obtenidos se conservan. Las ideas personales escritas en la bienvenida permanecen en **Su historia** y no se convierten automáticamente en metas compartidas.
+
+La migración `20261129000200_shared_goals.sql` guarda las metas con permisos para los miembros de la casa y revisión para evitar sobrescrituras. Las metas se incluyen en la copia de la casa al separarse y se eliminan junto con la casa si se confirma su borrado.
+
 ## Trabajo de reparto
 
 En **Reparto**, cada integrante puede activar su propio rol de repartidor. Al activarlo se crean la plataforma PedidosYa y categorías iniciales, y se desbloquea la skin original **Repartidor Peya** en la casa. El rol, las jornadas y las finanzas de trabajo pertenecen a esa cuenta; la pareja ve el avatar elegido en la casa compartida y sólo puede anotar movimientos si se le concede permiso. Desactivar el rol conserva los registros y devuelve la ropa del avatar a la opción básica.

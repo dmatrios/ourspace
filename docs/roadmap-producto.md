@@ -13,13 +13,13 @@ Esta lista recoge las funciones solicitadas para la app de pareja y el estado ac
 - [x] Backlog con prioridad, fecha, requisitos y recursos necesarios para completar cada tarea.
 - [x] Vistas de tareas para hoy, mañana y una fecha seleccionada, ordenadas por prioridad.
 - [ ] Integración con Google Calendar y recordatorios, con autorización OAuth individual y revocable. Código listo; falta configurar el cliente OAuth en Google Cloud y Vercel.
-- [ ] Metas compartidas con porcentaje de avance, barra de progreso y reflejo del progreso en la casa.
+- [x] Metas compartidas con porcentaje de avance, barra de progreso y reflejo del progreso en la casa. Falta recorrer el flujo con dos cuentas reales.
 - [ ] Recordatorios configurables, incluidos hábitos como el recordatorio diario de Duolingo.
 
 ## Fase 3: presencia y comunicación
 
 - [x] Presencia simultánea de ambos avatares y movimiento en vivo en el mismo espacio.
-- [ ] Notificaciones entre integrantes, incluyendo “Te extraño”.
+- [ ] Notificaciones entre integrantes, incluyendo “Te extraño”. El aviso dentro de la app funciona; falta push con la app cerrada.
 - [ ] Chat en tiempo real dentro de Our Space.
 - [ ] Animaciones e interacciones de abrazo, beso y tomarse de la mano.
 - [ ] Interacción humorística del chipotle chillón, con animación de encogerse.
@@ -27,8 +27,8 @@ Esta lista recoge las funciones solicitadas para la app de pareja y el estado ac
 ## Fase 4: avatares, casa y recompensas
 
 - [x] Personalizar cabello, forma/estilo del avatar y ropa.
-- [ ] Desbloquear skins, logros y decoración por progreso de metas y tiempo de uso.
-- [ ] Mover y colocar muebles y objetos en la casa compartida.
+- [x] Desbloquear skins y decoración por tareas, metas compartidas y tiempo de uso. El catálogo aún puede ampliarse.
+- [x] Mover y colocar muebles y objetos en la casa compartida.
 
 ## Fase 5: herramientas para la vida en pareja
 
@@ -40,7 +40,7 @@ Esta lista recoge las funciones solicitadas para la app de pareja y el estado ac
 ## Auditoría de Rinde
 
 - [x] Revisar el repositorio Rinde y preparar una matriz de funciones presentes, faltantes y adaptables antes de afirmar que Our Space tiene paridad completa. Ver `docs/rinde-paridad.md`.
-- [ ] Implementar las funciones reutilizables que sigan siendo relevantes, manteniendo la identidad y los flujos propios de Our Space.
+- [x] Implementar en código las funciones reutilizables de la iteración 6 de Rinde. Falta una prueba completa con cuentas reales y dispositivos.
 
 ## Dependencias de diseño
 

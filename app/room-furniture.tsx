@@ -8,7 +8,7 @@ type Position = [number, number, number];
 export type FurnitureKind = 'sofa' | 'desk' | 'plant' | 'chair' | 'lamp' | 'bookshelf' | 'flowers';
 export type RoomItem = { id: string; kind: FurnitureKind; x: number; z: number };
 type RoomLayout = { items: RoomItem[]; unlocked_kinds: FurnitureKind[]; revision: number;
-  progress: { completed_tasks: number; active_days: number } };
+  progress: { completed_tasks: number; active_days: number; completed_goals: number } };
 
 export const defaultRoomItems: RoomItem[] = [
   { id: 'sofa', kind: 'sofa', x: 1, z: 5 },
@@ -21,9 +21,9 @@ const catalog: { kind: FurnitureKind; name: string; unlock: string; limit: numbe
   { kind: 'desk', name: 'Escritorio', unlock: 'Disponible', limit: 1 },
   { kind: 'plant', name: 'Planta', unlock: 'Disponible', limit: 3 },
   { kind: 'chair', name: 'Silla', unlock: '2 tareas de la casa', limit: 3 },
-  { kind: 'lamp', name: 'Lámpara', unlock: '5 tareas de la casa', limit: 1 },
+  { kind: 'lamp', name: 'Lámpara', unlock: '5 tareas o 1 meta compartida', limit: 1 },
   { kind: 'bookshelf', name: 'Estantería', unlock: '7 días activos', limit: 1 },
-  { kind: 'flowers', name: 'Flores', unlock: '8 tareas o 14 días activos', limit: 3 },
+  { kind: 'flowers', name: 'Flores', unlock: '8 tareas, 14 días o 3 metas', limit: 3 },
 ];
 export const furnitureName = (kind: FurnitureKind) => catalog.find((item) => item.kind === kind)?.name ?? kind;
 const world = (item: RoomItem) => ({ x: -2.2 + item.x * .55, z: -1.7 + item.z * .48 });
@@ -91,7 +91,7 @@ export function FurnitureScene({ items, editing, selectedId, onSelect, openTasks
 
 export function useRoomFurniture(client: Client, spaceId: string) {
   const [layout, setLayout] = useState<RoomLayout>({ items: defaultRoomItems, unlocked_kinds: ['sofa','desk','plant'],
-    revision: 0, progress: { completed_tasks: 0, active_days: 0 } });
+    revision: 0, progress: { completed_tasks: 0, active_days: 0, completed_goals: 0 } });
   const [editing, setEditing] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -157,14 +157,14 @@ export function FurnitureControls({ state }: { state: ReturnType<typeof useRoomF
   const selected = layout.items.find((item) => item.id === selectedId);
   return <section className="furniture-editor" aria-labelledby="furniture-title">
     <div className="furniture-heading"><div><h2 id="furniture-title">Decora su casa</h2>
-      <p>Los muebles se guardan para los dos. Desbloquea más con tareas y días de uso.</p></div>
+      <p>Los muebles se guardan para los dos. Desbloquea más con tareas, metas y días de uso.</p></div>
       <button type="button" className={editing ? '' : 'secondary'} aria-pressed={editing}
         onClick={() => { setEditing(!editing); setSelectedId(null); }}>
         {editing ? 'Terminar decoración' : 'Mover y añadir muebles'}
       </button>
     </div>
     {editing && <>
-      <p>{layout.progress.completed_tasks} tareas de la casa completadas · {layout.progress.active_days} días activos</p>
+      <p>{layout.progress.completed_tasks} tareas de la casa · {layout.progress.completed_goals} metas completadas · {layout.progress.active_days} días activos</p>
       <div className="furniture-catalog" aria-label="Catálogo de muebles">{catalog.map((entry) => {
         const unlocked = layout.unlocked_kinds.includes(entry.kind);
         const count = layout.items.filter((item) => item.kind === entry.kind).length;

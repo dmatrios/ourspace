@@ -17,6 +17,22 @@ function Block({ position, size, color }: { position: Position; size: Position; 
   return <mesh position={position}><boxGeometry args={size} /><meshStandardMaterial color={color} /></mesh>;
 }
 
+function GoalGarden({ percent }: { percent: number }) {
+  const sprouts = Math.ceil(percent / 25);
+  return <group position={[2.08, 0, -1.92]}>
+    <Block position={[0, .14, 0]} size={[.83, .28, .37]} color="#a76c51" />
+    <Block position={[0, .29, 0]} size={[.72, .06, .29]} color="#654f3f" />
+    {[0, 1, 2, 3].slice(0, sprouts).map((index) => {
+      const height = .18 + percent / 400;
+      const x = -.26 + index * .17;
+      return <group key={index}>
+        <Block position={[x, .32 + height / 2, 0]} size={[.055, height, .055]} color="#6c9863" />
+        <Block position={[x, .32 + height, 0]} size={[.15, .14, .15]} color={index % 2 ? '#f4cb70' : '#ef9eae'} />
+      </group>;
+    })}
+  </group>;
+}
+
 type Destination = { x: number; z: number };
 type Partner = { userId: string; destination: Destination; appearance: AvatarAppearance };
 const initialDestination: Destination = { x: 0.36, z: 1.08 };
@@ -148,10 +164,11 @@ function insideRoom(x: number, z: number): Destination {
   return { x: Math.max(-1.12, Math.min(2.42, x)), z: Math.max(-0.88, Math.min(2.07, z)) };
 }
 
-export default function Room({ completed, palette, avatar, client, spaceId, userId, ownerId, paired, canEdit, onAvatarChange, openTasks }: {
-  completed: number; palette: RoomPalette; avatar: MemberAvatar;
+export default function Room({ completed, goalProgress, goalCount, palette, avatar, client, spaceId, userId, ownerId,
+  paired, canEdit, onAvatarChange, openTasks, openGoals }: {
+  completed: number; goalProgress: number; goalCount: number; palette: RoomPalette; avatar: MemberAvatar;
   client: Client; spaceId: string; userId: string; ownerId: string; paired: boolean; canEdit: boolean;
-  onAvatarChange: (appearance: AvatarAppearance) => Promise<void>; openTasks: () => void;
+  onAvatarChange: (appearance: AvatarAppearance) => Promise<void>; openTasks: () => void; openGoals: () => void;
 }) {
   const colors = roomPalettes[palette];
   const furniture = useRoomFurniture(client, spaceId);
@@ -301,6 +318,7 @@ export default function Room({ completed, palette, avatar, client, spaceId, user
           <Block position={[-0.75, 1.44, -2.2]} size={[1.22, 0.058, 0.035]} color="#a46c53" />
           <Block position={[0.61, 0.02, 0.8]} size={[2.1, 0.05, 0.1]} color={colors.trim} />
           <Block position={[0.61, 0.02, 1.1]} size={[1.4, 0.05, 0.07]} color={completed > 0 ? '#9bbd7a' : colors.trim} />
+          {goalCount > 0 && <GoalGarden percent={goalProgress} />}
           <FurnitureScene items={furniture.layout.items} editing={canEdit && furniture.editing}
             selectedId={furniture.selectedId} onSelect={furniture.setSelectedId} openTasks={openTasks} />
         </Canvas>
@@ -308,6 +326,10 @@ export default function Room({ completed, palette, avatar, client, spaceId, user
       {paired && <p role="status" className="room-presence-status">{partner ? 'Tu pareja está en la casa contigo.'
         : liveStatus === 'error' ? 'No se pudo conectar la casa en vivo. Recarga la página para reintentar.'
           : liveStatus === 'connecting' ? 'Conectando la casa en vivo…' : 'Tu pareja no está en la casa ahora.'}</p>}
+      <div className="room-goals-status"><p>{goalCount > 0
+        ? `Jardín de metas: ${goalProgress}% de avance conjunto. Las flores crecen con sus metas.`
+        : 'Su jardín de metas aparecerá aquí cuando creen la primera meta.'}</p>
+        <button type="button" className="secondary" onClick={openGoals}>Abrir metas</button></div>
       <div className="room-controls">
         {canEdit && <FurnitureControls state={furniture} />}
         <div className="room-control-row">
