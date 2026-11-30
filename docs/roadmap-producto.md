@@ -5,8 +5,8 @@ Esta lista recoge las funciones solicitadas para la app de pareja y el estado ac
 ## Fase 1: bienvenida y navegación
 
 - [x] Mostrar el onboarding personal en pasos: nombre preferido, preguntas personales, gustos e ideas de metas.
-- [ ] Hacer más intuitivo el panel principal y dejar espacio para pantallas dedicadas sin comprimir los flujos.
-- [ ] Mantener una navegación clara y cómoda en móvil y escritorio.
+- [x] Hacer más intuitivo el panel principal: Inicio resume el día y enlaza a pantallas dedicadas.
+- [x] Mantener navegación clara en móvil y escritorio: cuatro accesos directos y Más en móvil; pestañas completas en escritorio. Falta prueba de uso con las dos personas.
 
 ## Fase 2: tareas, metas y calendario
 

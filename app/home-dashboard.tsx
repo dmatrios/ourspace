@@ -1,0 +1,75 @@
+'use client';
+
+type Destination = 'home' | 'tasks' | 'goals' | 'chat' | 'expenses' | 'courier' | 'account';
+type TodayTask = { id: string; title: string; priority: 'high' | 'medium' | 'low'; shared: boolean };
+
+export default function HomeDashboard({ name, state, todayTasks, todayCount, tomorrowCount, completedTasks,
+  totalTasks, goalCount, goalProgress, onNavigate, onTasksToday, onTasksTomorrow }: {
+  name: string; state: 'waiting' | 'paired' | 'separated' | 'retained' | null;
+  todayTasks: TodayTask[]; todayCount: number; tomorrowCount: number;
+  completedTasks: number; totalTasks: number; goalCount: number; goalProgress: number;
+  onNavigate: (destination: Destination) => void; onTasksToday: () => void; onTasksTomorrow: () => void;
+}) {
+  const paired = state === 'paired';
+  const hasHome = paired || state === 'retained' || state === 'separated';
+  const homeMessage = state === 'separated' ? 'Hay una decisión pendiente sobre tu casa y su historial.'
+    : paired ? 'Su casa y sus planes están en un mismo lugar.'
+      : state === 'retained' ? 'Tu casa y sus recuerdos siguen aquí.'
+        : state === 'waiting' ? 'Tu espacio está listo para invitar a tu pareja.'
+          : 'Crea tu espacio o únete con el código que te compartieron.';
+
+  return <section className="panel dashboard" aria-labelledby="dashboard-title">
+    <div className="dashboard-hero">
+      <div>
+        <span className="dashboard-eyebrow">OUR SPACE · TU INICIO</span>
+        <h1 id="dashboard-title">{name ? `Hola, ${name}` : 'Bienvenido a tu espacio'}</h1>
+        <p>{homeMessage}</p>
+      </div>
+      <div className="dashboard-actions">
+        <button type="button" onClick={() => onNavigate('home')}>{hasHome ? 'Entrar a la casa' : 'Preparar mi casa'}</button>
+        <button type="button" className="secondary" onClick={onTasksToday}>Ver mis tareas de hoy</button>
+      </div>
+    </div>
+
+    <div className="dashboard-stats" aria-label="Resumen de tu espacio">
+      <button type="button" onClick={onTasksToday}><strong>{todayCount}</strong><span>{todayCount === 1 ? 'tarea para hoy' : 'tareas para hoy'}</span></button>
+      <button type="button" onClick={onTasksTomorrow}><strong>{tomorrowCount}</strong><span>{tomorrowCount === 1 ? 'tarea mañana' : 'tareas mañana'}</span></button>
+      <button type="button" onClick={() => onNavigate('goals')}><strong>{goalCount ? `${goalProgress}%` : '—'}</strong><span>metas compartidas</span></button>
+      <button type="button" onClick={() => onNavigate('home')}><strong>{totalTasks ? `${completedTasks}/${totalTasks}` : '—'}</strong><span>tareas de la casa</span></button>
+    </div>
+
+    <div className="dashboard-main-grid">
+      <section className="dashboard-card" aria-labelledby="dashboard-today-title">
+        <div className="dashboard-card-heading"><h2 id="dashboard-today-title">Lo que toca hoy</h2>
+          <button type="button" className="text-button" onClick={onTasksToday}>Abrir tareas</button></div>
+        {todayTasks.length ? <ul className="dashboard-today-list">{todayTasks.map((task) => <li key={task.id}>
+          <span className={`dashboard-priority priority-${task.priority}`} aria-label={`Prioridad ${task.priority === 'high' ? 'alta' : task.priority === 'low' ? 'baja' : 'normal'}`} />
+          <span>{task.title}</span><small>{task.shared ? 'Casa' : 'Personal'}</small>
+        </li>)}</ul> : <p>No tienes tareas pendientes para hoy. Puedes elegir una nueva en Tareas.</p>}
+        {todayCount > todayTasks.length && <p>Y {todayCount - todayTasks.length} más en tu lista de hoy.</p>}
+      </section>
+
+      <section className="dashboard-card" aria-labelledby="dashboard-goals-title">
+        <div className="dashboard-card-heading"><h2 id="dashboard-goals-title">Metas juntos</h2>
+          <button type="button" className="text-button" onClick={() => onNavigate('goals')}>Abrir metas</button></div>
+        {goalCount ? <>
+          <strong className="dashboard-goal-number">{goalProgress}%</strong>
+          <progress value={goalProgress} max={100} aria-label="Avance de metas compartidas" />
+          <p>{goalCount} {goalCount === 1 ? 'meta en seguimiento' : 'metas en seguimiento'}. El jardín de la casa crece con sus avances.</p>
+        </> : <p>{state === 'separated' ? 'Conserva la casa para consultar y continuar sus metas.'
+          : hasHome ? 'Todavía no tienen metas con seguimiento. Pueden crear la primera en Metas.'
+            : 'Vincúlense para seguir sus metas en común.'}</p>}
+      </section>
+    </div>
+
+    <section className="dashboard-tools" aria-labelledby="dashboard-tools-title">
+      <h2 id="dashboard-tools-title">Más para ustedes</h2>
+      <div>
+        <button type="button" className="secondary" onClick={() => onNavigate('chat')}><strong>Chat</strong><span>{paired ? 'Conversen aquí' : 'Al vincularse'}</span></button>
+        <button type="button" className="secondary" onClick={() => onNavigate('expenses')}><strong>Gastos</strong><span>Personales y en pareja</span></button>
+        <button type="button" className="secondary" onClick={() => onNavigate('courier')}><strong>Reparto</strong><span>Jornadas y ganancias</span></button>
+        <button type="button" className="secondary" onClick={() => onNavigate('account')}><strong>Mi cuenta</strong><span>Acceso y preferencias</span></button>
+      </div>
+    </section>
+  </section>;
+}

@@ -2,6 +2,8 @@
 
 Aplicación privada para dos personas. La primera entrega integra cuentas, vinculación por invitación, tareas personales y compartidas y una habitación 3D. Las tareas incluyen prioridad, fecha límite y requisitos, y se pueden editar desde el backlog. La casa muestra el progreso de las tareas compartidas y permite personalizar el avatar.
 
+Al entrar, **Inicio** resume las tareas de hoy y mañana, el avance de metas y el estado de la casa, con accesos a cada pantalla. En móvil, la barra inferior muestra Inicio, Casa, Tareas y Chat; **Más** abre Metas, Gastos, Reparto y Mi cuenta. La casa, las tareas y las herramientas conservan pantallas propias.
+
 ## Desarrollo
 
 Con Node.js 24 y npm:

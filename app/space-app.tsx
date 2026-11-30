@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import CoupleOnboarding, { type CoupleOnboardingData } from './couple-onboarding';
 import CoupleChat from './couple-chat';
+import HomeDashboard from './home-dashboard';
 import GoogleCalendar from './google-calendar';
 import { defaultAvatar, type AvatarAppearance, type MemberAvatar } from './avatar';
 import InvitationActions from './invitation-actions';
@@ -25,6 +26,13 @@ type Client = NonNullable<ReturnType<typeof connect>>;
 type Space = { id: string; owner_id: string; state: 'waiting' | 'paired' | 'separated' | 'retained' };
 type TaskPriority = 'high' | 'medium' | 'low';
 type TaskView = 'backlog' | 'today' | 'tomorrow' | 'date';
+type WorkspaceTab = 'overview' | 'home' | 'tasks' | 'goals' | 'chat' | 'expenses' | 'courier' | 'account';
+const navigation: { tab: WorkspaceTab; label: string }[] = [
+  { tab: 'overview', label: 'Inicio' }, { tab: 'home', label: 'Casa' },
+  { tab: 'tasks', label: 'Tareas' }, { tab: 'goals', label: 'Metas' },
+  { tab: 'chat', label: 'Chat' }, { tab: 'expenses', label: 'Gastos' },
+  { tab: 'courier', label: 'Reparto' }, { tab: 'account', label: 'Mi cuenta' },
+];
 type Task = {
   id: string; space_id: string | null; title: string; completed: boolean;
   priority: TaskPriority; due_on: string | null; requirements: string | null; created_at: string;
@@ -240,7 +248,8 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   const [goalReadError, setGoalReadError] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [invite, setInvite] = useState('');
-  const [tab, setTab] = useState<'home' | 'tasks' | 'goals' | 'chat' | 'expenses' | 'courier' | 'account'>('home');
+  const [tab, setTab] = useState<WorkspaceTab>('overview');
+  const [moreOpen, setMoreOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [readError, setReadError] = useState(false);
@@ -409,19 +418,37 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   });
   const todayCount = tasks.filter((task) => !task.completed && task.due_on && task.due_on <= today).length;
   const tomorrowCount = tasks.filter((task) => !task.completed && task.due_on === tomorrow).length;
+  const todayTasks = orderedTasks.filter((task) => !task.completed && task.due_on && task.due_on <= today)
+    .slice(0, 3).map((task) => ({ id: task.id, title: task.title, priority: task.priority, shared: task.space_id !== null }));
+  const myName = onboarding?.introductions.find((intro) => intro.is_mine)?.display_name ?? '';
+  function navigate(destination: WorkspaceTab) {
+    setTab(destination); setMoreOpen(false);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+  function openToday() { setTaskView('today'); navigate('tasks'); }
+  function openTomorrow() { setTaskView('tomorrow'); navigate('tasks'); }
+  const extraSelected = tab === 'goals' || tab === 'expenses' || tab === 'courier' || tab === 'account';
 
   return (
     <>
-      <nav aria-label="Vistas" className="tabs">
-        <button aria-pressed={tab === 'home'} onClick={() => setTab('home')}>Casa</button>
-        <button aria-pressed={tab === 'tasks'} onClick={() => setTab('tasks')}>Tareas</button>
-        <button aria-pressed={tab === 'goals'} onClick={() => setTab('goals')}>Metas</button>
-        <button aria-pressed={tab === 'chat'} onClick={() => setTab('chat')}>Chat</button>
-        <button aria-pressed={tab === 'expenses'} onClick={() => setTab('expenses')}>Gastos</button>
-        <button aria-pressed={tab === 'courier'} onClick={() => setTab('courier')}>Reparto</button>
-        <button aria-pressed={tab === 'account'} onClick={() => setTab('account')}>Mi cuenta</button>
+      <nav aria-label="Vistas" className="tabs desktop-tabs">
+        {navigation.map((item) => <button key={item.tab} type="button" aria-pressed={tab === item.tab}
+          onClick={() => navigate(item.tab)}>{item.label}</button>)}
       </nav>
-      {space?.state === 'paired' && <MissYou client={client} spaceId={space.id} />}
+      <div id="mobile-more" className="mobile-more-panel" hidden={!moreOpen}>
+        <nav aria-label="Más secciones">
+          {navigation.filter((item) => !['overview', 'home', 'tasks', 'chat'].includes(item.tab)).map((item) =>
+            <button key={item.tab} type="button" className="secondary" aria-pressed={tab === item.tab}
+              onClick={() => navigate(item.tab)}>{item.label}</button>)}
+        </nav>
+      </div>
+      <nav aria-label="Navegación móvil" className="mobile-tabs">
+        {navigation.filter((item) => ['overview', 'home', 'tasks', 'chat'].includes(item.tab)).map((item) =>
+          <button key={item.tab} type="button" aria-pressed={tab === item.tab}
+            onClick={() => navigate(item.tab)}>{item.label}</button>)}
+        <button type="button" aria-pressed={extraSelected || moreOpen} aria-expanded={moreOpen}
+          aria-controls="mobile-more" onClick={() => setMoreOpen(!moreOpen)}>Más</button>
+      </nav>
       <div className="calendar-panel" hidden={tab !== 'tasks' || !loaded || readError}>
         <GoogleCalendar userId={userId} tasks={tasks} />
       </div>
@@ -429,7 +456,12 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
       {readError && <p role="status" className="notice">No se pudieron actualizar los datos. Comprueba tu conexión.</p>}
       {avatarReadError && <p role="status" className="notice">No se pudo cargar la personalización del avatar. Comprueba si está aplicada la migración de avatares.</p>}
       {tab === 'account' ? <AccountSettings client={client} email={email} />
-        : !loaded || readError ? (!readError && <p role="status">Cargando tu espacio…</p>) : tab === 'home' ? (
+        : !loaded || readError ? (!readError && <p role="status">Cargando tu espacio…</p>) : tab === 'overview' ? (
+        <HomeDashboard name={myName} state={space?.state ?? null} todayTasks={todayTasks} todayCount={todayCount}
+          tomorrowCount={tomorrowCount} completedTasks={completed} totalTasks={homeTasks.length}
+          goalCount={goals.length} goalProgress={overallGoalPercent(goals)}
+          onNavigate={navigate} onTasksToday={openToday} onTasksTomorrow={openTomorrow} />
+      ) : tab === 'home' ? (
         <section className="panel">
           <h1>{hasHome ? 'Nuestra casa' : 'Crea su espacio'}</h1>
           {hasHome ? (
@@ -646,6 +678,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
       ) : (
         <CourierWork client={client} userId={userId} paired={space?.state === 'paired'} onRoleChange={refreshAvatar} />
       )}
+      {space?.state === 'paired' && <div className="dashboard-signal" hidden={tab !== 'overview'}><MissYou client={client} spaceId={space.id} /></div>}
     </>
   );
 }
