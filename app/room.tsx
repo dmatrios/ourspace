@@ -33,6 +33,27 @@ function GoalGarden({ percent }: { percent: number }) {
   </group>;
 }
 
+function InteractionSpark({ kind, first, second }: { kind: Interaction; first: Destination; second: Destination }) {
+  const x = (first.x + second.x) / 2;
+  const z = (first.z + second.z) / 2;
+  return <group position={[x, 0, z]}>
+    {kind === 'hands' && <Block position={[0, .38, 0]} size={[.42, .07, .08]} color="#e6b08b" />}
+    {kind === 'hug' && <>
+      <Block position={[-.1, .83, 0]} size={[.18, .18, .08]} color="#e888a1" />
+      <Block position={[.1, .83, 0]} size={[.18, .18, .08]} color="#e888a1" />
+      <Block position={[0, .69, 0]} size={[.2, .16, .08]} color="#e888a1" />
+    </>}
+    {kind === 'kiss' && <>
+      <Block position={[0, .65, 0]} size={[.2, .09, .08]} color="#c85770" />
+      <Block position={[0, .77, 0]} size={[.12, .1, .08]} color="#e888a1" />
+    </>}
+    {kind === 'chipotle' && <>
+      <Block position={[0, .48, 0]} size={[.16, .32, .14]} color="#d64b42" />
+      <Block position={[0, .67, 0]} size={[.1, .08, .1]} color="#699053" />
+    </>}
+  </group>;
+}
+
 type Destination = { x: number; z: number };
 type Interaction = 'hug' | 'kiss' | 'hands' | 'chipotle';
 const interactions: { kind: Interaction; label: string }[] = [
@@ -114,7 +135,10 @@ function Avatar({ destination, appearance, reducedMotion, interaction, small }: 
     const body = avatar.current;
     const feet = legs.current;
     if (!body || !feet) return;
-    body.scale.setScalar(small ? 0.55 : 1);
+    const targetScale = small ? .55 : 1;
+    const scale = reducedMotion ? targetScale : body.scale.x + (targetScale - body.scale.x) * Math.min(1, delta * 10);
+    body.scale.setScalar(scale);
+    if (Math.abs(scale - targetScale) > .005) invalidate();
     const dx = destination.x - body.position.x;
     const dz = destination.z - body.position.z;
     const distance = Math.hypot(dx, dz);
@@ -348,6 +372,7 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
           <Avatar destination={destination} appearance={avatar.appearance} reducedMotion={reducedMotion} interaction={interaction} small={selfSmall} />
           {paired && partner && <Avatar key={partner.userId} destination={partner.destination}
             appearance={partner.appearance} reducedMotion={reducedMotion} interaction={interaction} small={partnerSmall} />}
+          {paired && partner && interaction && <InteractionSpark kind={interaction} first={destination} second={partner.destination} />}
           <Block position={[0, -0.2, 0]} size={[6, 0.4, 5]} color="#bb845f" />
           <Block position={[0, 1, -2.42]} size={[6, 2, 0.16]} color={colors.wall} />
           <Block position={[-2.92, 1, 0]} size={[0.16, 2, 4.7]} color={colors.side} />
