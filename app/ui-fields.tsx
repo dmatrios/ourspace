@@ -1,7 +1,7 @@
 'use client';
 
-import { Checkbox, FileInput, Input, Table, Textarea, TextInput, type CheckboxProps, type FileInputProps, type TextareaProps, type TextInputProps } from '@mantine/core';
-import { DateInput, DateTimePicker, TimePicker, type DateInputProps, type TimePickerProps } from '@mantine/dates';
+import { Checkbox, FileInput, Input, NumberInput, Popover, Table, Textarea, TextInput, type CheckboxProps, type FileInputProps, type TextareaProps, type TextInputProps } from '@mantine/core';
+import { DateInput, DateTimePicker, type DateInputProps } from '@mantine/dates';
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 
 export function AppLabel({ children, ...props }: ComponentProps<'label'>) {
@@ -57,8 +57,84 @@ export function AppDateTimeInput({ name, value, defaultValue = '', required, onV
   </div>;
 }
 
-export function AppTimeInput(props: TimePickerProps) {
-  return <TimePicker format="24h" withDropdown {...props} />;
+type AppTimeInputProps = {
+  name?: string;
+  value?: string;
+  defaultValue?: string;
+  onChange?: (value: string) => void;
+  clearable?: boolean;
+  disabled?: boolean;
+  required?: boolean;
+};
+
+export function AppTimeInput({ name, value, defaultValue = '', onChange, clearable = false,
+  disabled = false, required = false }: AppTimeInputProps) {
+  const [internal, setInternal] = useState(defaultValue);
+  const [opened, setOpened] = useState(false);
+  const [hour, setHour] = useState<number | string>(9);
+  const [minute, setMinute] = useState<number | string>(0);
+  const current = value ?? internal;
+  const container = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const form = container.current?.closest('form');
+    const reset = () => { setInternal(defaultValue); setOpened(false); };
+    form?.addEventListener('reset', reset);
+    return () => form?.removeEventListener('reset', reset);
+  }, [defaultValue]);
+
+  function openPicker() {
+    const [savedHour, savedMinute] = current.split(':');
+    setHour(savedHour ? Number(savedHour) : 9);
+    setMinute(savedMinute ? Number(savedMinute) : 0);
+    setOpened(true);
+  }
+
+  function applyTime() {
+    if (typeof hour !== 'number' || typeof minute !== 'number'
+      || hour < 0 || hour > 23 || minute < 0 || minute > 59) return;
+    const next = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+    setInternal(next);
+    onChange?.(next);
+    setOpened(false);
+  }
+
+  function clearTime() {
+    setInternal('');
+    onChange?.('');
+  }
+
+  return <div ref={container} className="app-time-input">
+    <Popover opened={opened} onChange={setOpened} position="bottom-start" width={260}
+      withinPortal trapFocus returnFocus shadow="md">
+      <Popover.Target>
+        <button type="button" className="app-time-trigger" disabled={disabled} aria-expanded={opened}
+          aria-label={current ? `Hora elegida: ${current.slice(0, 5)}. Cambiar hora` : required ? 'Elegir hora obligatoria' : 'Elegir hora'}
+          onClick={() => opened ? setOpened(false) : openPicker()}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+          </svg>
+          <span>{current ? current.slice(0, 5) : 'Elegir hora'}</span>
+        </button>
+      </Popover.Target>
+      <Popover.Dropdown className="app-time-popover">
+        <div className="app-time-numbers">
+          <NumberInput label="Hora" aria-label="Hora, de 0 a 23" value={hour} onChange={setHour}
+            min={0} max={23} allowDecimal={false} allowNegative={false} clampBehavior="strict"
+            selectAllOnFocus maxLength={2} />
+          <span aria-hidden="true">:</span>
+          <NumberInput label="Minutos" aria-label="Minutos, de 0 a 59" value={minute} onChange={setMinute}
+            min={0} max={59} allowDecimal={false} allowNegative={false} clampBehavior="strict"
+            selectAllOnFocus maxLength={2} />
+        </div>
+        <button type="button" className="app-time-apply" onClick={applyTime}
+          disabled={typeof hour !== 'number' || typeof minute !== 'number'}>Usar esta hora</button>
+      </Popover.Dropdown>
+    </Popover>
+    {clearable && current && !disabled && <button type="button" className="app-time-clear" onClick={clearTime}
+      aria-label="Quitar hora">×</button>}
+    {name && <input type="hidden" name={name} value={current} />}
+  </div>;
 }
 
 export function AppTable({ children, ...props }: ComponentProps<typeof Table> & { children: ReactNode }) {
