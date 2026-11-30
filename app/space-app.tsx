@@ -774,8 +774,8 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
               <PixelSelect label="Prioridad" name="priority" value={newTaskPriority} options={taskPriorityOptions}
                 onValueChange={(value) => setNewTaskPriority(value as TaskPriority)} />
               <AppLabel>Otra fecha<AppDateInput name="due_on" value={newTaskDue} onChange={(value) => setNewTaskDue(value ?? '')} /></AppLabel>
-              <AppLabel>Hora límite (opcional)<AppTimeInput value={newTaskTime} onChange={setNewTaskTime}
-                clearable disabled={!newTaskDue} /></AppLabel>
+              <AppTimeInput label="Hora límite (opcional)" value={newTaskTime} onChange={setNewTaskTime}
+                clearable disabled={!newTaskDue} />
               <AppLabel className="task-requirements">Qué hace falta<AppTextarea name="requirements" maxLength={500}
                 placeholder="Materiales, pasos o ayuda" rows={2} /></AppLabel>
             </div></details>
@@ -789,7 +789,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
                   placeholder="¿Qué tienes que hacer?" onChange={(event) => setQuickTaskTitle(event.currentTarget.value)} />
                 <details className="task-capture-more"><summary>Hora límite e importancia (opcional)</summary>
                   <div>
-                    {quickTaskDue && <AppLabel>Hora límite<AppTimeInput value={quickTaskTime} onChange={setQuickTaskTime} clearable /></AppLabel>}
+                    {quickTaskDue && <AppTimeInput label="Hora límite" value={quickTaskTime} onChange={setQuickTaskTime} clearable />}
                     <PixelSelect label="Importancia" name="priority" value={quickTaskPriority} options={taskPriorityOptions}
                       onValueChange={(value) => setQuickTaskPriority(value as TaskPriority)} />
                   </div>
@@ -859,7 +859,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
               <PixelSelect label="Prioridad" name="priority" value={editingTaskPriority} options={taskPriorityOptions}
                 onValueChange={(value) => setEditingTaskPriority(value as TaskPriority)} />
               <AppLabel>Fecha límite<AppDateInput name="due_on" defaultValue={selectedTask.due_on ?? ''} /></AppLabel>
-              <AppLabel>Hora límite (opcional)<AppTimeInput name="due_time" defaultValue={selectedTask.due_time?.slice(0, 5) ?? ''} clearable /></AppLabel>
+              <AppTimeInput label="Hora límite (opcional)" name="due_time" defaultValue={selectedTask.due_time?.slice(0, 5) ?? ''} clearable />
               <AppLabel className="task-requirements">Qué hace falta<AppTextarea name="requirements" maxLength={500}
                 defaultValue={selectedTask.requirements ?? ''} rows={3} /></AppLabel>
               <button disabled={busy || (selectedTask.space_id !== null && !canEditHome)}>Guardar cambios</button>

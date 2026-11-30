@@ -102,7 +102,7 @@ export default function Reminders({ client, userId, visible }: { client: Client;
       <h2>{editing ? 'Editar recordatorio' : 'Nuevo recordatorio'}</h2>
       <form className="reminder-form" onSubmit={create} key={editing?.id ?? 'new'}>
         <AppLabel>¿Qué quieres recordar?<AppInput name="title" maxLength={120} required defaultValue={editing?.title ?? ''} placeholder="Ej. Beber agua" /></AppLabel>
-        <AppLabel>Hora (Lima)<AppTimeInput name="remind_at" defaultValue={editing?.remind_at.slice(0, 5) ?? '20:00'} required /></AppLabel>
+        <AppTimeInput label="Hora (Lima)" name="remind_at" defaultValue={editing?.remind_at.slice(0, 5) ?? '20:00'} required />
         <details className="form-more"><summary>Días: {selectedDays.length === 7 ? 'todos' : selectedDays.map((day) => week[day]).join(', ') || 'elige al menos uno'}</summary><div>
           <fieldset><legend>Días de la semana</legend><div>{week.map((day, index) => <AppLabel key={day}><AppCheckbox checked={selectedDays.includes(index)}
             onChange={(event) => setSelectedDays((current) => event.target.checked ? [...current, index] : current.filter((value) => value !== index))} />{day}</AppLabel>)}</div></fieldset>

@@ -1,8 +1,8 @@
 'use client';
 
-import { Checkbox, FileInput, Input, NumberInput, Popover, Table, Textarea, TextInput, type CheckboxProps, type FileInputProps, type TextareaProps, type TextInputProps } from '@mantine/core';
+import { Checkbox, Collapse, FileInput, Input, NumberInput, Table, Textarea, TextInput, type CheckboxProps, type FileInputProps, type TextareaProps, type TextInputProps } from '@mantine/core';
 import { DateInput, DateTimePicker, type DateInputProps } from '@mantine/dates';
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 
 export function AppLabel({ children, ...props }: ComponentProps<'label'>) {
   return <Input.Label {...props}>{children}</Input.Label>;
@@ -58,6 +58,7 @@ export function AppDateTimeInput({ name, value, defaultValue = '', required, onV
 }
 
 type AppTimeInputProps = {
+  label: string;
   name?: string;
   value?: string;
   defaultValue?: string;
@@ -67,7 +68,7 @@ type AppTimeInputProps = {
   required?: boolean;
 };
 
-export function AppTimeInput({ name, value, defaultValue = '', onChange, clearable = false,
+export function AppTimeInput({ label, name, value, defaultValue = '', onChange, clearable = false,
   disabled = false, required = false }: AppTimeInputProps) {
   const [internal, setInternal] = useState(defaultValue);
   const [opened, setOpened] = useState(false);
@@ -75,6 +76,7 @@ export function AppTimeInput({ name, value, defaultValue = '', onChange, clearab
   const [minute, setMinute] = useState<number | string>(0);
   const current = value ?? internal;
   const container = useRef<HTMLDivElement>(null);
+  const panelId = useId();
 
   useEffect(() => {
     const form = container.current?.closest('form');
@@ -104,11 +106,11 @@ export function AppTimeInput({ name, value, defaultValue = '', onChange, clearab
     onChange?.('');
   }
 
-  return <div ref={container} className="app-time-input">
-    <Popover opened={opened} onChange={setOpened} position="bottom-start" width={260}
-      withinPortal trapFocus returnFocus shadow="md">
-      <Popover.Target>
+  return <div ref={container} className="app-time-field">
+    <Input.Label>{label}{required ? ' *' : ''}</Input.Label>
+    <div className="app-time-input">
         <button type="button" className="app-time-trigger" disabled={disabled} aria-expanded={opened}
+          aria-controls={panelId}
           aria-label={current ? `Hora elegida: ${current.slice(0, 5)}. Cambiar hora` : required ? 'Elegir hora obligatoria' : 'Elegir hora'}
           onClick={() => opened ? setOpened(false) : openPicker()}>
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
@@ -116,8 +118,11 @@ export function AppTimeInput({ name, value, defaultValue = '', onChange, clearab
           </svg>
           <span>{current ? current.slice(0, 5) : 'Elegir hora'}</span>
         </button>
-      </Popover.Target>
-      <Popover.Dropdown className="app-time-popover">
+        {clearable && current && !disabled && <button type="button" className="app-time-clear" onClick={clearTime}
+          aria-label="Quitar hora">×</button>}
+    </div>
+    <Collapse expanded={opened}>
+      <div id={panelId} className="app-time-panel" onKeyDown={(event) => { if (event.key === 'Escape') setOpened(false); }}>
         <div className="app-time-numbers">
           <NumberInput label="Hora" aria-label="Hora, de 0 a 23" value={hour} onChange={setHour}
             min={0} max={23} allowDecimal={false} allowNegative={false} clampBehavior="strict"
@@ -129,10 +134,8 @@ export function AppTimeInput({ name, value, defaultValue = '', onChange, clearab
         </div>
         <button type="button" className="app-time-apply" onClick={applyTime}
           disabled={typeof hour !== 'number' || typeof minute !== 'number'}>Usar esta hora</button>
-      </Popover.Dropdown>
-    </Popover>
-    {clearable && current && !disabled && <button type="button" className="app-time-clear" onClick={clearTime}
-      aria-label="Quitar hora">×</button>}
+      </div>
+    </Collapse>
     {name && <input type="hidden" name={name} value={current} />}
   </div>;
 }
