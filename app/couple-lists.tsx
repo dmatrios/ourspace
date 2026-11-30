@@ -9,10 +9,10 @@ type Client = NonNullable<ReturnType<typeof connect>>;
 type Craving = { id: string; title: string; kind: 'food' | 'dessert'; note: string; tried: boolean; created_at: string };
 type Wish = { id: string; title: string; product_url: string | null; photo_path: string | null; bought: boolean; created_at: string };
 
-export default function CoupleLists({ client, userId, spaceId, canEdit }: {
+export default function CoupleLists({ client, userId, spaceId, canEdit, view, onViewChange }: {
   client: Client; userId: string; spaceId: string | null; canEdit: boolean;
+  view: 'cravings' | 'wishes'; onViewChange: (view: 'cravings' | 'wishes') => void;
 }) {
-  const [view, setView] = useState<'cravings' | 'wishes'>('cravings');
   const [cravings, setCravings] = useState<Craving[]>([]);
   const [wishes, setWishes] = useState<Wish[]>([]);
   const [photos, setPhotos] = useState<Record<string, string>>({});
@@ -20,6 +20,7 @@ export default function CoupleLists({ client, userId, spaceId, canEdit }: {
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState('');
+  const [screen, setScreen] = useState<'list' | 'new'>('list');
   const refresh = useCallback(async () => {
     if (!spaceId) { setLoaded(true); return; }
     const [a, b] = await Promise.all([
@@ -86,13 +87,19 @@ export default function CoupleLists({ client, userId, spaceId, canEdit }: {
   }
 
   return <section className="panel couple-lists">
-    <h1>Planes y antojos</h1>
-    <div className="task-views" role="group" aria-label="Tipo de lista">
-      <button type="button" className="secondary" aria-pressed={view === 'cravings'} onClick={() => setView('cravings')}>Antojos</button>
-      <button type="button" className="secondary" aria-pressed={view === 'wishes'} onClick={() => setView('wishes')}>Wishlist</button>
-    </div>
+    <h1>{view === 'cravings' ? 'Antojos' : 'Wishlist'}</h1>
+    <nav className="section-tabs" aria-label="Listas de los dos">
+      <button type="button" className="secondary" aria-current={view === 'cravings' ? 'page' : undefined} onClick={() => onViewChange('cravings')}>Antojos</button>
+      <button type="button" className="secondary" aria-current={view === 'wishes' ? 'page' : undefined} onClick={() => onViewChange('wishes')}>Wishlist</button>
+    </nav>
     {message && <p role="status" className="notice">{message}</p>}
-    {!canEdit || !spaceId ? <p>Cuando tengan una casa compartida podrán guardar estas listas juntos.</p> : view === 'cravings' ? <>
+    {!canEdit || !spaceId ? <p>Cuando tengan una casa compartida podrán guardar estas listas juntos.</p> : <>
+    <nav className="section-tabs" aria-label={view === 'cravings' ? 'Pantallas de antojos' : 'Pantallas de wishlist'}>
+      <button type="button" className="secondary" aria-current={screen === 'list' ? 'page' : undefined} onClick={() => setScreen('list')}>Lista</button>
+      <button type="button" className="secondary" aria-current={screen === 'new' ? 'page' : undefined} onClick={() => setScreen('new')}>+ Añadir</button>
+    </nav>
+    {view === 'cravings' ? <>
+      {screen === 'new' && <>
       <h2>Añadir antojo</h2>
       <form className="life-form" onSubmit={addCraving}>
         <label>Comida o postre<input name="title" maxLength={120} required placeholder="Ej. Pie de limón" /></label>
@@ -102,8 +109,11 @@ export default function CoupleLists({ client, userId, spaceId, canEdit }: {
         </div></details>
         <button disabled={busy}>Añadir</button>
       </form>
+      </>}
+      {screen === 'list' && <>
       <h2>Lista de antojos</h2>
-      {!loaded ? <p>Cargando…</p> : cravings.length === 0 ? <p>Aún no tienen antojos anotados.</p>
+      {!loaded ? <p>Cargando…</p> : cravings.length === 0 ? <div className="empty-state"><p>Aún no tienen antojos.</p>
+        <button type="button" onClick={() => setScreen('new')}>Añadir el primero</button></div>
         : <div className="table-scroll"><table className="data-table"><thead><tr><th>Antojo</th><th>Tipo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
           {cravings.map((item) => <tr key={item.id}><td><strong>{item.title}</strong><small>{item.note}</small></td>
             <td>{item.kind === 'dessert' ? 'Postre' : 'Comida'}</td><td>{item.tried ? 'Probado' : 'Pendiente'}</td><td>
@@ -114,7 +124,9 @@ export default function CoupleLists({ client, userId, spaceId, canEdit }: {
                 void act(async () => { const { error } = await client.from('cravings').delete().eq('id', item.id); if (error) throw error; }, 'Antojo retirado.');
               }}>Quitar</button></td></tr>)}
         </tbody></table></div>}
+      </>}
     </> : <>
+      {screen === 'new' && <>
       <h2>Añadir a la wishlist</h2>
       <form className="life-form" onSubmit={addWish}>
         <label>¿Qué quieren comprar?<input name="title" maxLength={160} required /></label>
@@ -124,8 +136,11 @@ export default function CoupleLists({ client, userId, spaceId, canEdit }: {
         </div></details>
         <button disabled={busy}>Añadir</button>
       </form>
+      </>}
+      {screen === 'list' && <>
       <h2>Wishlist de los dos</h2>
-      {!loaded ? <p>Cargando…</p> : wishes.length === 0 ? <p>Aún no hay deseos guardados.</p>
+      {!loaded ? <p>Cargando…</p> : wishes.length === 0 ? <div className="empty-state"><p>Aún no hay deseos guardados.</p>
+        <button type="button" onClick={() => setScreen('new')}>Añadir el primero</button></div>
         : <div className="table-scroll"><table className="data-table"><thead><tr><th>Foto</th><th>Deseo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
           {wishes.map((item) => <tr key={item.id}><td>{photos[item.id] ? <Image src={photos[item.id]} width={76} height={76} unoptimized alt={`Foto de ${item.title}`} /> : '—'}</td>
             <td><strong>{item.title}</strong>{item.product_url && <small><a href={item.product_url} target="_blank" rel="noopener noreferrer">Ver enlace ↗</a></small>}</td>
@@ -139,6 +154,8 @@ export default function CoupleLists({ client, userId, spaceId, canEdit }: {
                 }, 'Deseo retirado.');
               }}>Quitar</button></td></tr>)}
         </tbody></table></div>}
+      </>}
+    </>}
     </>}
   </section>;
 }

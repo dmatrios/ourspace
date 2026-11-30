@@ -23,6 +23,7 @@ export default function CycleCalendar({ client, userId }: { client: Client; user
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [screen, setScreen] = useState<'calendar' | 'new' | 'history'>('calendar');
   const refresh = useCallback(async () => {
     const { data, error } = await client.from('cycle_entries').select('id,period_start,period_end,cycle_length,notes')
       .order('period_start', { ascending: false }).limit(36);
@@ -48,7 +49,7 @@ export default function CycleCalendar({ client, userId }: { client: Client; user
       ? await client.from('cycle_entries').update(values).eq('id', editing.id)
       : await client.from('cycle_entries').insert({ ...values, owner_id: userId });
     if (result.error) setMessage('No se pudo guardar. Revisa las fechas; cada inicio debe ser único.');
-    else { setEditing(null); form.reset(); await refresh().catch(() => setMessage('Guardado, pero no se pudo actualizar la vista.')); setMessage('Fecha guardada en tu calendario privado.'); }
+    else { setEditing(null); form.reset(); await refresh().catch(() => setMessage('Guardado, pero no se pudo actualizar la vista.')); setMessage('Fecha guardada en tu calendario privado.'); setScreen('calendar'); }
     setBusy(false);
   }
 
@@ -74,6 +75,12 @@ export default function CycleCalendar({ client, userId }: { client: Client; user
     <h1>Mi calendario</h1>
     <p className="field-hint">Solo tú puedes ver estas fechas y notas.</p>
     {message && <p role="status" className="notice">{message}</p>}
+    <nav className="section-tabs" aria-label="Pantallas del calendario privado">
+      <button type="button" className="secondary" aria-current={screen === 'calendar' ? 'page' : undefined} onClick={() => setScreen('calendar')}>Calendario</button>
+      <button type="button" className="secondary" aria-current={screen === 'new' ? 'page' : undefined} onClick={() => { setEditing(null); setScreen('new'); }}>+ Registrar</button>
+      <button type="button" className="secondary" aria-current={screen === 'history' ? 'page' : undefined} onClick={() => setScreen('history')}>Historial</button>
+    </nav>
+    {screen === 'calendar' && <>
     {estimated && <p className="cycle-estimate">Próximo inicio estimado: <strong>{dateText.format(asDate(estimated))}</strong>. Es una aproximación basada en tu último registro, no una predicción médica.</p>}
     <div className="cycle-month-heading"><button type="button" className="secondary" onClick={() => moveMonth(-1)} aria-label="Mes anterior">‹</button>
       <h2>{monthText.format(first)}</h2><button type="button" className="secondary" onClick={() => moveMonth(1)} aria-label="Mes siguiente">›</button></div>
@@ -84,6 +91,8 @@ export default function CycleCalendar({ client, userId }: { client: Client; user
         : <span key={`empty-${index}`} />)}
     </div>
     <p className="cycle-key"><span>■ Registrado</span><span>◇ Inicio estimado</span></p>
+    </>}
+    {screen === 'new' && <>
     <h2>{editing ? 'Editar registro' : 'Registrar inicio del periodo'}</h2>
     <form className="cycle-form" onSubmit={save} key={editing?.id ?? 'new'}>
       <label>Inicio<input type="date" name="period_start" defaultValue={editing?.period_start ?? today()} required /></label>
@@ -93,15 +102,19 @@ export default function CycleCalendar({ client, userId }: { client: Client; user
         <label>Notas privadas<textarea name="notes" maxLength={300} defaultValue={editing?.notes ?? ''} placeholder="Opcional" /></label>
       </div></details>
       <button disabled={busy}>{editing ? 'Guardar cambios' : 'Guardar fecha'}</button>
-      {editing && <button type="button" className="secondary" onClick={() => setEditing(null)}>Cancelar</button>}
+      {editing && <button type="button" className="secondary" onClick={() => { setEditing(null); setScreen('history'); }}>Cancelar</button>}
     </form>
+    </>}
+    {screen === 'history' && <>
     <h2>Mis registros</h2>
-    {!loaded ? <p>Cargando…</p> : entries.length === 0 ? <p>Aún no tienes fechas registradas.</p>
+    {!loaded ? <p>Cargando…</p> : entries.length === 0 ? <div className="empty-state"><p>Aún no tienes fechas registradas.</p>
+      <button type="button" onClick={() => setScreen('new')}>Registrar el inicio</button></div>
       : <div className="table-scroll"><table className="data-table"><thead><tr><th>Inicio</th><th>Fin</th><th>Ciclo</th><th>Notas</th><th>Acciones</th></tr></thead><tbody>
         {entries.map((entry) => <tr key={entry.id}><td>{dateText.format(asDate(entry.period_start))}</td>
           <td>{entry.period_end ? dateText.format(asDate(entry.period_end)) : '—'}</td><td>{entry.cycle_length} días</td><td>{entry.notes || '—'}</td>
-          <td><button type="button" className="text-button" onClick={() => setEditing(entry)}>Editar</button>
+          <td><button type="button" className="text-button" onClick={() => { setEditing(entry); setScreen('new'); }}>Editar</button>
             <button type="button" className="text-button" disabled={busy} onClick={() => void remove(entry)}>Eliminar</button></td></tr>)}
       </tbody></table></div>}
+    </>}
   </section>;
 }

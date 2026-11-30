@@ -201,10 +201,11 @@ function insideRoom(x: number, z: number): Destination {
 }
 
 export default function Room({ completed, goalProgress, goalCount, palette, avatar, client, spaceId, userId, ownerId,
-  paired, canEdit, onAvatarChange, openTasks, openGoals }: {
+  paired, canEdit, onAvatarChange, openTasks, openGoals, view = 'home' }: {
   completed: number; goalProgress: number; goalCount: number; palette: RoomPalette; avatar: MemberAvatar;
   client: Client; spaceId: string; userId: string; ownerId: string; paired: boolean; canEdit: boolean;
   onAvatarChange: (appearance: AvatarAppearance) => Promise<void>; openTasks: () => void; openGoals: () => void;
+  view?: 'home' | 'avatar' | 'decor';
 }) {
   const colors = roomPalettes[palette];
   const furniture = useRoomFurniture(client, spaceId);
@@ -364,7 +365,7 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
           <mesh position={[0, 0.003, 0]} rotation={[-Math.PI / 2, 0, 0]}
             onClick={({ point, stopPropagation }) => {
               stopPropagation();
-              if (canEdit && furniture.place(gridPoint(point.x, point.z).x, gridPoint(point.x, point.z).z)) return;
+              if (view === 'decor' && canEdit && furniture.place(gridPoint(point.x, point.z).x, gridPoint(point.x, point.z).z)) return;
               goTo(insideRoom(point.x, point.z));
             }}>
             <planeGeometry args={[6, 5]} /><meshBasicMaterial visible={false} />
@@ -387,7 +388,7 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
           <Block position={[0.61, 0.02, 0.8]} size={[2.1, 0.05, 0.1]} color={colors.trim} />
           <Block position={[0.61, 0.02, 1.1]} size={[1.4, 0.05, 0.07]} color={completed > 0 ? '#9bbd7a' : colors.trim} />
           {goalCount > 0 && <GoalGarden percent={goalProgress} />}
-          <FurnitureScene items={furniture.layout.items} editing={canEdit && furniture.editing}
+          <FurnitureScene items={furniture.layout.items} editing={view === 'decor' && canEdit && furniture.editing}
             selectedId={furniture.selectedId} onSelect={furniture.setSelectedId} openTasks={openTasks} />
         </Canvas>
       </div>
@@ -397,17 +398,16 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
         {liveStatus === 'error' && <button type="button" className="text-button" onClick={() => {
           setLiveStatus('connecting'); setConnectionAttempt((attempt) => attempt + 1);
         }}>Reconectar</button>}</div>}
-      {paired && <div className="room-interactions" role="group" aria-label="Interactuar con tu pareja">
+      {view === 'home' && paired && <div className="room-interactions" role="group" aria-label="Interactuar con tu pareja">
         {interactions.map((item) => <button key={item.kind} type="button" className="secondary" disabled={!partner || liveStatus !== 'connected'}
           onClick={() => interact(item.kind)}>{item.label}</button>)}
       </div>}
-      <div className="room-goals-status"><p>{goalCount > 0
+      {view === 'home' && <div className="room-goals-status"><p>{goalCount > 0
         ? `Jardín de metas: ${goalProgress}% de avance conjunto. Las flores crecen con sus metas.`
         : 'Su jardín de metas aparecerá aquí cuando creen la primera meta.'}</p>
-        <button type="button" className="secondary" onClick={openGoals}>Abrir metas</button></div>
-      <div className="room-controls">
-        {canEdit && <FurnitureControls state={furniture} />}
-        <div className="room-control-row">
+        <button type="button" className="secondary" onClick={openGoals}>Abrir metas</button></div>}
+      {view === 'decor' && canEdit && <div className="room-controls"><FurnitureControls state={furniture} /></div>}
+      {view === 'home' && <div className="room-controls"><div className="room-control-row">
           <div className="d-pad" role="group" aria-label="Mover avatar" onKeyDown={(event) => {
           const direction = movement.find(({ key }) => key === event.key);
           if (!direction) return;
@@ -419,8 +419,8 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
             ))}
           </div>
           <button className="desk-button" onClick={openTasks}>Abrir tareas del escritorio</button>
-        </div>
-        <section className="avatar-customization" aria-labelledby="avatar-customization-title">
+        </div></div>}
+      {view === 'avatar' && <div className="room-controls"><section className="avatar-customization" aria-labelledby="avatar-customization-title">
           <h2 id="avatar-customization-title">Personaliza tu avatar</h2>
           <fieldset className="avatar-options" disabled={savingAppearance}>
             <PixelSelect label="Silueta" name="avatar-silhouette" value={avatar.appearance.silhouette}
@@ -442,8 +442,7 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
             <li aria-label={avatar.progress.active_days >= 14 ? 'Desbloqueado' : 'Bloqueado'}>{avatar.progress.active_days >= 14 ? '✓' : '🔒'} Ropa coral · 14 días activos</li>
           </ul>
           {appearanceMessage && <p role="status">{appearanceMessage}</p>}
-        </section>
-      </div>
+        </section></div>}
     </div>
   );
 }

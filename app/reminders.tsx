@@ -21,6 +21,7 @@ export default function Reminders({ client, userId, visible }: { client: Client;
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [screen, setScreen] = useState<'list' | 'new'>('list');
   const [alert, setAlert] = useState('');
   const [selectedDays, setSelectedDays] = useState<number[]>([0,1,2,3,4,5,6]);
   const [editing, setEditing] = useState<Reminder | null>(null);
@@ -82,15 +83,20 @@ export default function Reminders({ client, userId, visible }: { client: Client;
     {alert && <div className="reminder-popup" role="status"><span>{alert}</span><button type="button" className="text-button" onClick={() => setAlert('')}>Cerrar</button></div>}
     {visible && <section className="panel reminders-panel">
       <h1>Recordatorios</h1>
+      <nav className="section-tabs" aria-label="Pantallas de recordatorios">
+        <button type="button" className="secondary" aria-current={screen === 'list' ? 'page' : undefined} onClick={() => { setEditing(null); setScreen('list'); }}>Mis avisos</button>
+        <button type="button" className="secondary" aria-current={screen === 'new' ? 'page' : undefined} onClick={() => { setEditing(null); setScreen('new'); }}>+ Nuevo aviso</button>
+      </nav>
       <p className="field-hint">Hora de Lima · avisos mientras la app esté abierta.</p>
       {typeof Notification !== 'undefined' && Notification.permission === 'default' && <button type="button" className="secondary" onClick={() => {
         void Notification.requestPermission().then((result) => setMessage(result === 'granted' ? 'Avisos del navegador activados.' : 'Los avisos seguirán dentro de la app.'));
       }}>Activar avisos del navegador</button>}
       {message && <p role="status" className="notice">{message}</p>}
-      <button type="button" className="secondary" disabled={busy || items.some((item) => item.title === 'Duolingo')} onClick={() => void act(async () => {
+      {screen === 'list' && <button type="button" className="secondary" disabled={busy || items.some((item) => item.title === 'Duolingo')} onClick={() => void act(async () => {
         const { error } = await client.from('personal_reminders').insert({ owner_id: userId, title: 'Duolingo', remind_at: '20:00', weekdays: [0,1,2,3,4,5,6] });
         if (error) throw error;
-      }, 'Duolingo: todos los días a las 20:00. Puedes editar su horario abajo.')}>Recordarme Duolingo a las 20:00</button>
+      }, 'Duolingo: todos los días a las 20:00. Puedes editar su horario abajo.')}>Recordarme Duolingo a las 20:00</button>}
+      {screen === 'new' && <>
       <h2>{editing ? 'Editar recordatorio' : 'Nuevo recordatorio'}</h2>
       <form className="reminder-form" onSubmit={create} key={editing?.id ?? 'new'}>
         <label>¿Qué quieres recordar?<input name="title" maxLength={120} required defaultValue={editing?.title ?? ''} placeholder="Ej. Beber agua" /></label>
@@ -100,15 +106,18 @@ export default function Reminders({ client, userId, visible }: { client: Client;
             onChange={(event) => setSelectedDays((current) => event.target.checked ? [...current, index] : current.filter((value) => value !== index))} />{day}</label>)}</div></fieldset>
         </div></details>
         <button disabled={busy}>{editing ? 'Guardar cambios' : 'Guardar recordatorio'}</button>
-        {editing && <button type="button" className="secondary" onClick={() => { setEditing(null); setSelectedDays([0,1,2,3,4,5,6]); }}>Cancelar</button>}
+        {editing && <button type="button" className="secondary" onClick={() => { setEditing(null); setSelectedDays([0,1,2,3,4,5,6]); setScreen('list'); }}>Cancelar</button>}
       </form>
+      </>}
+      {screen === 'list' && <>
       <h2>Mis recordatorios</h2>
-      {!loaded ? <p>Cargando…</p> : items.length === 0 ? <p>Aún no tienes recordatorios.</p>
+      {!loaded ? <p>Cargando…</p> : items.length === 0 ? <div className="empty-state"><p>Aún no tienes recordatorios.</p>
+        <button type="button" onClick={() => setScreen('new')}>Crear uno</button></div>
         : <div className="table-scroll"><table className="data-table"><thead><tr><th>Recordatorio</th><th>Hora</th><th>Días</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
           {items.map((item) => <tr key={item.id}><td>{item.title}</td><td>{item.remind_at.slice(0, 5)}</td>
             <td>{item.weekdays.length === 7 ? 'Todos' : item.weekdays.map((day) => week[day]).join(', ')}</td>
             <td>{item.enabled ? 'Activo' : 'Pausado'}</td><td>
-              <button type="button" className="text-button" onClick={() => { setEditing(item); setSelectedDays(item.weekdays); }}>Editar</button>
+              <button type="button" className="text-button" onClick={() => { setEditing(item); setSelectedDays(item.weekdays); setScreen('new'); }}>Editar</button>
               <button type="button" className="text-button" disabled={busy} onClick={() => void act(async () => {
                 const { error } = await client.from('personal_reminders').update({ enabled: !item.enabled }).eq('id', item.id);
                 if (error) throw error;
@@ -117,6 +126,7 @@ export default function Reminders({ client, userId, visible }: { client: Client;
                 void act(async () => { const { error } = await client.from('personal_reminders').delete().eq('id', item.id); if (error) throw error; }, 'Recordatorio eliminado.');
               }}>Eliminar</button></td></tr>)}
         </tbody></table></div>}
+      </>}
     </section>}
   </>;
 }

@@ -61,7 +61,7 @@ p { color: var(--muted); line-height: 1.55; }
 .topbar { display: flex; justify-content: space-between; align-items: center; min-height: 5rem; gap: .6rem; }
 .brand { display: flex; align-items: center; gap: .55rem; font-size: clamp(.97rem, 3.5vw, 1.4rem); }
 .brand img { image-rendering: pixelated; }
-.panel { display: grid; gap: 1rem; min-width: 0; background: var(--paper); border: 2px solid var(--wood); box-shadow: 4px 4px 0 var(--shadow); padding: clamp(1rem, 4vw, 2rem); }
+.panel { display: grid; gap: 1.4rem; min-width: 0; background: var(--paper); border: 2px solid var(--wood); box-shadow: 4px 4px 0 var(--shadow); padding: clamp(1.25rem, 4vw, 2.5rem); }
 .entry { display: grid; grid-template-columns: 1.15fr 1fr; align-items: stretch; border: 2px solid var(--wood); background: var(--paper); box-shadow: 6px 6px 0 var(--shadow); }
 .cabin { display: flex; background: #1b2e32; overflow: hidden; min-width: 0; }
 .cabin img { width: 100%; height: 100%; min-height: 100%; object-fit: cover; image-rendering: pixelated; }
@@ -74,11 +74,22 @@ p { color: var(--muted); line-height: 1.55; }
 .menu-toggle span:first-child { font-size: 1.3rem; line-height: 1; }
 .current-view { color: var(--muted); font-weight: 500; }
 .workspace-menu[hidden] { display: none; }
-.workspace-menu { position: absolute; z-index: 30; top: calc(100% + .25rem); left: 0; width: min(100%, 28rem); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; padding: .7rem; border: 2px solid var(--wood); background: var(--paper); box-shadow: 4px 4px 0 var(--shadow); }
+.workspace-menu { position: absolute; z-index: 30; top: calc(100% + .25rem); left: 0; width: min(100%, 32rem); max-height: min(75vh, 42rem); overflow-y: auto; display: grid; gap: 1rem; padding: 1rem; border: 2px solid var(--wood); background: var(--paper); box-shadow: 4px 4px 0 var(--shadow); }
+.workspace-menu-group { display: grid; gap: .45rem; }
+.workspace-menu-group + .workspace-menu-group { padding-top: .8rem; border-top: 1px solid #d9c79a; }
+.workspace-menu-group > strong { color: var(--muted); font-size: .82rem; text-transform: uppercase; letter-spacing: .08em; }
+.workspace-menu-group > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
 .workspace-menu button { text-align: left; }
 .workspace-menu button[aria-current=page] { background: var(--green); color: white; }
+.section-tabs { display: flex; gap: .5rem; overflow-x: auto; padding: 0 0 .7rem; border-bottom: 2px solid #d9c79a; scrollbar-width: thin; }
+.section-tabs button { flex: none; box-shadow: none; }
+.section-tabs button[aria-current=page] { background: var(--green); color: white; }
+.empty-state { display: grid; justify-items: start; gap: .8rem; padding: 1.5rem; border: 1px dashed #9b825b; background: #f0e7c7; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .house-screen { display: grid; gap: 1rem; }
 .house-screen > h1 { margin: .25rem 0 .5rem; }
+.story-screen { display: grid; gap: 1rem; }
+.decor-palettes { display: grid; gap: .75rem; padding: 1rem; border: 2px solid var(--wood); background: var(--paper); }
 .house-decoration { border-top: 1px solid var(--wood); padding-block: .6rem; }
 .house-decoration summary { width: fit-content; cursor: pointer; font-weight: 700; }
 .house-decoration .room-palettes { margin-top: .8rem; }
@@ -184,9 +195,7 @@ p { color: var(--muted); line-height: 1.55; }
 .form-more textarea { min-height: 4.5rem; }
 .task-views { display: flex; flex-wrap: wrap; gap: .5rem; }
 .calendar-connect { display: grid; gap: .65rem; padding: .85rem; border: 2px dashed var(--wood); background: #f0e7c7; }
-.calendar-panel { margin-top: 1rem; }
-.calendar-panel > details { padding: .85rem; border: 2px solid var(--wood); background: var(--paper); }
-.calendar-panel > details > *:not(summary) { margin-top: .75rem; }
+.calendar-panel { margin-top: 0; }
 .calendar-panel[hidden] { display: none; }
 .calendar-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .task-views button[aria-pressed=true] { background: var(--green); color: white; }
@@ -274,6 +283,8 @@ p { color: var(--muted); line-height: 1.55; }
   .task-edit-form button { grid-column: 2; }
 }
 @media (max-width: 540px) {
+  .workspace-menu-group > div { grid-template-columns: 1fr; }
+  .section-tabs { flex-wrap: wrap; overflow-x: visible; }
   .dashboard-quick-task { grid-template-columns: 1fr; }
   .dashboard-quick-task button { width: 100%; }
   .task-form, .task-edit-form { grid-template-columns: 1fr; }

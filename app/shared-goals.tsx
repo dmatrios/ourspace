@@ -29,6 +29,7 @@ export default function SharedGoals({ client, userId, spaceId, canEdit, goals, o
 }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [screen, setScreen] = useState<'list' | 'new'>('list');
   const [editing, setEditing] = useState<string | null>(null);
   const [newUnit, setNewUnit] = useState('veces');
   const [editUnit, setEditUnit] = useState('veces');
@@ -72,25 +73,18 @@ export default function SharedGoals({ client, userId, spaceId, canEdit, goals, o
     {message && <p role="status" className="notice">{message}</p>}
     {readError && <p role="status" className="notice">No se pudieron cargar las metas. Revisa la conexión y la migración pendiente.</p>}
     {!canEdit ? <p>Vincúlense para empezar a seguir metas compartidas.</p> : <>
+      <nav className="section-tabs" aria-label="Pantallas de metas">
+        <button type="button" className="secondary" aria-current={screen === 'list' ? 'page' : undefined} onClick={() => setScreen('list')}>Seguimiento</button>
+        <button type="button" className="secondary" aria-current={screen === 'new' ? 'page' : undefined} onClick={() => setScreen('new')}>+ Nueva meta</button>
+      </nav>
+      {screen === 'list' ? <>
       <div className="goal-overview">
         <strong>{overallGoalPercent(goals)}% de avance conjunto</strong>
         <progress value={overallGoalPercent(goals)} max={100} aria-label="Avance conjunto de metas" />
         <span>{goals.filter((goal) => goalPercent(goal) === 100).length} de {goals.length} metas completadas</span>
       </div>
-      <h2>Nueva meta</h2>
-      <form className="goal-form" onSubmit={create}>
-        <label>¿Qué quieren lograr?<input name="title" maxLength={160} placeholder="Ej. Ahorrar para un viaje" required /></label>
-        <label>Meta numérica<input name="target_value" type="number" min="0.01" step="0.01" placeholder="100" required /></label>
-        <PixelSelect label="Unidad" name="unit" value={newUnit} options={unitOptions} onValueChange={setNewUnit} />
-        <details className="form-more"><summary>Fecha y plan (opcional)</summary><div>
-          <label>Fecha deseada<input name="due_on" type="date" /></label>
-          <label>Cómo lo harán<textarea name="description" maxLength={500} rows={2}
-            placeholder="¿Qué cuenta como progreso?" /></label>
-        </div></details>
-        <button disabled={busy}>Crear meta</button>
-      </form>
       <h2>Seguimiento</h2>
-      {sorted.length === 0 ? <p>Aún no tienen metas. Creen la primera arriba.</p>
+      {sorted.length === 0 ? <div className="empty-state"><p>Aún no tienen metas.</p><button type="button" onClick={() => setScreen('new')}>Crear la primera</button></div>
         : <ul className="goal-list">{sorted.map((goal) => {
           const percent = goalPercent(goal);
           return <li key={goal.id}>
@@ -131,6 +125,20 @@ export default function SharedGoals({ client, userId, spaceId, canEdit, goals, o
             }}>Eliminar meta</button>
           </li>;
         })}</ul>}
+      </> : <>
+      <h2>Nueva meta</h2>
+      <form className="goal-form" onSubmit={create}>
+        <label>¿Qué quieren lograr?<input name="title" maxLength={160} placeholder="Ej. Ahorrar para un viaje" required /></label>
+        <label>Meta numérica<input name="target_value" type="number" min="0.01" step="0.01" placeholder="100" required /></label>
+        <PixelSelect label="Unidad" name="unit" value={newUnit} options={unitOptions} onValueChange={setNewUnit} />
+        <details className="form-more"><summary>Fecha y plan (opcional)</summary><div>
+          <label>Fecha deseada<input name="due_on" type="date" /></label>
+          <label>Cómo lo harán<textarea name="description" maxLength={500} rows={2}
+            placeholder="¿Qué cuenta como progreso?" /></label>
+        </div></details>
+        <button disabled={busy}>Crear meta</button>
+      </form>
+      </>}
     </>}
   </section>;
 }

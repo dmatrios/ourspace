@@ -38,6 +38,7 @@ export default function Expenses({ client, userId, spaceId, canEditHome }: {
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [screen, setScreen] = useState<'list' | 'new'>('list');
   const [scope, setScope] = useState('personal');
   const [category, setCategory] = useState('food');
   const [paidBy, setPaidBy] = useState(userId);
@@ -123,11 +124,15 @@ export default function Expenses({ client, userId, spaceId, canEditHome }: {
   return <section className="panel expenses-panel">
     <h1>Gastos</h1>
     {message && <p role="status" className="notice">{message}</p>}
-    <div className="expense-totals">
+    <nav className="section-tabs" aria-label="Pantallas de gastos">
+      <button type="button" className="secondary" aria-current={screen === 'list' ? 'page' : undefined} onClick={() => setScreen('list')}>Historial</button>
+      <button type="button" className="secondary" aria-current={screen === 'new' ? 'page' : undefined} onClick={() => setScreen('new')}>+ Registrar gasto</button>
+    </nav>
+    {screen === 'list' && <div className="expense-totals">
       <p><strong>Personales</strong><span>{money.format(totalPersonal / 100)}</span></p>
       <p><strong>En pareja</strong><span>{money.format(totalShared / 100)}</span></p>
-    </div>
-    <form className="expense-form" onSubmit={addExpense}>
+    </div>}
+    {screen === 'new' && <form className="expense-form" onSubmit={addExpense}>
       <label>Descripción<input name="description" maxLength={200} required placeholder="¿En qué gastaron?" /></label>
       <label>Importe (PEN)<input name="amount" type="number" min="0.01" step="0.01" required /></label>
       <PixelSelect label="Tipo de gasto" name="scope" value={scope} options={canEditHome ? scopes : scopes.slice(0, 1)} onValueChange={setScope} />
@@ -137,8 +142,9 @@ export default function Expenses({ client, userId, spaceId, canEditHome }: {
         <PixelSelect label="Categoría" name="category" value={category} options={categories} onValueChange={setCategory} />
       </div></details>
       <button disabled={busy}>Registrar gasto</button>
-    </form>
-    {!loaded ? <p role="status">Cargando gastos…</p> : expenses.length === 0 ? <p>Aún no hay gastos registrados.</p> :
+    </form>}
+    {screen === 'list' && (!loaded ? <p role="status">Cargando gastos…</p> : expenses.length === 0 ? <div className="empty-state"><p>Aún no hay gastos.</p>
+      <button type="button" onClick={() => setScreen('new')}>Registrar el primero</button></div> :
       <div className="table-scroll"><table className="data-table"><thead><tr><th>Fecha</th><th>Concepto</th><th>Tipo</th><th>Pagó</th><th>Importe</th><th>Acciones</th></tr></thead><tbody>{expenses.map((item) => <tr key={item.id}>
         <td>{dateFormat.format(new Date(`${item.occurred_on}T00:00:00Z`))}</td>
         <td><strong>{item.description}</strong><small>{categories.find((option) => option.value === item.category)?.label ?? 'Otro'}</small></td>
@@ -157,8 +163,8 @@ export default function Expenses({ client, userId, spaceId, canEditHome }: {
               setMessage('Gasto eliminado.');
             });
           }}>Eliminar</button>
-        </div></td></tr>)}</tbody></table></div>}
-    {editingId && expenses.filter((item) => item.id === editingId).map((item) =>
+        </div></td></tr>)}</tbody></table></div>)}
+    {screen === 'list' && editingId && expenses.filter((item) => item.id === editingId).map((item) =>
       <section key={item.id} className="expense-edit-panel"><h2>Editar: {item.description}</h2>
         <form className="expense-form expense-edit" onSubmit={(event) => saveExpense(event, item)}>
           <label>Descripción<input name="description" maxLength={200} defaultValue={item.description} required /></label>

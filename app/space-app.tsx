@@ -29,15 +29,27 @@ type Client = NonNullable<ReturnType<typeof connect>>;
 type Space = { id: string; owner_id: string; state: 'waiting' | 'paired' | 'separated' | 'retained' };
 type TaskPriority = 'high' | 'medium' | 'low';
 type TaskView = 'backlog' | 'today' | 'tomorrow' | 'date';
-type WorkspaceTab = 'overview' | 'home' | 'tasks' | 'goals' | 'chat' | 'expenses' | 'courier' | 'cycle' | 'lists' | 'reminders' | 'account';
-const navigation: { tab: WorkspaceTab; label: string }[] = [
-  { tab: 'overview', label: 'Inicio' }, { tab: 'home', label: 'Casa' },
-  { tab: 'tasks', label: 'Tareas' }, { tab: 'goals', label: 'Metas' },
-  { tab: 'chat', label: 'Chat' }, { tab: 'expenses', label: 'Gastos' },
-  { tab: 'courier', label: 'Reparto' }, { tab: 'cycle', label: 'Mi calendario' },
-  { tab: 'lists', label: 'Antojos y wishlist' }, { tab: 'reminders', label: 'Recordatorios' },
-  { tab: 'account', label: 'Mi cuenta' },
+type WorkspaceTab = 'overview' | 'home' | 'story' | 'avatar' | 'decor' | 'tasks' | 'taskNew' | 'calendar'
+  | 'goals' | 'chat' | 'expenses' | 'courier' | 'cycle' | 'lists' | 'wishes' | 'reminders' | 'account';
+const navigationGroups: { label: string; items: { tab: WorkspaceTab; label: string }[] }[] = [
+  { label: 'Tu día', items: [
+    { tab: 'overview', label: 'Inicio' }, { tab: 'tasks', label: 'Tareas' },
+    { tab: 'taskNew', label: 'Nueva tarea' }, { tab: 'calendar', label: 'Google Calendar' },
+    { tab: 'reminders', label: 'Recordatorios' },
+    { tab: 'cycle', label: 'Mi calendario' },
+  ] },
+  { label: 'Su espacio', items: [
+    { tab: 'home', label: 'Casa' }, { tab: 'story', label: 'Su historia' },
+    { tab: 'avatar', label: 'Mi avatar' }, { tab: 'decor', label: 'Decoración' },
+    { tab: 'goals', label: 'Metas' }, { tab: 'chat', label: 'Chat' },
+    { tab: 'lists', label: 'Antojos' }, { tab: 'wishes', label: 'Wishlist' },
+  ] },
+  { label: 'Dinero y cuenta', items: [
+    { tab: 'expenses', label: 'Gastos' }, { tab: 'courier', label: 'Reparto' },
+    { tab: 'account', label: 'Mi cuenta' },
+  ] },
 ];
+const navigation = navigationGroups.flatMap((group) => group.items);
 type Task = {
   id: string; space_id: string | null; title: string; completed: boolean;
   priority: TaskPriority; due_on: string | null; requirements: string | null; created_at: string;
@@ -279,6 +291,17 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   const [editingTaskPriority, setEditingTaskPriority] = useState<TaskPriority>('medium');
   const generation = useRef(0);
 
+  useEffect(() => {
+    const restoreScreen = () => {
+      const requested = new URLSearchParams(window.location.search).get('view');
+      setTab(navigation.find((item) => item.tab === requested)?.tab ?? 'overview');
+      setMenuOpen(false);
+    };
+    restoreScreen();
+    window.addEventListener('popstate', restoreScreen);
+    return () => window.removeEventListener('popstate', restoreScreen);
+  }, []);
+
   const refreshAvatar = useCallback(async () => {
     const { data, error } = await client.rpc('get_member_avatar');
     if (error) throw error;
@@ -438,6 +461,13 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     .slice(0, 3).map((task) => ({ id: task.id, title: task.title, priority: task.priority, shared: task.space_id !== null }));
   const myName = onboarding?.introductions.find((intro) => intro.is_mine)?.display_name ?? '';
   function navigate(destination: WorkspaceTab) {
+    const url = new URL(window.location.href);
+    if (destination === 'overview') url.searchParams.delete('view');
+    else url.searchParams.set('view', destination);
+    const next = `${url.pathname}${url.search}${url.hash}`;
+    if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+      window.history.pushState(null, '', next);
+    }
     setTab(destination); setMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
@@ -465,8 +495,10 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         <button type="button" className="secondary menu-toggle" aria-expanded={menuOpen} aria-controls="workspace-menu"
           onClick={() => setMenuOpen(!menuOpen)}><span aria-hidden="true">☰</span> Menú <span className="current-view">· {navigation.find((item) => item.tab === tab)?.label}</span></button>
         <nav id="workspace-menu" aria-label="Secciones" className="workspace-menu" hidden={!menuOpen}>
-          {navigation.map((item) => <button key={item.tab} type="button" className="secondary" aria-current={tab === item.tab ? 'page' : undefined}
-            onClick={() => navigate(item.tab)}>{item.label}</button>)}
+          {navigationGroups.map((group) => <div key={group.label} className="workspace-menu-group">
+            <strong>{group.label}</strong><div>{group.items.map((item) => <button key={item.tab} type="button" className="secondary"
+              aria-current={tab === item.tab ? 'page' : undefined} onClick={() => navigate(item.tab)}>{item.label}</button>)}</div>
+          </div>)}
         </nav>
       </div>
       {message && <p role="status" className="notice">{message}</p>}
@@ -474,38 +506,37 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
       {avatarReadError && <p role="status" className="notice">No se pudo cargar la personalización del avatar. Comprueba si está aplicada la migración de avatares.</p>}
       <Reminders client={client} userId={userId} visible={tab === 'reminders'} />
       {tab === 'account' ? <AccountSettings client={client} email={email} />
-        : tab === 'reminders' ? null
+        : tab === 'reminders' || tab === 'calendar' ? null
         : !loaded || readError ? (!readError && <p role="status">Cargando tu espacio…</p>) : tab === 'overview' ? (
         <HomeDashboard name={myName} state={space?.state ?? null} todayTasks={todayTasks} todayCount={todayCount}
           tomorrowCount={tomorrowCount} completedTasks={completed} totalTasks={homeTasks.length}
           goalCount={goals.length} goalProgress={overallGoalPercent(goals)}
           onNavigate={navigate} onTasksToday={openToday} onTasksTomorrow={openTomorrow}
           onAddTask={addTodayTask} busy={busy} />
-      ) : tab === 'home' ? (
+      ) : tab === 'home' || tab === 'avatar' || tab === 'decor' ? (
         <section className="house-screen">
-          <h1>{hasHome ? 'Nuestra casa' : 'Crea su espacio'}</h1>
+          <h1>{tab === 'avatar' ? 'Mi avatar' : tab === 'decor' ? 'Decoración' : hasHome ? 'Nuestra casa' : 'Crea su espacio'}</h1>
           {hasHome ? (
             <>
-              {onboarding && <CoupleOnboarding key={space.id} data={onboarding} paired={space.state === 'paired'}
-                canEdit={canEditHome} onSave={async (values) => {
-                  const { data, error } = await client.rpc('save_couple_onboarding', { space_key: space.id, ...values });
-                  if (error) throw error;
-                  await refresh();
-                  return data;
-                }} />}
-              <div className="house-progress">
+              <nav className="section-tabs" aria-label="Espacios de la casa">
+                {([{ tab: 'home', label: 'Casa' }, { tab: 'decor', label: 'Decoración' },
+                  { tab: 'avatar', label: 'Mi avatar' }, { tab: 'story', label: 'Su historia' }] as const).map((item) =>
+                  <button key={item.tab} type="button" className="secondary" aria-current={tab === item.tab ? 'page' : undefined}
+                    onClick={() => navigate(item.tab)}>{item.label}</button>)}
+              </nav>
+              {tab === 'home' && <div className="house-progress">
                 <p role="status">{completed} de {homeTasks.length} tareas de la casa completadas</p>
                 {homeTasks.length > 0 && <progress aria-label="Progreso de tareas de la casa" value={completed} max={homeTasks.length} />}
                 {goals.length > 0 && <p>{overallGoalPercent(goals)}% de avance en metas compartidas</p>}
-              </div>
+              </div>}
               <Room key={space.id} completed={completed} goalProgress={overallGoalPercent(goals)} goalCount={goals.length}
                 palette={roomStyle?.palette ?? 'forest'} avatar={memberAvatar}
                 client={client} spaceId={space.id} userId={userId} ownerId={space.owner_id} paired={space.state === 'paired'}
-                canEdit={canEditHome} onAvatarChange={saveAvatar} openTasks={() => setTab('tasks')}
-                openGoals={() => setTab('goals')} />
-              {canEditHome && roomStyle && (
-                <details className="house-decoration"><summary>✎ Cambiar colores de la casa</summary><fieldset className="room-palettes" disabled={busy}>
-                  <legend>Decoración de la casa</legend>
+                canEdit={canEditHome} onAvatarChange={saveAvatar} openTasks={() => navigate('tasks')}
+                openGoals={() => navigate('goals')} view={tab} />
+              {tab === 'decor' && canEditHome && roomStyle && (
+                <section className="decor-palettes"><h2>Colores de la casa</h2><fieldset className="room-palettes" disabled={busy}>
+                  <legend className="visually-hidden">Paleta de colores</legend>
                   {(Object.keys(roomPalettes) as RoomPalette[]).map((palette) => (
                     <button key={palette} type="button" className="secondary" aria-pressed={roomStyle.palette === palette}
                       onClick={() => {
@@ -522,16 +553,16 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
                       {roomPalettes[palette].label}
                     </button>
                   ))}
-                </fieldset></details>
+                </fieldset></section>
               )}
-              {space.state === 'paired' && <button className="text-button" disabled={busy} onClick={() => {
+              {tab === 'home' && space.state === 'paired' && <button className="text-button" disabled={busy} onClick={() => {
                 if (!window.confirm('¿Quieres desvincularte? Perderás acceso a la casa y sus tareas compartidas.')) return;
                 void act(async () => {
                   const { data, error } = await client.rpc('leave_space');
                   if (error || !data) throw error ?? new Error('Space changed');
                 });
               }}>Desvincularme</button>}
-              {space.state === 'separated' && (
+              {tab === 'home' && space.state === 'separated' && (
                 <div className="stack separation">
                   <p>La otra persona se desvinculó. Puedes conservar la casa con su historial o descargar una copia antes de eliminarla.</p>
                   <button disabled={busy} onClick={() => void act(async () => {
@@ -579,18 +610,9 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
                 </div>
               )}
             </>
-          ) : (
+          ) : tab === 'home' ? (
             <>
-              {space?.state === 'waiting' && onboardingError && <p role="status" className="notice">
-                No se pudo cargar tu presentación. Comprueba tu conexión y vuelve a cargar el espacio.
-              </p>}
-              {space?.state === 'waiting' && onboarding && <CoupleOnboarding key={space.id} data={onboarding} paired={false}
-                canEdit={canEditCoupleProfile} onSave={async (values) => {
-                  const { data, error } = await client.rpc('save_couple_onboarding', { space_key: space.id, ...values });
-                  if (error) throw error;
-                  await refresh();
-                  return data;
-                }} />}
+              {space?.state === 'waiting' && <button type="button" className="secondary" onClick={() => navigate('story')}>Completar mi presentación</button>}
               <div className="pair-grid">
                 <div className="stack">
                   <h2>Invitar a mi pareja</h2>
@@ -627,7 +649,21 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
                 </form>}
               </div>
             </>
-          )}
+          ) : <div className="panel"><p>Primero crea tu casa para personalizarla.</p>
+            <button type="button" onClick={() => navigate('home')}>Ir a Casa</button></div>}
+        </section>
+      ) : tab === 'story' ? (
+        <section className="story-screen">
+          {onboardingError && <p role="status" className="notice">No se pudo cargar su historia. Revisa la conexión.</p>}
+          {space && onboarding ? <CoupleOnboarding key={space.id} data={onboarding} paired={space.state === 'paired'}
+            canEdit={canEditCoupleProfile} onSave={async (values) => {
+              const { data, error } = await client.rpc('save_couple_onboarding', { space_key: space.id, ...values });
+              if (error) throw error;
+              await refresh();
+              return data;
+            }} /> : <div className="panel"><h1>Su historia</h1><p>{space
+              ? 'No se pudo cargar la presentación. Revisa la conexión.' : 'Crea tu espacio para empezar tu presentación.'}</p>
+            <button type="button" onClick={() => navigate('home')}>Ir a Casa</button></div>}
         </section>
       ) : tab === 'goals' ? (
         <SharedGoals client={client} userId={userId} spaceId={space?.id ?? null} canEdit={canEditHome}
@@ -635,9 +671,15 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
       ) : tab === 'chat' ? (
         <CoupleChat client={client} userId={userId} spaceId={space?.id ?? null} state={space?.state ?? null}
           partnerName={onboarding?.introductions.find((intro) => !intro.is_mine)?.display_name ?? 'Tu pareja'} />
-      ) : tab === 'tasks' ? (
+      ) : tab === 'tasks' || tab === 'taskNew' ? (
         <section className="panel">
-          <h1>Tareas</h1>
+          <h1>{tab === 'taskNew' ? 'Nueva tarea' : 'Tareas'}</h1>
+          <nav className="section-tabs" aria-label="Secciones de tareas">
+            <button type="button" className="secondary" aria-current={tab === 'tasks' ? 'page' : undefined} onClick={() => navigate('tasks')}>Lista</button>
+            <button type="button" className="secondary" aria-current={tab === 'taskNew' ? 'page' : undefined} onClick={() => navigate('taskNew')}>+ Nueva</button>
+            <button type="button" className="secondary" onClick={() => navigate('calendar')}>Google Calendar</button>
+          </nav>
+          {tab === 'tasks' && <>
           <nav className="task-views" aria-label="Vistas de tareas">
             <button type="button" className="secondary" aria-pressed={taskView === 'today'} onClick={() => { setTaskView('today'); setNewTaskDue(today); }}>Hoy <span aria-hidden="true">{todayCount}</span></button>
             <button type="button" className="secondary" aria-pressed={taskView === 'tomorrow'} onClick={() => { setTaskView('tomorrow'); setNewTaskDue(tomorrow); }}>Mañana <span aria-hidden="true">{tomorrowCount}</span></button>
@@ -647,6 +689,8 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
           {taskView === 'date' && <label className="task-date-picker">Ver tareas del día
             <input type="date" value={selectedDate} onChange={(event) => { setSelectedDate(event.currentTarget.value); setNewTaskDue(event.currentTarget.value); }} />
           </label>}
+          </>}
+          {tab === 'taskNew' &&
           <form className="task-form" onSubmit={addTask}>
             <label className="task-title">Nueva tarea<input name="title" maxLength={160} required placeholder="¿Qué hay que hacer?" /></label>
             <PixelSelect label="Visibilidad" name="scope" onValueChange={setTaskScope}
@@ -667,7 +711,8 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
                 placeholder="Materiales, pasos o ayuda" rows={2} /></label>
             </div></details>
             <button disabled={busy}>Añadir</button>
-          </form>
+          </form>}
+          {tab === 'tasks' && <>
           {visibleTasks.length === 0 ? <p>{taskView === 'backlog' ? 'Aún no hay tareas.' : 'No hay tareas pendientes para esta fecha.'}</p> : (
             <ul className="tasks">
               {visibleTasks.map((task) => <li key={task.id} className={task.completed ? 'task-completed' : undefined}>
@@ -715,19 +760,26 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
               </li>)}
             </ul>
           )}
+          </>}
         </section>
       ) : tab === 'expenses' ? (
         <Expenses client={client} userId={userId} spaceId={space?.id ?? null} canEditHome={canEditHome} />
       ) : tab === 'cycle' ? (
         <CycleCalendar client={client} userId={userId} />
-      ) : tab === 'lists' ? (
-        <CoupleLists client={client} userId={userId} spaceId={space?.id ?? null} canEdit={canEditHome} />
+      ) : tab === 'lists' || tab === 'wishes' ? (
+        <CoupleLists client={client} userId={userId} spaceId={space?.id ?? null} canEdit={canEditHome}
+          view={tab === 'wishes' ? 'wishes' : 'cravings'} onViewChange={(view) => navigate(view === 'wishes' ? 'wishes' : 'lists')} />
       ) : (
         <CourierWork client={client} userId={userId} paired={space?.state === 'paired'} onRoleChange={refreshAvatar} />
       )}
-      <div className="calendar-panel" hidden={tab !== 'tasks' || !loaded || readError}>
-        <details><summary>Google Calendar</summary><GoogleCalendar userId={userId} tasks={tasks} /></details>
-      </div>
+      <section className="panel calendar-panel" hidden={tab !== 'calendar' || !loaded || readError}>
+        <h1>Google Calendar</h1>
+        <nav className="section-tabs" aria-label="Secciones de tareas">
+          <button type="button" className="secondary" onClick={() => navigate('tasks')}>Lista de tareas</button>
+          <button type="button" className="secondary" onClick={() => navigate('taskNew')}>+ Nueva tarea</button>
+        </nav>
+        <GoogleCalendar userId={userId} tasks={tasks} />
+      </section>
       {space?.state === 'paired' && <MissYou client={client} spaceId={space.id} visible={tab === 'overview'} />}
     </>
   );

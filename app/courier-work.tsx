@@ -47,7 +47,8 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [section, setSection] = useState<'jornadas' | 'finanzas' | 'reportes' | 'ajustes'>('jornadas');
+  const [section, setSection] = useState<'jornadas' | 'historial' | 'finanzas' | 'reportes' | 'ajustes' | 'ayuda'>('jornadas');
+  const [settingsScreen, setSettingsScreen] = useState<'profile' | 'ruc' | 'platforms' | 'vehicle'>('profile');
   const [financeEntry, setFinanceEntry] = useState<'earnings' | 'receipts' | 'expenses' | 'fuel'>('earnings');
   const [startPlatform, setStartPlatform] = useState('');
   const [earningMode, setEarningMode] = useState('daily');
@@ -223,25 +224,28 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
     <p className="field-hint">Jornadas y movimientos privados.</p>
     {message && <p role="status" className="notice">{message}</p>}
     {!loaded ? <p role="status">Cargando trabajo…</p> : <>
-      <div className="courier-role-card">
-        <div><strong>{account?.enabled ? 'Rol de repartidor activo' : '¿Repartes pedidos?'}</strong>
-          <p>Activa este rol en tu cuenta para llevar el registro y desbloquear la skin de reparto.</p></div>
-        <button type="button" className={account?.enabled ? 'secondary' : ''} disabled={busy}
-          onClick={() => void setRole(!account?.enabled)}>{account?.enabled ? 'Desactivar rol' : 'Soy repartidor'}</button>
-      </div>
+      {!account?.enabled && paired && <nav className="section-tabs" aria-label="Reparto personal o ayuda a mi pareja">
+        <button type="button" className="secondary" aria-current={section !== 'ayuda' ? 'page' : undefined} onClick={() => setSection('jornadas')}>Mi reparto</button>
+        <button type="button" className="secondary" aria-current={section === 'ayuda' ? 'page' : undefined} onClick={() => setSection('ayuda')}>Ayudar a mi pareja</button>
+      </nav>}
+      {!account?.enabled && section !== 'ayuda' && <div className="courier-role-card">
+        <div><strong>¿Repartes pedidos?</strong><p>Activa tu registro y la skin de reparto.</p></div>
+        <button type="button" disabled={busy} onClick={() => void setRole(true)}>Soy repartidor</button>
+      </div>}
       {account?.enabled && <>
         <nav className="courier-tabs" aria-label="Trabajo de reparto">
-          {(['jornadas', 'finanzas', 'reportes', 'ajustes'] as const).map((name) =>
+          {(['jornadas', 'historial', 'finanzas', 'reportes', 'ajustes', ...(paired ? ['ayuda'] as const : [])] as const).map((name) =>
             <button key={name} type="button" className={section === name ? '' : 'secondary'}
               aria-pressed={section === name} onClick={() => setSection(name)}>
-              {{ jornadas: 'Jornadas', finanzas: 'Cobros y gastos', reportes: 'Reportes', ajustes: 'Ajustes' }[name]}
+              {{ jornadas: 'Jornada actual', historial: 'Historial', finanzas: 'Cobros y gastos', reportes: 'Reportes',
+                ajustes: 'Ajustes', ayuda: 'Ayudar a mi pareja' }[name]}
             </button>)}
         </nav>
         {section === 'jornadas' && <div className="courier-section">
           {shifts.length === 0 && <div className="courier-shift-active">
             <h2>Primeros pasos en reparto</h2>
             <p>Configura una plataforma e inicia tu primera jornada.</p>
-            <div className="courier-actions"><button type="button" className="secondary" onClick={() => setSection('ajustes')}>
+            <div className="courier-actions"><button type="button" className="secondary" onClick={() => { setSettingsScreen(vehicle ? 'platforms' : 'vehicle'); setSection('ajustes'); }}>
               {vehicle ? 'Revisar vehículo y plataformas' : 'Configurar vehículo'}</button>
               <button type="button" className="secondary" onClick={() => openFinance('receipts')}>Ver cómo anotar un cobro</button></div>
           </div>}
@@ -285,6 +289,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
               void act(async () => { const { error } = await client.rpc('courier_transition_shift', {
                 p_shift_id: openShift.id, p_action: 'finish', p_odometer: String(data.get('odometer_end') ?? '') || null,
               }); if (error) throw error; setSummaryId(openShift.id); setCloseFlowId(openShift.id); setSummary(null); setSummaryReload((count) => count + 1);
+                setSection('historial');
               }, 'Jornada terminada. Registra la ganancia y cuenta el efectivo.'); }}>
               <label>Odómetro final (km)<input type="number" name="odometer_end" min="0" step="0.1"
                 required={openShift.odometer_start != null && openShift.status !== 'paused'} disabled={openShift.odometer_start == null} /></label>
@@ -300,6 +305,8 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
             <button disabled={busy || activePlatforms.length === 0}>Iniciar jornada</button>
           </form>}
           {activePlatforms.length === 0 && <p>Primero añade una plataforma en Ajustes.</p>}
+        </div>}
+        {section === 'historial' && <div className="courier-section">
           <h2>Historial de jornadas</h2>
           {shifts.length === 0 ? <p>Aún no tienes jornadas.</p> : <ul className="courier-list">{shifts.map((shift) => {
             const breaks = pauses.filter((item) => item.shift_id === shift.id);
@@ -382,6 +389,13 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
           earningMode={account.earning_mode} onSaved={async () => { await refresh(); setSummaryReload((count) => count + 1); }} />}
         {section === 'reportes' && <CourierReports client={client} platforms={platforms} weeklyGoal={account.weekly_goal} />}
         {section === 'ajustes' && <div className="courier-section">
+          <nav className="section-tabs" aria-label="Ajustes de reparto">
+            {([{ key: 'profile', label: 'Perfil' }, { key: 'platforms', label: 'Plataformas' },
+              { key: 'vehicle', label: 'Vehículo' }, { key: 'ruc', label: 'RUC' }] as const).map((item) =>
+              <button key={item.key} type="button" className="secondary" aria-current={settingsScreen === item.key ? 'page' : undefined}
+                onClick={() => setSettingsScreen(item.key)}>{item.label}</button>)}
+          </nav>
+          {settingsScreen === 'profile' && <>
           <h2>Preferencias personales</h2>
           {paired && <div className="courier-role-card">
             <div><strong>Registro asistido por mi pareja</strong>
@@ -400,6 +414,9 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
             <label>Meta semanal (PEN)<input type="number" name="weekly_goal" min="0.01" step="0.01" defaultValue={account.weekly_goal ?? ''} /></label>
             <button disabled={busy}>Guardar preferencias</button>
           </form>
+          <button type="button" className="secondary" disabled={busy} onClick={() => void setRole(false)}>Desactivar mi rol de repartidor</button>
+          </>}
+          {settingsScreen === 'ruc' && <>
           <h2>RUC para gastos</h2>
           <p>Se usará cuando marques un gasto como pagado con RUC. Puedes cambiarlo o quitarlo aquí; los gastos anteriores conservan el número que usaron.</p>
           <form className="courier-form" onSubmit={saveRuc}>
@@ -407,6 +424,8 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
               defaultValue={account.ruc ?? ''} placeholder="11 dígitos" /></label>
             <button disabled={busy}>Guardar RUC</button>
           </form>
+          </>}
+          {settingsScreen === 'platforms' && <>
           <h2>Plataformas</h2>
           <form className="courier-form" onSubmit={addPlatform}>
             <label>Nombre de la plataforma<input name="name" maxLength={80} placeholder="Ej. PedidosYa" required /></label>
@@ -431,6 +450,8 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
               }, 'Plataforma eliminada.');
             }}>Eliminar plataforma</button>
           </li>)}</ul>}
+          </>}
+          {settingsScreen === 'vehicle' && <>
           <h2>Vehículo</h2>
           <form className="courier-form" onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget);
             void act(async () => { const { error } = await client.from('courier_vehicles').upsert({ user_id: userId,
@@ -445,9 +466,11 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
             <label>Odómetro actual (km)<input type="number" name="odometer_km" min="0" step="0.1" defaultValue={vehicle?.odometer_km ?? ''} /></label>
             <button disabled={busy || !vehicleName}>Guardar vehículo</button>
           </form>
+          </>}
         </div>}
+        {section === 'ayuda' && paired && <CourierPartnerLog client={client} />}
       </>}
-      {paired && <CourierPartnerLog client={client} />}
+      {!account?.enabled && paired && section === 'ayuda' && <CourierPartnerLog client={client} />}
     </>}
   </section>;
 }
