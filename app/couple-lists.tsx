@@ -87,7 +87,6 @@ export default function CoupleLists({ client, userId, spaceId, canEdit }: {
 
   return <section className="panel couple-lists">
     <h1>Planes y antojos</h1>
-    <p>Guarden ideas de comida, postres y cosas que les gustaría comprar.</p>
     <div className="task-views" role="group" aria-label="Tipo de lista">
       <button type="button" className="secondary" aria-pressed={view === 'cravings'} onClick={() => setView('cravings')}>Antojos</button>
       <button type="button" className="secondary" aria-pressed={view === 'wishes'} onClick={() => setView('wishes')}>Wishlist</button>
@@ -98,8 +97,10 @@ export default function CoupleLists({ client, userId, spaceId, canEdit }: {
       <form className="life-form" onSubmit={addCraving}>
         <label>Comida o postre<input name="title" maxLength={120} required placeholder="Ej. Pie de limón" /></label>
         <PixelSelect label="Tipo" name="kind" value={kind} options={[{ value: 'food', label: 'Comida' }, { value: 'dessert', label: 'Postre' }]} onValueChange={setKind} />
-        <label className="life-wide">Nota (opcional)<input name="note" maxLength={300} placeholder="¿Dónde quieren probarlo?" /></label>
-        <button disabled={busy}>Guardar antojo</button>
+        <details className="form-more"><summary>Agregar nota</summary><div>
+          <label>Nota<input name="note" maxLength={300} placeholder="¿Dónde quieren probarlo?" /></label>
+        </div></details>
+        <button disabled={busy}>Añadir</button>
       </form>
       <h2>Lista de antojos</h2>
       {!loaded ? <p>Cargando…</p> : cravings.length === 0 ? <p>Aún no tienen antojos anotados.</p>
@@ -117,9 +118,11 @@ export default function CoupleLists({ client, userId, spaceId, canEdit }: {
       <h2>Añadir a la wishlist</h2>
       <form className="life-form" onSubmit={addWish}>
         <label>¿Qué quieren comprar?<input name="title" maxLength={160} required /></label>
-        <label>Enlace (opcional)<input name="product_url" type="url" maxLength={1000} placeholder="https://…" /></label>
-        <label className="life-wide">Foto (opcional, privada)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" /></label>
-        <button disabled={busy}>Guardar deseo</button>
+        <details className="form-more"><summary>Agregar enlace o foto</summary><div>
+          <label>Enlace<input name="product_url" type="url" maxLength={1000} placeholder="https://…" /></label>
+          <label>Foto privada<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+        </div></details>
+        <button disabled={busy}>Añadir</button>
       </form>
       <h2>Wishlist de los dos</h2>
       {!loaded ? <p>Cargando…</p> : wishes.length === 0 ? <p>Aún no hay deseos guardados.</p>

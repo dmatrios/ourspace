@@ -82,7 +82,7 @@ export default function Reminders({ client, userId, visible }: { client: Client;
     {alert && <div className="reminder-popup" role="status"><span>{alert}</span><button type="button" className="text-button" onClick={() => setAlert('')}>Cerrar</button></div>}
     {visible && <section className="panel reminders-panel">
       <h1>Recordatorios</h1>
-      <p>Configura avisos a tu hora de Lima. Aparecen en Our Space mientras la app esté abierta; puedes activar también los avisos del navegador.</p>
+      <p className="field-hint">Hora de Lima · avisos mientras la app esté abierta.</p>
       {typeof Notification !== 'undefined' && Notification.permission === 'default' && <button type="button" className="secondary" onClick={() => {
         void Notification.requestPermission().then((result) => setMessage(result === 'granted' ? 'Avisos del navegador activados.' : 'Los avisos seguirán dentro de la app.'));
       }}>Activar avisos del navegador</button>}
@@ -95,8 +95,10 @@ export default function Reminders({ client, userId, visible }: { client: Client;
       <form className="reminder-form" onSubmit={create} key={editing?.id ?? 'new'}>
         <label>¿Qué quieres recordar?<input name="title" maxLength={120} required defaultValue={editing?.title ?? ''} placeholder="Ej. Beber agua" /></label>
         <label>Hora (Lima)<input name="remind_at" type="time" defaultValue={editing?.remind_at.slice(0, 5) ?? '20:00'} required /></label>
-        <fieldset><legend>Días</legend><div>{week.map((day, index) => <label key={day}><input type="checkbox" checked={selectedDays.includes(index)}
-          onChange={(event) => setSelectedDays((current) => event.target.checked ? [...current, index] : current.filter((value) => value !== index))} />{day}</label>)}</div></fieldset>
+        <details className="form-more"><summary>Días: {selectedDays.length === 7 ? 'todos' : selectedDays.map((day) => week[day]).join(', ') || 'elige al menos uno'}</summary><div>
+          <fieldset><legend>Días de la semana</legend><div>{week.map((day, index) => <label key={day}><input type="checkbox" checked={selectedDays.includes(index)}
+            onChange={(event) => setSelectedDays((current) => event.target.checked ? [...current, index] : current.filter((value) => value !== index))} />{day}</label>)}</div></fieldset>
+        </div></details>
         <button disabled={busy}>{editing ? 'Guardar cambios' : 'Guardar recordatorio'}</button>
         {editing && <button type="button" className="secondary" onClick={() => { setEditing(null); setSelectedDays([0,1,2,3,4,5,6]); }}>Cancelar</button>}
       </form>

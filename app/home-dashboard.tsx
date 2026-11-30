@@ -1,15 +1,20 @@
 'use client';
 
+import { useState, type FormEvent } from 'react';
+
 type Destination = 'home' | 'tasks' | 'goals' | 'chat' | 'expenses' | 'courier' | 'cycle' | 'lists' | 'reminders' | 'account';
 type TodayTask = { id: string; title: string; priority: 'high' | 'medium' | 'low'; shared: boolean };
 
 export default function HomeDashboard({ name, state, todayTasks, todayCount, tomorrowCount, completedTasks,
-  totalTasks, goalCount, goalProgress, onNavigate, onTasksToday, onTasksTomorrow }: {
+  totalTasks, goalCount, goalProgress, onNavigate, onTasksToday, onTasksTomorrow, onAddTask, busy }: {
   name: string; state: 'waiting' | 'paired' | 'separated' | 'retained' | null;
   todayTasks: TodayTask[]; todayCount: number; tomorrowCount: number;
   completedTasks: number; totalTasks: number; goalCount: number; goalProgress: number;
   onNavigate: (destination: Destination) => void; onTasksToday: () => void; onTasksTomorrow: () => void;
+  onAddTask: (title: string) => Promise<boolean>; busy: boolean;
 }) {
+  const [taskTitle, setTaskTitle] = useState('');
+  const [adding, setAdding] = useState(false);
   const paired = state === 'paired';
   const hasHome = paired || state === 'retained' || state === 'separated';
   const homeMessage = state === 'separated' ? 'Hay una decisión pendiente sobre tu casa y su historial.'
@@ -17,6 +22,15 @@ export default function HomeDashboard({ name, state, todayTasks, todayCount, tom
       : state === 'retained' ? 'Tu casa y sus recuerdos siguen aquí.'
         : state === 'waiting' ? 'Tu espacio está listo para invitar a tu pareja.'
           : 'Crea tu espacio o únete con el código que te compartieron.';
+
+  async function addTodayTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const title = taskTitle.trim();
+    if (!title || adding || busy) return;
+    setAdding(true);
+    try { if (await onAddTask(title)) setTaskTitle(''); }
+    finally { setAdding(false); }
+  }
 
   return <section className="panel dashboard" aria-labelledby="dashboard-title">
     <div className="dashboard-hero">
@@ -30,6 +44,12 @@ export default function HomeDashboard({ name, state, todayTasks, todayCount, tom
         <button type="button" className="secondary" onClick={onTasksToday}>Ver mis tareas de hoy</button>
       </div>
     </div>
+
+    <form className="dashboard-quick-task" onSubmit={(event) => void addTodayTask(event)}>
+      <label>Apunta una tarea para hoy<input value={taskTitle} maxLength={160} required
+        onChange={(event) => setTaskTitle(event.currentTarget.value)} placeholder="¿Qué tienes que hacer?" /></label>
+      <button disabled={busy || adding || !taskTitle.trim()}>{adding ? 'Guardando…' : 'Añadir'}</button>
+    </form>
 
     <div className="dashboard-stats" aria-label="Resumen de tu espacio">
       <button type="button" onClick={onTasksToday}><strong>{todayCount}</strong><span>{todayCount === 1 ? 'tarea para hoy' : 'tareas para hoy'}</span></button>
@@ -45,7 +65,7 @@ export default function HomeDashboard({ name, state, todayTasks, todayCount, tom
         {todayTasks.length ? <ul className="dashboard-today-list">{todayTasks.map((task) => <li key={task.id}>
           <span className={`dashboard-priority priority-${task.priority}`} aria-label={`Prioridad ${task.priority === 'high' ? 'alta' : task.priority === 'low' ? 'baja' : 'normal'}`} />
           <span>{task.title}</span><small>{task.shared ? 'Casa' : 'Personal'}</small>
-        </li>)}</ul> : <p>No tienes tareas pendientes para hoy. Puedes elegir una nueva en Tareas.</p>}
+        </li>)}</ul> : <p>Hoy no tienes tareas pendientes.</p>}
         {todayCount > todayTasks.length && <p>Y {todayCount - todayTasks.length} más en tu lista de hoy.</p>}
       </section>
 
@@ -55,7 +75,7 @@ export default function HomeDashboard({ name, state, todayTasks, todayCount, tom
         {goalCount ? <>
           <strong className="dashboard-goal-number">{goalProgress}%</strong>
           <progress value={goalProgress} max={100} aria-label="Avance de metas compartidas" />
-          <p>{goalCount} {goalCount === 1 ? 'meta en seguimiento' : 'metas en seguimiento'}. El jardín de la casa crece con sus avances.</p>
+          <p>{goalCount} {goalCount === 1 ? 'meta en seguimiento' : 'metas en seguimiento'}</p>
         </> : <p>{state === 'separated' ? 'Conserva la casa para consultar y continuar sus metas.'
           : hasHome ? 'Todavía no tienen metas con seguimiento. Pueden crear la primera en Metas.'
             : 'Vincúlense para seguir sus metas en común.'}</p>}

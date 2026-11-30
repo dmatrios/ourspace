@@ -72,7 +72,7 @@ export default function CycleCalendar({ client, userId }: { client: Client; user
 
   return <section className="panel cycle-calendar">
     <h1>Mi calendario</h1>
-    <p>Seguimiento opcional y privado del ciclo. Tu pareja no puede ver estas fechas ni tus notas.</p>
+    <p className="field-hint">Solo tú puedes ver estas fechas y notas.</p>
     {message && <p role="status" className="notice">{message}</p>}
     {estimated && <p className="cycle-estimate">Próximo inicio estimado: <strong>{dateText.format(asDate(estimated))}</strong>. Es una aproximación basada en tu último registro, no una predicción médica.</p>}
     <div className="cycle-month-heading"><button type="button" className="secondary" onClick={() => moveMonth(-1)} aria-label="Mes anterior">‹</button>
@@ -87,9 +87,11 @@ export default function CycleCalendar({ client, userId }: { client: Client; user
     <h2>{editing ? 'Editar registro' : 'Registrar inicio del periodo'}</h2>
     <form className="cycle-form" onSubmit={save} key={editing?.id ?? 'new'}>
       <label>Inicio<input type="date" name="period_start" defaultValue={editing?.period_start ?? today()} required /></label>
-      <label>Fin (opcional)<input type="date" name="period_end" defaultValue={editing?.period_end ?? ''} /></label>
-      <label>Duración habitual del ciclo, en días<input type="number" name="cycle_length" min="21" max="45" defaultValue={editing?.cycle_length ?? latest?.cycle_length ?? 28} required /></label>
-      <label className="cycle-notes">Notas privadas<textarea name="notes" maxLength={300} defaultValue={editing?.notes ?? ''} placeholder="Opcional" /></label>
+      <details className="form-more"><summary>Fin, duración y notas</summary><div>
+        <label>Fin (opcional)<input type="date" name="period_end" defaultValue={editing?.period_end ?? ''} /></label>
+        <label>Duración habitual, en días<input type="number" name="cycle_length" min="21" max="45" defaultValue={editing?.cycle_length ?? latest?.cycle_length ?? 28} required /></label>
+        <label>Notas privadas<textarea name="notes" maxLength={300} defaultValue={editing?.notes ?? ''} placeholder="Opcional" /></label>
+      </div></details>
       <button disabled={busy}>{editing ? 'Guardar cambios' : 'Guardar fecha'}</button>
       {editing && <button type="button" className="secondary" onClick={() => setEditing(null)}>Cancelar</button>}
     </form>

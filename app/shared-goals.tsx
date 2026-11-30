@@ -69,7 +69,6 @@ export default function SharedGoals({ client, userId, spaceId, canEdit, goals, o
 
   return <section className="panel shared-goals">
     <h1>Metas de los dos</h1>
-    <p>Elijan algo que quieren lograr juntos y anoten cada avance. La casa refleja el porcentaje conjunto de sus metas.</p>
     {message && <p role="status" className="notice">{message}</p>}
     {readError && <p role="status" className="notice">No se pudieron cargar las metas. Revisa la conexión y la migración pendiente.</p>}
     {!canEdit ? <p>Vincúlense para empezar a seguir metas compartidas.</p> : <>
@@ -83,13 +82,15 @@ export default function SharedGoals({ client, userId, spaceId, canEdit, goals, o
         <label>¿Qué quieren lograr?<input name="title" maxLength={160} placeholder="Ej. Ahorrar para un viaje" required /></label>
         <label>Meta numérica<input name="target_value" type="number" min="0.01" step="0.01" placeholder="100" required /></label>
         <PixelSelect label="Unidad" name="unit" value={newUnit} options={unitOptions} onValueChange={setNewUnit} />
-        <label>Fecha deseada (opcional)<input name="due_on" type="date" /></label>
-        <label className="goal-description">Cómo lo harán<textarea name="description" maxLength={500} rows={2}
-          placeholder="Acuerden qué cuenta como progreso" /></label>
+        <details className="form-more"><summary>Fecha y plan (opcional)</summary><div>
+          <label>Fecha deseada<input name="due_on" type="date" /></label>
+          <label>Cómo lo harán<textarea name="description" maxLength={500} rows={2}
+            placeholder="¿Qué cuenta como progreso?" /></label>
+        </div></details>
         <button disabled={busy}>Crear meta</button>
       </form>
       <h2>Seguimiento</h2>
-      {sorted.length === 0 ? <p>Aún no tienen metas con seguimiento. Las ideas escritas en la bienvenida siguen en «Su historia».</p>
+      {sorted.length === 0 ? <p>Aún no tienen metas. Creen la primera arriba.</p>
         : <ul className="goal-list">{sorted.map((goal) => {
           const percent = goalPercent(goal);
           return <li key={goal.id}>

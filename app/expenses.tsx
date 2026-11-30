@@ -122,7 +122,6 @@ export default function Expenses({ client, userId, spaceId, canEditHome }: {
 
   return <section className="panel expenses-panel">
     <h1>Gastos</h1>
-    <p>Anota el gasto y elige si fue personal o de los dos. En pareja, indica qué cuenta pagó.</p>
     {message && <p role="status" className="notice">{message}</p>}
     <div className="expense-totals">
       <p><strong>Personales</strong><span>{money.format(totalPersonal / 100)}</span></p>

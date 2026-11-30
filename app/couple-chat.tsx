@@ -84,15 +84,15 @@ export default function CoupleChat({ client, userId, spaceId, state, partnerName
   return <section className="panel couple-chat">
     <h1>Chat de los dos</h1>
     {!readable ? <p>Vincúlense para conversar aquí.</p> : <>
-      <p>{state === 'paired' ? live === 'live' ? 'Conectados al chat en vivo.'
-        : 'Conectando el chat. Los mensajes se actualizan cada pocos segundos.'
-        : 'Esta conversación es parte del historial de la casa conservada.'}</p>
+      <p className="chat-status">{state === 'paired' ? live === 'live' ? '● En vivo'
+        : '○ Reconectando'
+        : 'Historial conservado'}</p>
       {error && <p role="status" className="notice">{error}</p>}
       {!loaded ? <p role="status">Cargando conversación…</p> : <>
         {messages.length === limit && <button type="button" className="secondary" onClick={() => {
           stickToBottom.current = false; setLimit((current) => current + 100);
         }}>Cargar mensajes anteriores</button>}
-        {messages.length === 0 ? <p>Aún no hay mensajes. Pueden comenzar cuando quieran.</p>
+        {messages.length === 0 ? <p>Aún no hay mensajes.</p>
           : <ul ref={logRef} className="chat-messages" role="log" aria-label="Conversación" aria-live="polite"
             onScroll={(event) => { const node = event.currentTarget;
               stickToBottom.current = node.scrollHeight - node.scrollTop - node.clientHeight < 90;
@@ -104,13 +104,13 @@ export default function CoupleChat({ client, userId, spaceId, state, partnerName
       </>}
       {state === 'paired' && <form ref={formRef} className="chat-compose" onSubmit={(event) => void send(event)}>
         <label htmlFor="chat-draft">Mensaje</label>
-        <textarea id="chat-draft" value={draft} maxLength={2000} rows={3} placeholder="Escribe a tu pareja…"
+        <textarea id="chat-draft" value={draft} maxLength={2000} rows={2} placeholder="Escribe a tu pareja…"
           onChange={(event) => setDraft(event.currentTarget.value)}
           onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault(); formRef.current?.requestSubmit();
           } }} />
-        <div><span>{draft.length}/2000 · Enter para enviar, Mayús + Enter para otra línea</span>
-          <button disabled={busy || !draft.trim()}>{busy ? 'Enviando…' : 'Enviar mensaje'}</button></div>
+        <div>{draft.length > 1800 && <span>{draft.length}/2000</span>}
+          <button disabled={busy || !draft.trim()}>{busy ? 'Enviando…' : 'Enviar'}</button></div>
       </form>}
     </>}
   </section>;

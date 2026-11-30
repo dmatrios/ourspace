@@ -271,8 +271,9 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   const [busy, setBusy] = useState(false);
   const [exported, setExported] = useState(false);
   const [taskScope, setTaskScope] = useState('personal');
-  const [taskView, setTaskView] = useState<TaskView>('backlog');
+  const [taskView, setTaskView] = useState<TaskView>('today');
   const [selectedDate, setSelectedDate] = useState(() => limaDate(new Date()));
+  const [newTaskDue, setNewTaskDue] = useState(() => limaDate(new Date()));
   const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('medium');
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [editingTaskPriority, setEditingTaskPriority] = useState<TaskPriority>('medium');
@@ -392,9 +393,10 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         priority: data.get('priority'), due_on: dueOn || null, requirements: requirements || null,
       });
       if (error) throw error;
-      form.reset();
-      setTaskScope('personal');
-      setNewTaskPriority('medium');
+      form.querySelector<HTMLInputElement>('input[name="title"]')!.value = '';
+      const details = form.querySelector<HTMLTextAreaElement>('textarea[name="requirements"]');
+      if (details) details.value = '';
+      form.querySelector<HTMLInputElement>('input[name="title"]')?.focus();
     });
   }
 
@@ -439,8 +441,24 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     setTab(destination); setMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
-  function openToday() { setTaskView('today'); navigate('tasks'); }
-  function openTomorrow() { setTaskView('tomorrow'); navigate('tasks'); }
+  function openToday() { setTaskView('today'); setNewTaskDue(limaDate(new Date())); navigate('tasks'); }
+  function openTomorrow() { setTaskView('tomorrow'); setNewTaskDue(followingDate(limaDate(new Date()))); navigate('tasks'); }
+  async function addTodayTask(title: string): Promise<boolean> {
+    setBusy(true); setMessage('');
+    try {
+      const { error } = await client.from('tasks').insert({
+        title, owner_id: userId, space_id: null, priority: 'medium', due_on: limaDate(new Date()), requirements: null,
+      });
+      if (error) throw error;
+      await refresh();
+      return true;
+    } catch {
+      setMessage('No se pudo guardar la tarea. Inténtalo de nuevo.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <>
       <div className="workspace-navigation">
@@ -450,9 +468,6 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
           {navigation.map((item) => <button key={item.tab} type="button" className="secondary" aria-current={tab === item.tab ? 'page' : undefined}
             onClick={() => navigate(item.tab)}>{item.label}</button>)}
         </nav>
-      </div>
-      <div className="calendar-panel" hidden={tab !== 'tasks' || !loaded || readError}>
-        <GoogleCalendar userId={userId} tasks={tasks} />
       </div>
       {message && <p role="status" className="notice">{message}</p>}
       {readError && <p role="status" className="notice">No se pudieron actualizar los datos. Comprueba tu conexión.</p>}
@@ -464,7 +479,8 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         <HomeDashboard name={myName} state={space?.state ?? null} todayTasks={todayTasks} todayCount={todayCount}
           tomorrowCount={tomorrowCount} completedTasks={completed} totalTasks={homeTasks.length}
           goalCount={goals.length} goalProgress={overallGoalPercent(goals)}
-          onNavigate={navigate} onTasksToday={openToday} onTasksTomorrow={openTomorrow} />
+          onNavigate={navigate} onTasksToday={openToday} onTasksTomorrow={openTomorrow}
+          onAddTask={addTodayTask} busy={busy} />
       ) : tab === 'home' ? (
         <section className="house-screen">
           <h1>{hasHome ? 'Nuestra casa' : 'Crea su espacio'}</h1>
@@ -623,28 +639,33 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         <section className="panel">
           <h1>Tareas</h1>
           <nav className="task-views" aria-label="Vistas de tareas">
-            <button type="button" className="secondary" aria-pressed={taskView === 'backlog'} onClick={() => setTaskView('backlog')}>Backlog</button>
-            <button type="button" className="secondary" aria-pressed={taskView === 'today'} onClick={() => setTaskView('today')}>Hoy <span aria-hidden="true">{todayCount}</span></button>
-            <button type="button" className="secondary" aria-pressed={taskView === 'tomorrow'} onClick={() => setTaskView('tomorrow')}>Mañana <span aria-hidden="true">{tomorrowCount}</span></button>
-            <button type="button" className="secondary" aria-pressed={taskView === 'date'} onClick={() => setTaskView('date')}>Otra fecha</button>
+            <button type="button" className="secondary" aria-pressed={taskView === 'today'} onClick={() => { setTaskView('today'); setNewTaskDue(today); }}>Hoy <span aria-hidden="true">{todayCount}</span></button>
+            <button type="button" className="secondary" aria-pressed={taskView === 'tomorrow'} onClick={() => { setTaskView('tomorrow'); setNewTaskDue(tomorrow); }}>Mañana <span aria-hidden="true">{tomorrowCount}</span></button>
+            <button type="button" className="secondary" aria-pressed={taskView === 'backlog'} onClick={() => { setTaskView('backlog'); setNewTaskDue(''); }}>Todas</button>
+            <button type="button" className="secondary" aria-pressed={taskView === 'date'} onClick={() => { setTaskView('date'); setNewTaskDue(selectedDate); }}>Fecha</button>
           </nav>
           {taskView === 'date' && <label className="task-date-picker">Ver tareas del día
-            <input type="date" value={selectedDate} onChange={(event) => setSelectedDate(event.currentTarget.value)} />
+            <input type="date" value={selectedDate} onChange={(event) => { setSelectedDate(event.currentTarget.value); setNewTaskDue(event.currentTarget.value); }} />
           </label>}
-          {taskView === 'today' && <p>Incluye tareas pendientes de días anteriores.</p>}
           <form className="task-form" onSubmit={addTask}>
-            <label>Nueva tarea<input name="title" maxLength={160} required placeholder="¿Qué hay que hacer?" /></label>
-            <PixelSelect label="Prioridad" name="priority" value={newTaskPriority} options={taskPriorityOptions}
-              onValueChange={(value) => setNewTaskPriority(value as TaskPriority)} />
-            <label>Fecha límite<input type="date" name="due_on" key={`${taskView}-${selectedDate}`}
-              defaultValue={taskView === 'today' ? today : taskView === 'tomorrow' ? tomorrow : taskView === 'date' ? selectedDate : ''} /></label>
+            <label className="task-title">Nueva tarea<input name="title" maxLength={160} required placeholder="¿Qué hay que hacer?" /></label>
             <PixelSelect label="Visibilidad" name="scope" onValueChange={setTaskScope}
               options={canEditHome ? [taskVisibilityOptions[0], {
                 value: 'home', label: space.state === 'retained' ? 'Casa conservada' : 'Compartida',
               }] : [taskVisibilityOptions[0]]}
               value={canEditHome && taskScope === 'home' ? 'home' : 'personal'} />
-            <label className="task-requirements">Qué hace falta para terminarla<textarea name="requirements" maxLength={500}
-              placeholder="Materiales, pasos o ayuda que necesitas" rows={2} /></label>
+            <div className="task-due-options" role="group" aria-label="Fecha de la tarea">
+              <button type="button" className="secondary" aria-pressed={newTaskDue === today} onClick={() => setNewTaskDue(today)}>Hoy</button>
+              <button type="button" className="secondary" aria-pressed={newTaskDue === tomorrow} onClick={() => setNewTaskDue(tomorrow)}>Mañana</button>
+              <button type="button" className="secondary" aria-pressed={!newTaskDue} onClick={() => setNewTaskDue('')}>Sin fecha</button>
+            </div>
+            <details className="task-more"><summary>Prioridad y detalles</summary><div>
+              <PixelSelect label="Prioridad" name="priority" value={newTaskPriority} options={taskPriorityOptions}
+                onValueChange={(value) => setNewTaskPriority(value as TaskPriority)} />
+              <label>Otra fecha<input type="date" name="due_on" value={newTaskDue} onChange={(event) => setNewTaskDue(event.currentTarget.value)} /></label>
+              <label className="task-requirements">Qué hace falta<textarea name="requirements" maxLength={500}
+                placeholder="Materiales, pasos o ayuda" rows={2} /></label>
+            </div></details>
             <button disabled={busy}>Añadir</button>
           </form>
           {visibleTasks.length === 0 ? <p>{taskView === 'backlog' ? 'Aún no hay tareas.' : 'No hay tareas pendientes para esta fecha.'}</p> : (
@@ -704,6 +725,9 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
       ) : (
         <CourierWork client={client} userId={userId} paired={space?.state === 'paired'} onRoleChange={refreshAvatar} />
       )}
+      <div className="calendar-panel" hidden={tab !== 'tasks' || !loaded || readError}>
+        <details><summary>Google Calendar</summary><GoogleCalendar userId={userId} tasks={tasks} /></details>
+      </div>
       {space?.state === 'paired' && <MissYou client={client} spaceId={space.id} visible={tab === 'overview'} />}
     </>
   );

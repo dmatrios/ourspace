@@ -220,7 +220,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
 
   return <section className="panel courier-panel">
     <h1>Trabajo de reparto</h1>
-    <p>Tus jornadas, cobros y gastos de trabajo son privados. Si lo autorizas, tu pareja podrá registrar movimientos durante una jornada activa.</p>
+    <p className="field-hint">Jornadas y movimientos privados.</p>
     {message && <p role="status" className="notice">{message}</p>}
     {!loaded ? <p role="status">Cargando trabajo…</p> : <>
       <div className="courier-role-card">
@@ -240,7 +240,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
         {section === 'jornadas' && <div className="courier-section">
           {shifts.length === 0 && <div className="courier-shift-active">
             <h2>Primeros pasos en reparto</h2>
-            <p>1. Elige tu vehículo y revisa tus plataformas. 2. Inicia tu primera jornada. 3. Anota cobros y gastos cuando ocurran. 4. Al finalizar, registra la ganancia que informa la plataforma.</p>
+            <p>Configura una plataforma e inicia tu primera jornada.</p>
             <div className="courier-actions"><button type="button" className="secondary" onClick={() => setSection('ajustes')}>
               {vehicle ? 'Revisar vehículo y plataformas' : 'Configurar vehículo'}</button>
               <button type="button" className="secondary" onClick={() => openFinance('receipts')}>Ver cómo anotar un cobro</button></div>
@@ -293,8 +293,10 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
           </div> : <form className="courier-form" onSubmit={startShift}>
             <PixelSelect label="Plataforma" name="platform" value={startPlatform || activePlatforms[0]?.id || ''}
               options={activePlatforms.map((item) => ({ value: item.id, label: item.name }))} onValueChange={setStartPlatform} />
-            <label>Odómetro inicial (km)<input type="number" name="odometer" min="0" step="0.1" defaultValue={vehicle?.odometer_km ?? ''} /></label>
-            <label>Efectivo inicial (PEN)<input type="number" name="opening_cash" min="0" step="0.01" defaultValue="0" /></label>
+            <details className="form-more"><summary>Odómetro y efectivo inicial</summary><div>
+              <label>Odómetro inicial (km)<input type="number" name="odometer" min="0" step="0.1" defaultValue={vehicle?.odometer_km ?? ''} /></label>
+              <label>Efectivo inicial (PEN)<input type="number" name="opening_cash" min="0" step="0.01" defaultValue="0" /></label>
+            </div></details>
             <button disabled={busy || activePlatforms.length === 0}>Iniciar jornada</button>
           </form>}
           {activePlatforms.length === 0 && <p>Primero añade una plataforma en Ajustes.</p>}

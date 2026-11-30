@@ -112,6 +112,7 @@ p { color: var(--muted); line-height: 1.55; }
 .tabs { display: flex; flex-wrap: wrap; gap: .55rem; margin-bottom: 1rem; }
 .tabs button[aria-pressed=false] { color: var(--ink); background: var(--soft); }
 .dashboard { gap: 1.4rem; }
+.dashboard-quick-task { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .65rem; padding: .85rem; border: 1px solid var(--wood); background: #f0e7c7; }
 .dashboard-hero { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; padding: clamp(1rem, 3vw, 1.5rem); border: 2px solid var(--ink); background: #263f38; }
 .dashboard-hero h1 { color: #fff7dd; margin: .3rem 0 .55rem; }
 .dashboard-hero p, .dashboard-eyebrow { color: #e8e4c7; }
@@ -167,16 +168,31 @@ p { color: var(--muted); line-height: 1.55; }
 .room-goals-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .65rem .75rem; border-top: 2px solid var(--wood); background: #f0e7c7; }
 .room-goals-status p { margin: 0; }
 .room-fallback { display: grid; min-height: 240px; padding: 1rem; place-items: center; text-align: center; }
-.task-form { display: grid; grid-template-columns: minmax(12rem, 2fr) repeat(3, minmax(8rem, 1fr)) auto; gap: .65rem; align-items: end; }
+.task-form { display: grid; grid-template-columns: minmax(12rem, 2fr) minmax(9rem, 1fr) auto; gap: .65rem; align-items: end; padding: .85rem; background: #f0e7c7; }
+.task-form > button { grid-column: 3; }
+.task-title { min-width: 0; }
+.task-due-options { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .4rem; }
+.task-due-options button { min-height: 40px; padding: .35rem .7rem; box-shadow: none; }
+.task-due-options button[aria-pressed=true] { background: var(--green); color: #fff; }
+.task-more { grid-column: 1 / -1; }
+.task-more > div { display: grid; grid-template-columns: minmax(8rem, .7fr) minmax(10rem, 1fr) minmax(14rem, 2fr); gap: .65rem; padding-top: .65rem; }
+.task-more .task-requirements { grid-column: auto; }
+.task-more summary, .form-more summary, .calendar-panel summary { width: fit-content; cursor: pointer; color: var(--ink); font-weight: 700; }
+.form-more { grid-column: 1 / -1; }
+.form-more > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; padding-top: .65rem; }
+.form-more > div > fieldset { grid-column: 1 / -1; }
+.form-more textarea { min-height: 4.5rem; }
 .task-views { display: flex; flex-wrap: wrap; gap: .5rem; }
 .calendar-connect { display: grid; gap: .65rem; padding: .85rem; border: 2px dashed var(--wood); background: #f0e7c7; }
-.calendar-panel { margin-bottom: 1rem; }
+.calendar-panel { margin-top: 1rem; }
+.calendar-panel > details { padding: .85rem; border: 2px solid var(--wood); background: var(--paper); }
+.calendar-panel > details > *:not(summary) { margin-top: .75rem; }
 .calendar-panel[hidden] { display: none; }
 .calendar-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .task-views button[aria-pressed=true] { background: var(--green); color: white; }
 .task-views button span { display: inline-grid; min-width: 1.4rem; height: 1.4rem; margin-left: .2rem; padding-inline: .25rem; place-items: center; border: 1px solid currentColor; font-size: .8rem; }
 .task-date-picker { max-width: 18rem; }
-.task-form .pixel-select-field { min-width: 9rem; }
+.task-form .pixel-select-field { min-width: 0; }
 .task-requirements { grid-column: 1 / -2; }
 .tasks { list-style: none; padding: 0; margin: 0; }
 .tasks li { border-top: 1px solid #d9c79a; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: .45rem .6rem; align-items: center; min-height: 3.1rem; padding-block: .45rem; }
@@ -217,7 +233,7 @@ p { color: var(--muted); line-height: 1.55; }
 .goal-overview progress, .goal-list progress { width: 100%; height: 1rem; accent-color: var(--green); }
 .goal-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: .7rem; padding: .85rem; background: #f0e7c7; }
 .goal-form .goal-description { grid-column: 1 / -1; }
-.goal-form button { justify-self: start; }
+.goal-form > button { justify-self: start; }
 .goal-list { display: grid; gap: 1rem; list-style: none; margin: 0; padding: 0; }
 .goal-list > li { display: grid; gap: .65rem; padding: 1rem; border: 2px solid var(--wood); background: #fffaf0; }
 .goal-heading { display: flex; align-items: start; justify-content: space-between; gap: .7rem; }
@@ -233,8 +249,10 @@ p { color: var(--muted); line-height: 1.55; }
 .chat-messages time { color: var(--muted); font-size: .8rem; }
 .chat-messages p { margin: 0; white-space: pre-wrap; }
 .chat-compose { display: grid; gap: .5rem; }
-.chat-compose textarea { width: 100%; min-height: 6rem; resize: vertical; }
+.chat-compose textarea { width: 100%; min-height: 3.25rem; resize: vertical; }
 .chat-compose > div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.chat-compose > div > button { margin-left: auto; }
+.chat-status { width: fit-content; padding: .25rem .55rem; border: 1px solid var(--wood); background: var(--soft); font-size: .84rem; font-weight: 700; }
 .chat-compose span { color: var(--muted); font-size: .85rem; }
 .task-edit-form { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(8rem, .7fr) minmax(10rem, 1fr) minmax(14rem, 2fr) auto; align-items: end; gap: .65rem; padding: .65rem; background: #f0e7c7; }
 .task-edit-form .task-requirements { grid-column: auto; }
@@ -249,16 +267,19 @@ p { color: var(--muted); line-height: 1.55; }
 }
 @media (max-width: 800px) {
   .task-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .task-form label:first-child, .task-requirements { grid-column: 1 / -1; }
-  .task-form button { grid-column: 2; }
+  .task-form .task-title, .task-due-options, .task-more { grid-column: 1 / -1; }
+  .task-form > button { grid-column: 2; }
   .task-edit-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .task-edit-form .task-requirements { grid-column: 1 / -1; }
   .task-edit-form button { grid-column: 2; }
 }
 @media (max-width: 540px) {
+  .dashboard-quick-task { grid-template-columns: 1fr; }
+  .dashboard-quick-task button { width: 100%; }
   .task-form, .task-edit-form { grid-template-columns: 1fr; }
-  .task-form label:first-child, .task-requirements, .task-edit-form .task-requirements { grid-column: 1; }
-  .task-form button, .task-edit-form button { grid-column: 1; width: 100%; }
+  .task-form .task-title, .task-due-options, .task-more, .task-edit-form .task-requirements { grid-column: 1; }
+  .task-form > button, .task-edit-form > button { grid-column: 1; width: 100%; }
+  .task-more > div, .form-more > div { grid-template-columns: 1fr; }
   .expense-form, .expense-totals { grid-template-columns: 1fr; }
   .expense-form button { grid-column: 1; }
   .shell { padding-bottom: 2rem; }
