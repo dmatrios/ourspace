@@ -5,13 +5,15 @@ import { AppInput, AppLabel } from './ui-fields';
 import { useState, type FormEvent } from 'react';
 
 type Destination = 'home' | 'tasks' | 'goals' | 'chat' | 'expenses' | 'courier' | 'cycle' | 'lists' | 'wishes' | 'reminders' | 'account';
-type TodayTask = { id: string; title: string; priority: 'high' | 'medium' | 'low'; shared: boolean };
+type TodayTask = { id: string; title: string; status: 'pending' | 'in_progress' | 'done';
+  priority: 'high' | 'medium' | 'low'; shared: boolean };
+type GoalSummary = { id: string; title: string; description: string; current: number; target: number; unit: string; percent: number };
 
 export default function HomeDashboard({ name, state, todayTasks, todayCount, tomorrowCount, completedTasks,
-  totalTasks, goalCount, goalProgress, onNavigate, onTasksToday, onTasksTomorrow, onAddTask, busy }: {
+  totalTasks, goalCount, goalProgress, goals, onNavigate, onTasksToday, onTasksTomorrow, onAddTask, busy }: {
   name: string; state: 'waiting' | 'paired' | 'separated' | 'retained' | null;
   todayTasks: TodayTask[]; todayCount: number; tomorrowCount: number;
-  completedTasks: number; totalTasks: number; goalCount: number; goalProgress: number;
+  completedTasks: number; totalTasks: number; goalCount: number; goalProgress: number; goals: GoalSummary[];
   onNavigate: (destination: Destination) => void; onTasksToday: () => void; onTasksTomorrow: () => void;
   onAddTask: (title: string) => Promise<boolean>; busy: boolean;
 }) {
@@ -66,7 +68,8 @@ export default function HomeDashboard({ name, state, todayTasks, todayCount, tom
           <button type="button" className="text-button" onClick={onTasksToday}>Abrir tareas</button></div>
         {todayTasks.length ? <ul className="dashboard-today-list">{todayTasks.map((task) => <li key={task.id}>
           <span className={`dashboard-priority priority-${task.priority}`} aria-label={`Prioridad ${task.priority === 'high' ? 'alta' : task.priority === 'low' ? 'baja' : 'normal'}`} />
-          <span>{task.title}</span><small>{task.shared ? 'Casa' : 'Personal'}</small>
+          <span>{task.title}{task.status === 'in_progress' && <em className="dashboard-task-progress">En curso</em>}</span>
+          <small>{task.shared ? 'Casa' : 'Personal'}</small>
         </li>)}</ul> : <p>Hoy no tienes tareas pendientes.</p>}
         {todayCount > todayTasks.length && <p>Y {todayCount - todayTasks.length} más en tu lista de hoy.</p>}
       </section>
@@ -75,9 +78,14 @@ export default function HomeDashboard({ name, state, todayTasks, todayCount, tom
         <div className="dashboard-card-heading"><h2 id="dashboard-goals-title">Metas juntos</h2>
           <button type="button" className="text-button" onClick={() => onNavigate('goals')}>Abrir metas</button></div>
         {goalCount ? <>
-          <strong className="dashboard-goal-number">{goalProgress}%</strong>
-          <progress value={goalProgress} max={100} aria-label="Avance de metas compartidas" />
-          <p>{goalCount} {goalCount === 1 ? 'meta en seguimiento' : 'metas en seguimiento'}</p>
+          <p className="dashboard-goal-total"><strong>{goalProgress}%</strong> de avance conjunto</p>
+          <ul className="dashboard-goal-list">{goals.slice(0, 3).map((goal) => <li key={goal.id}>
+            <div><strong>{goal.title}</strong><span>{goal.percent}%</span></div>
+            <progress value={goal.percent} max={100} aria-label={`Avance de ${goal.title}`} />
+            <small>{goal.current.toLocaleString('es-PE')} de {goal.target.toLocaleString('es-PE')} {goal.unit}</small>
+            {goal.description && <p>{goal.description}</p>}
+          </li>)}</ul>
+          {goalCount > 3 && <p>{goalCount - 3} {goalCount - 3 === 1 ? 'meta más' : 'metas más'} en seguimiento.</p>}
         </> : <p>{state === 'separated' ? 'Conserva la casa para consultar y continuar sus metas.'
           : hasHome ? 'Todavía no tienen metas con seguimiento. Pueden crear la primera en Metas.'
             : 'Vincúlense para seguir sus metas en común.'}</p>}

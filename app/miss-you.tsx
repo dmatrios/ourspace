@@ -11,7 +11,7 @@ const dateTime = new Intl.DateTimeFormat('es-PE', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima',
 });
 
-export default function MissYou({ client, spaceId, userId }: { client: Client; spaceId: string; userId: string }) {
+export default function MissYou({ client, spaceId, userId, onOpen }: { client: Client; spaceId: string; userId: string; onOpen?: () => void }) {
   const [signals, setSignals] = useState<Signal[]>([]);
   const [activity, setActivity] = useState<Activity[]>([]);
   const [seenActivity, setSeenActivity] = useState<string[]>([]);
@@ -21,6 +21,7 @@ export default function MissYou({ client, spaceId, userId }: { client: Client; s
   const [message, setMessage] = useState('');
   const [incoming, setIncoming] = useState(false);
   const seenSignals = useRef<Set<string> | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const storageKey = `ourspace:activity:${userId}:${spaceId}`;
 
   const refresh = useCallback(async () => {
@@ -84,6 +85,22 @@ export default function MissYou({ client, spaceId, userId }: { client: Client; s
     return () => { window.clearTimeout(load); window.clearTimeout(first); window.clearInterval(timer); window.removeEventListener('focus', update); document.removeEventListener('visibilitychange', onVisibility); };
   }, [refresh, storageKey]);
 
+  useEffect(() => {
+    if (!open) return;
+    const closeOnOutside = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [open]);
+
   async function send() {
     setBusy(true); setMessage('');
     try {
@@ -103,6 +120,7 @@ export default function MissYou({ client, spaceId, userId }: { client: Client; s
 
   function toggleInbox() {
     if (!open) {
+      onOpen?.();
       void refresh().catch(() => setMessage('No se pudieron cargar los avisos.'));
       const next = [...new Set([...seenActivity, ...activity.map((item) => item.id)])].slice(-100);
       setSeenActivity(next);
@@ -127,21 +145,22 @@ export default function MissYou({ client, spaceId, userId }: { client: Client; s
     ...activity.map((item) => ({ ...item, kind: 'activity' as const, read_at: null })),
   ].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 12);
 
-  return <div className="header-notifications">
+  return <div className="header-notifications" ref={rootRef}>
     <button type="button" className="miss-you-send" aria-label="Enviar un te extraño" title="Enviar un te extraño"
       disabled={busy} onClick={() => void send()}>♥</button>
     <button type="button" className="notification-trigger secondary" aria-label={`Notificaciones${unread ? `, ${unread} nuevas` : ''}`}
       aria-expanded={open} aria-controls="notification-inbox" onClick={toggleInbox}>
       <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" strokeLinejoin="miter"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
       {unread > 0 && <b>{unread}</b>}</button>
-    {open && <section id="notification-inbox" className="notification-inbox" aria-label="Notificaciones recientes">
+    <section id="notification-inbox" className="notification-inbox" aria-label="Notificaciones recientes"
+      data-open={open} aria-hidden={!open} inert={!open}>
       <div className="notification-heading"><strong>Notificaciones</strong><button type="button" className="text-button" onClick={() => setOpen(false)}>Cerrar</button></div>
       {recent.length === 0 ? <p>Sin avisos recientes.</p> : <ul>{recent.map((item) => <li key={`${item.kind}:${item.id}`}>
         <span>{item.kind === 'signal' ? '♥ Tu pareja te extraña' : item.title}<small>{dateTime.format(new Date(item.created_at))}</small></span>
         {item.kind === 'signal' && !item.read_at && <button type="button" className="text-button" onClick={() => void markRead(item.id)}>Leído</button>}
       </li>)}</ul>}
       {permission === 'default' && <button type="button" className="secondary" onClick={() => void enableBrowserAlerts()}>Activar avisos</button>}
-    </section>}
+    </section>
     {incoming && <div className="reminder-popup" role="status"><span>♥ Tu pareja te extraña</span>
       <button type="button" className="text-button" onClick={() => setIncoming(false)}>Cerrar</button></div>}
     {message && <p className="notice" role="status">{message}</p>}

@@ -1,6 +1,6 @@
 'use client';
 
-import { AppCheckbox, AppDateInput, AppInput, AppLabel, AppTextarea } from './ui-fields';
+import { AppDateInput, AppInput, AppLabel, AppTextarea } from './ui-fields';
 
 import type { Session } from '@supabase/supabase-js';
 import dynamic from 'next/dynamic';
@@ -14,7 +14,7 @@ import GoogleCalendar from './google-calendar';
 import { defaultAvatar, type AvatarAppearance, type MemberAvatar } from './avatar';
 import InvitationActions from './invitation-actions';
 import MissYou from './miss-you';
-import SharedGoals, { overallGoalPercent, type SharedGoal } from './shared-goals';
+import SharedGoals, { goalPercent, overallGoalPercent, type SharedGoal } from './shared-goals';
 import PixelSelect, { type PixelSelectOption } from './pixel-select';
 import { connect } from '../lib/supabase';
 import { defaultRoomStyle, roomPalettes, type RoomPalette, type RoomStyle } from '../lib/room-style';
@@ -30,6 +30,7 @@ const AccountSettings = dynamic(() => import('./account-settings'), { ssr: false
 type Client = NonNullable<ReturnType<typeof connect>>;
 type Space = { id: string; owner_id: string; state: 'waiting' | 'paired' | 'separated' | 'retained' };
 type TaskPriority = 'high' | 'medium' | 'low';
+type TaskStatus = 'pending' | 'in_progress' | 'done';
 type TaskView = 'backlog' | 'today' | 'tomorrow' | 'date';
 type WorkspaceTab = 'overview' | 'home' | 'story' | 'avatar' | 'decor' | 'tasks' | 'taskNew' | 'calendar'
   | 'goals' | 'chat' | 'expenses' | 'courier' | 'cycle' | 'lists' | 'wishes' | 'reminders' | 'account';
@@ -54,13 +55,18 @@ const navigationGroups: { label: string; items: { tab: WorkspaceTab; label: stri
 const navigation = navigationGroups.flatMap((group) => group.items);
 type Task = {
   id: string; space_id: string | null; title: string; completed: boolean;
-  priority: TaskPriority; due_on: string | null; requirements: string | null; created_at: string;
+  status: TaskStatus; priority: TaskPriority; due_on: string | null; requirements: string | null; created_at: string;
 };
 
 const taskPriorityOptions: PixelSelectOption[] = [
   { value: 'high', label: 'Alta' },
   { value: 'medium', label: 'Normal' },
   { value: 'low', label: 'Baja' },
+];
+const taskStatuses: { value: TaskStatus; label: string }[] = [
+  { value: 'pending', label: 'Pendiente' },
+  { value: 'in_progress', label: 'En curso' },
+  { value: 'done', label: 'Hecha' },
 ];
 
 const taskVisibilityOptions: PixelSelectOption[] = [
@@ -327,7 +333,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     const current = ++generation.current;
     const [home, list, request] = await Promise.all([
       client.from('spaces').select('id,owner_id,state').maybeSingle(),
-      client.from('tasks').select('id,space_id,title,completed,priority,due_on,requirements,created_at'),
+      client.from('tasks').select('id,space_id,title,completed,status,priority,due_on,requirements,created_at'),
       client.rpc('pending_partner'),
     ]);
     if (current !== generation.current) return;
@@ -445,7 +451,8 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   const homeTasks = tasks.filter((task) => task.space_id === space?.id);
   const completed = homeTasks.filter((task) => task.completed).length;
   const priorityOrder: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2 };
-  const orderedTasks = [...tasks].sort((a, b) => Number(a.completed) - Number(b.completed)
+  const statusOrder: Record<TaskStatus, number> = { in_progress: 0, pending: 1, done: 2 };
+  const orderedTasks = [...tasks].sort((a, b) => statusOrder[a.status] - statusOrder[b.status]
     || priorityOrder[a.priority] - priorityOrder[b.priority]
     || (a.due_on ?? '9999-12-31').localeCompare(b.due_on ?? '9999-12-31')
     || b.created_at.localeCompare(a.created_at));
@@ -460,7 +467,13 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   const todayCount = tasks.filter((task) => !task.completed && task.due_on && task.due_on <= today).length;
   const tomorrowCount = tasks.filter((task) => !task.completed && task.due_on === tomorrow).length;
   const todayTasks = orderedTasks.filter((task) => !task.completed && task.due_on && task.due_on <= today)
-    .slice(0, 3).map((task) => ({ id: task.id, title: task.title, priority: task.priority, shared: task.space_id !== null }));
+    .slice(0, 3).map((task) => ({ id: task.id, title: task.title, status: task.status,
+      priority: task.priority, shared: task.space_id !== null }));
+  const taskStatusCounts = {
+    pending: tasks.filter((task) => task.status === 'pending').length,
+    in_progress: tasks.filter((task) => task.status === 'in_progress').length,
+    done: tasks.filter((task) => task.status === 'done').length,
+  };
   const myName = onboarding?.introductions.find((intro) => intro.is_mine)?.display_name ?? '';
   function navigate(destination: WorkspaceTab) {
     const url = new URL(window.location.href);
@@ -496,7 +509,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
       <div className="workspace-navigation">
         <button type="button" className="secondary menu-toggle" aria-expanded={menuOpen} aria-controls="workspace-menu"
           onClick={() => setMenuOpen(!menuOpen)}><span aria-hidden="true">☰</span> Menú <span className="current-view">· {navigation.find((item) => item.tab === tab)?.label}</span></button>
-        {space?.state === 'paired' && <MissYou client={client} spaceId={space.id} userId={userId} />}
+        {space?.state === 'paired' && <MissYou client={client} spaceId={space.id} userId={userId} onOpen={() => setMenuOpen(false)} />}
         <nav id="workspace-menu" aria-label="Secciones" className="workspace-menu" hidden={!menuOpen}>
           {navigationGroups.map((group) => <div key={group.label} className="workspace-menu-group">
             <strong>{group.label}</strong><div>{group.items.map((item) => <button key={item.tab} type="button" className="secondary"
@@ -514,6 +527,11 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         <HomeDashboard name={myName} state={space?.state ?? null} todayTasks={todayTasks} todayCount={todayCount}
           tomorrowCount={tomorrowCount} completedTasks={completed} totalTasks={homeTasks.length}
           goalCount={goals.length} goalProgress={overallGoalPercent(goals)}
+          goals={[...goals].sort((a, b) => Number(goalPercent(a) === 100) - Number(goalPercent(b) === 100)
+            || (a.due_on ?? '9999-12-31').localeCompare(b.due_on ?? '9999-12-31')).map((goal) => ({
+            id: goal.id, title: goal.title, description: goal.description, current: Number(goal.current_value),
+            target: Number(goal.target_value), unit: goal.unit, percent: goalPercent(goal),
+          }))}
           onNavigate={navigate} onTasksToday={openToday} onTasksTomorrow={openTomorrow}
           onAddTask={addTodayTask} busy={busy} />
       ) : tab === 'home' || tab === 'avatar' || tab === 'decor' ? (
@@ -716,23 +734,32 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
             <button disabled={busy}>Añadir</button>
           </form>}
           {tab === 'tasks' && <>
+          <p className="task-status-summary">Todas tus tareas: <strong>{taskStatusCounts.pending} pendientes</strong>
+            <strong>{taskStatusCounts.in_progress} en curso</strong><strong>{taskStatusCounts.done} hechas</strong></p>
           {visibleTasks.length === 0 ? <p>{taskView === 'backlog' ? 'Aún no hay tareas.' : 'No hay tareas pendientes para esta fecha.'}</p> : (
             <ul className="tasks">
               {visibleTasks.map((task) => <li key={task.id} className={task.completed ? 'task-completed' : undefined}>
-                <AppLabel><AppCheckbox checked={task.completed} disabled={busy || (task.space_id !== null && !canEditHome)}
-                  onChange={(event) => {
-                    const done = event.currentTarget.checked;
-                    void act(async () => {
-                      const { data, error } = await client.from('tasks').update({ completed: done }).eq('id', task.id).select('id').maybeSingle();
-                      if (error || !data) throw error ?? new Error('Task unavailable');
-                    });
-                  }} /><span>{task.title}</span></AppLabel>
+                <div className="task-heading"><strong>{task.title}</strong>
+                  <span className={`task-state task-state-${task.status}`}>{taskStatuses.find((item) => item.value === task.status)?.label}</span></div>
                 <div className="task-meta">
                   <span className={`task-priority priority-${task.priority}`}>Prioridad {task.priority === 'high' ? 'alta' : task.priority === 'low' ? 'baja' : 'normal'}</span>
                   <small>{task.space_id ? 'Casa' : 'Personal'}</small>
                   {!task.completed && task.due_on && task.due_on < today && <strong className="task-overdue">Atrasada</strong>}
                   {task.due_on && <time dateTime={task.due_on}>Para {new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${task.due_on}T00:00:00Z`))}</time>}
                   {task.requirements && <p>{task.requirements}</p>}
+                </div>
+                <div className="task-status-actions" role="group" aria-label={`Estado de ${task.title}`}>
+                  {taskStatuses.map((status) => <button key={status.value} type="button" className="secondary"
+                    aria-pressed={task.status === status.value} disabled={busy || (task.space_id !== null && !canEditHome)}
+                    onClick={() => {
+                      if (task.status === status.value) return;
+                      void act(async () => {
+                        const { data, error } = await client.from('tasks').update({ status: status.value })
+                          .eq('id', task.id).select('id').maybeSingle();
+                        if (error || !data) throw error ?? new Error('Task unavailable');
+                        setMessage(`Tarea marcada como ${status.label.toLowerCase()}.`);
+                      });
+                    }}>{status.label}</button>)}
                 </div>
                 <button type="button" className="text-button" disabled={busy || (task.space_id !== null && !canEditHome)}
                   aria-expanded={editingTaskId === task.id} onClick={() => {
