@@ -14,7 +14,7 @@ type CalendarEvent = {
   extendedProperties?: { private?: { ourspace_task?: string } };
 };
 
-const scope = 'https://www.googleapis.com/auth/calendar.app.created';
+const scope = 'https://www.googleapis.com/auth/calendar.events.owned';
 const endpoint = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
@@ -41,6 +41,20 @@ function eventBody(task: CalendarTask, userId: string) {
     reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 30 }] },
     extendedProperties: { private: { ourspace_user: userId, ourspace_task: task.id } },
   };
+}
+
+function calendarFile(tasks: CalendarTask[]): string {
+  const escape = (value: string) => value.replaceAll('\\', '\\\\').replaceAll('\r', '').replaceAll('\n', '\\n')
+    .replaceAll(',', '\\,').replaceAll(';', '\\;');
+  const stamped = new Date().toISOString().replaceAll('-', '').replaceAll(':', '').replace(/\.\d{3}/, '');
+  const events = tasks.filter((task) => !task.completed && task.due_on).map((task) => {
+    const date = task.due_on!.replaceAll('-', '');
+    return ['BEGIN:VEVENT', `UID:${task.id}@ourspace`, `DTSTAMP:${stamped}`,
+      `DTSTART:${date}T140000Z`, `DTEND:${date}T141500Z`, `SUMMARY:${escape(`Our Space · ${task.title}`)}`,
+      `DESCRIPTION:${escape(task.requirements ?? 'Tarea de Our Space')}`,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escape(task.title)}`, 'TRIGGER:-PT30M', 'END:VALARM', 'END:VEVENT'].join('\r\n');
+  });
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Our Space//Tareas//ES', 'CALSCALE:GREGORIAN', ...events, 'END:VCALENDAR'].join('\r\n');
 }
 
 async function syncEvents(token: string, userId: string, tasks: CalendarTask[]): Promise<number> {
@@ -153,11 +167,23 @@ export default function GoogleCalendar({ userId, tasks }: { userId: string; task
     });
   }
 
+  function downloadCalendar() {
+    const file = new Blob([calendarFile(tasks)], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement('a');
+    link.href = url; link.download = 'our-space-tareas.ics'; link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setMessage('Archivo descargado. Impórtalo en Google Calendar para crear los eventos; los cambios futuros requieren una nueva importación.');
+  }
+
   return (
     <section className="calendar-connect" aria-labelledby="calendar-connect-title">
       <h2 id="calendar-connect-title">Google Calendar</h2>
       <p>Cada persona conecta su propio calendario. Las tareas pendientes con fecha se agregan a las 9:00 a. m. (Lima), con aviso 30 minutos antes.</p>
-      {!clientId ? <p>La conexión con Google Calendar aún no está configurada.</p> : <div className="calendar-actions">
+      {!clientId ? <div className="calendar-actions"><p>La sincronización automática aún necesita el cliente OAuth de Google.</p>
+        <button type="button" className="secondary" disabled={!tasks.some((task) => !task.completed && task.due_on)} onClick={downloadCalendar}>
+          Descargar tareas para Google Calendar (.ics)
+        </button></div> : <div className="calendar-actions">
         {!token ? <button type="button" className="secondary" disabled={!ready} onClick={connect}>
           {ready ? 'Conectar mi Google Calendar' : 'Preparando Google Calendar…'}
         </button> : <>
@@ -167,7 +193,7 @@ export default function GoogleCalendar({ userId, tasks }: { userId: string; task
           <button type="button" className="secondary" disabled={syncing} onClick={revoke}>Revocar acceso</button>
         </>}
       </div>}
-      {message && <p role="status">{message}</p>}
+      {message && <p role="status" className="notice">{message}</p>}
     </section>
   );
 }
