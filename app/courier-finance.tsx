@@ -1,5 +1,7 @@
 'use client';
 
+import { AppCheckbox, AppDateInput, AppDateTimeInput, AppInput, AppLabel } from './ui-fields';
+
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import PixelSelect from './pixel-select';
 import { connect } from '../lib/supabase';
@@ -68,16 +70,16 @@ function ExpenseEditor({ item, categories, ruc, busy, onSave }: {
   const [paymentMethod, setPaymentMethod] = useState(item.payment_method ?? 'cash');
   return <details><summary>Editar gasto</summary>
     <form className="courier-form" onSubmit={(event) => { event.preventDefault(); onSave(new FormData(event.currentTarget), categoryId, paymentMethod); }}>
-      <label>Descripción<input name="description" defaultValue={item.description} maxLength={200} required /></label>
-      <label>Importe (PEN)<input name="amount" type="number" min="0.01" step="0.01" defaultValue={item.amount} required /></label>
-      <label>Fecha<input name="occurred_on" type="date" defaultValue={item.occurred_at.slice(0, 10)} required /></label>
+      <AppLabel>Descripción<AppInput name="description" defaultValue={item.description} maxLength={200} required /></AppLabel>
+      <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={item.amount} required /></AppLabel>
+      <AppLabel>Fecha<AppDateInput name="occurred_on" defaultValue={item.occurred_at.slice(0, 10)} required /></AppLabel>
       <PixelSelect label="Categoría" name="category" value={categoryId} options={categories.map((cat) => ({ value: cat.id, label: cat.name }))}
         onValueChange={setCategoryId} />
       <PixelSelect label="Método" name="method" value={paymentMethod} options={methods} onValueChange={setPaymentMethod} />
-      {paymentMethod === 'cash' && <label>Efectivo entregado<input name="cash_paid" type="number" min="0" step="0.01" defaultValue={item.cash_paid ?? ''} /></label>}
-      <label className="courier-check"><input type="checkbox" name="paid_with_ruc" defaultChecked={item.paid_with_ruc}
-        disabled={!ruc && !item.paid_with_ruc} /> Se pagó con mi RUC {ruc ? `(${ruc})` : '· configúralo en Ajustes'}</label>
-      <label>Nota<input name="notes" defaultValue={item.notes} maxLength={500} /></label>
+      {paymentMethod === 'cash' && <AppLabel>Efectivo entregado<AppInput name="cash_paid" type="number" min="0" step="0.01" defaultValue={item.cash_paid ?? ''} /></AppLabel>}
+      <AppLabel className="courier-check"><AppCheckbox name="paid_with_ruc" defaultChecked={item.paid_with_ruc}
+        disabled={!ruc && !item.paid_with_ruc} /> Se pagó con mi RUC {ruc ? `(${ruc})` : '· configúralo en Ajustes'}</AppLabel>
+      <AppLabel>Nota<AppInput name="notes" defaultValue={item.notes} maxLength={500} /></AppLabel>
       <button disabled={busy}>Guardar edición</button>
     </form>
   </details>;
@@ -91,15 +93,15 @@ function ReceiptEditor({ item, shifts, busy, onSave }: {
   const [shiftId, setShiftId] = useState(item.shift_id ?? '');
   return <details><summary>Editar cobro</summary>
     <form className="courier-form" onSubmit={(event) => { event.preventDefault(); onSave(new FormData(event.currentTarget), method, shiftId); }}>
-      <label>Importe<input name="amount" type="number" min="0.01" step="0.01" defaultValue={item.amount} required /></label>
+      <AppLabel>Importe<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={item.amount} required /></AppLabel>
       <PixelSelect label="Método" name="method" value={method} options={methods} onValueChange={setMethod} />
       <PixelSelect label="Jornada" name="shift" value={shiftId} options={[{ value: '', label: 'Sin jornada' },
         ...shifts.filter((shift) => shift.platform_id === item.platform_id && shiftAt(shift, item.occurred_at))
           .map((shift) => ({ value: shift.id, label: dateTime.format(new Date(shift.started_at)) }))]}
         onValueChange={setShiftId} />
-      <label>Fecha y hora<input name="occurred_at" type="datetime-local" defaultValue={limaDateTime(new Date(item.occurred_at))} required /></label>
-      {method === 'cash' && <label>Efectivo recibido<input name="cash_received" type="number" min="0" step="0.01" defaultValue={item.cash_received ?? ''} /></label>}
-      <label>Detalle<input name="description" maxLength={200} defaultValue={item.description} /></label>
+      <AppLabel>Fecha y hora<AppDateTimeInput name="occurred_at" defaultValue={limaDateTime(new Date(item.occurred_at))} required /></AppLabel>
+      {method === 'cash' && <AppLabel>Efectivo recibido<AppInput name="cash_received" type="number" min="0" step="0.01" defaultValue={item.cash_received ?? ''} /></AppLabel>}
+      <AppLabel>Detalle<AppInput name="description" maxLength={200} defaultValue={item.description} /></AppLabel>
       <button disabled={busy}>Guardar edición</button>
     </form>
   </details>;
@@ -109,13 +111,13 @@ function FuelEditor({ item, busy, onSave }: { item: Fuel; busy: boolean; onSave:
   const [method, setMethod] = useState(item.payment_method ?? 'cash');
   return <details><summary>Editar recarga</summary>
     <form className="courier-form" onSubmit={(event) => { event.preventDefault(); onSave(new FormData(event.currentTarget), method); }}>
-      <label>Importe<input name="amount" type="number" min="0.01" step="0.01" defaultValue={item.amount} required /></label>
-      <label>Litros<input name="liters" type="number" min="0.001" step="0.001" defaultValue={item.liters ?? ''} /></label>
-      <label>Odómetro<input name="odometer_km" type="number" min="0" step="0.1" defaultValue={item.odometer_km ?? ''} /></label>
+      <AppLabel>Importe<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={item.amount} required /></AppLabel>
+      <AppLabel>Litros<AppInput name="liters" type="number" min="0.001" step="0.001" defaultValue={item.liters ?? ''} /></AppLabel>
+      <AppLabel>Odómetro<AppInput name="odometer_km" type="number" min="0" step="0.1" defaultValue={item.odometer_km ?? ''} /></AppLabel>
       <PixelSelect label="Método" name="method" value={method} options={methods} onValueChange={setMethod} />
-      {method === 'cash' && <label>Efectivo entregado<input name="cash_paid" type="number" min="0" step="0.01" defaultValue={item.cash_paid ?? ''} /></label>}
-      <label className="courier-check"><input type="checkbox" name="full_tank" defaultChecked={item.full_tank} /> Tanque lleno</label>
-      <label>Notas<input name="notes" defaultValue={item.notes} maxLength={500} /></label>
+      {method === 'cash' && <AppLabel>Efectivo entregado<AppInput name="cash_paid" type="number" min="0" step="0.01" defaultValue={item.cash_paid ?? ''} /></AppLabel>}
+      <AppLabel className="courier-check"><AppCheckbox name="full_tank" defaultChecked={item.full_tank} /> Tanque lleno</AppLabel>
+      <AppLabel>Notas<AppInput name="notes" defaultValue={item.notes} maxLength={500} /></AppLabel>
       <button disabled={busy}>Guardar edición</button>
     </form>
   </details>;
@@ -251,17 +253,17 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
         {earningMode === 'daily' ? <>
           <PixelSelect label="Plataforma" name="platform" value={platformId || platforms[0]?.id || ''}
             options={platforms.map((item) => ({ value: item.id, label: item.name }))} onValueChange={setPlatformId} />
-          <label>Fecha<input type="date" name="earned_on" defaultValue={today()} required /></label>
+          <AppLabel>Fecha<AppDateInput name="earned_on" defaultValue={today()} required /></AppLabel>
         </> : <PixelSelect label="Jornada" name="shift" value={shiftId} options={shifts.map((item) => ({ value: item.id,
           label: `${platforms.find((p) => p.id === item.platform_id)?.name} · ${dateTime.format(new Date(item.started_at))}` }))}
           onValueChange={setShiftId} />}
-        <label>Importe informado (PEN)<input type="number" name="reported_amount" min="0" step="0.01" required /></label>
-        <label>Propinas (PEN)<input type="number" name="tips" min="0" step="0.01" defaultValue="0" required /></label>
-        <label>Bonos (PEN)<input type="number" name="bonuses" min="0" step="0.01" defaultValue="0" required /></label>
-        <label>Pedidos<input type="number" name="orders" min="0" step="1" defaultValue="0" required /></label>
-        <label>Notas<input name="notes" maxLength={500} /></label>
-        <label className="courier-check"><input type="checkbox" name="tips_included" /> Propinas incluidas</label>
-        <label className="courier-check"><input type="checkbox" name="bonuses_included" /> Bonos incluidos</label>
+        <AppLabel>Importe informado (PEN)<AppInput type="number" name="reported_amount" min="0" step="0.01" required /></AppLabel>
+        <AppLabel>Propinas (PEN)<AppInput type="number" name="tips" min="0" step="0.01" defaultValue="0" required /></AppLabel>
+        <AppLabel>Bonos (PEN)<AppInput type="number" name="bonuses" min="0" step="0.01" defaultValue="0" required /></AppLabel>
+        <AppLabel>Pedidos<AppInput type="number" name="orders" min="0" step="1" defaultValue="0" required /></AppLabel>
+        <AppLabel>Notas<AppInput name="notes" maxLength={500} /></AppLabel>
+        <AppLabel className="courier-check"><AppCheckbox name="tips_included" /> Propinas incluidas</AppLabel>
+        <AppLabel className="courier-check"><AppCheckbox name="bonuses_included" /> Bonos incluidos</AppLabel>
         <button disabled={busy || platforms.length === 0}>Guardar ganancia</button>
       </form>
       </>}
@@ -282,13 +284,13 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
           }).eq('id', item.id).eq('revision', item.revision).select('id').maybeSingle();
           if (error || !updated) throw error ?? new Error('Este ingreso cambió. Recarga antes de editarlo.');
           }, 'Ganancia actualizada e historial guardado.'); }}>
-          <label>Importe informado<input name="reported_amount" type="number" min="0" step="0.01" defaultValue={item.reported_amount} required /></label>
-          <label>Propinas<input name="tips" type="number" min="0" step="0.01" defaultValue={item.tips} required /></label>
-          <label>Bonos<input name="bonuses" type="number" min="0" step="0.01" defaultValue={item.bonuses} required /></label>
-          <label>Pedidos<input name="orders" type="number" min="0" step="1" defaultValue={item.orders} required /></label>
-          <label>Notas<input name="notes" defaultValue={item.notes} /></label>
-          <label className="courier-check"><input name="tips_included" type="checkbox" defaultChecked={item.tips_included} /> Propinas incluidas</label>
-          <label className="courier-check"><input name="bonuses_included" type="checkbox" defaultChecked={item.bonuses_included} /> Bonos incluidos</label>
+          <AppLabel>Importe informado<AppInput name="reported_amount" type="number" min="0" step="0.01" defaultValue={item.reported_amount} required /></AppLabel>
+          <AppLabel>Propinas<AppInput name="tips" type="number" min="0" step="0.01" defaultValue={item.tips} required /></AppLabel>
+          <AppLabel>Bonos<AppInput name="bonuses" type="number" min="0" step="0.01" defaultValue={item.bonuses} required /></AppLabel>
+          <AppLabel>Pedidos<AppInput name="orders" type="number" min="0" step="1" defaultValue={item.orders} required /></AppLabel>
+          <AppLabel>Notas<AppInput name="notes" defaultValue={item.notes} /></AppLabel>
+          <AppLabel className="courier-check"><AppCheckbox name="tips_included" defaultChecked={item.tips_included} /> Propinas incluidas</AppLabel>
+          <AppLabel className="courier-check"><AppCheckbox name="bonuses_included" defaultChecked={item.bonuses_included} /> Bonos incluidos</AppLabel>
           <button disabled={busy}>Guardar edición</button>
         </form></details>
       </li>)}</ul>)}
@@ -311,12 +313,12 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
         <PixelSelect label="Jornada" name="shift" value={receiptShiftId} options={shiftOptions.filter((item) => !item.value || shifts.some((s) =>
           s.id === item.value && s.platform_id === (receiptPlatformId || platforms[0]?.id) && shiftAt(s, fromLimaDateTime(receiptAt))))}
           onValueChange={setReceiptShiftId} />
-        <label>Fecha y hora del cobro<input name="occurred_at" type="datetime-local" value={receiptAt}
-          onChange={(event) => { setReceiptAt(event.target.value); setReceiptShiftId(''); }} required /></label>
-        <label>Importe (PEN)<input name="amount" type="number" min="0.01" step="0.01" defaultValue={receiptDraft?.amount ?? ''} required /></label>
+        <AppLabel>Fecha y hora del cobro<AppDateTimeInput name="occurred_at" value={receiptAt}
+          onValueChange={(value) => { setReceiptAt(value); setReceiptShiftId(''); }} required /></AppLabel>
+        <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={receiptDraft?.amount ?? ''} required /></AppLabel>
         <PixelSelect label="Método" name="method" value={receiptMethod} options={methods} onValueChange={setReceiptMethod} />
-        {receiptMethod === 'cash' && <label>Efectivo recibido (para calcular vuelto)<input name="cash_received" type="number" min="0" step="0.01" defaultValue={receiptDraft?.cash_received ?? ''} /></label>}
-        <label>Detalle<input name="description" maxLength={200} defaultValue={receiptDraft?.description ?? ''} /></label>
+        {receiptMethod === 'cash' && <AppLabel>Efectivo recibido (para calcular vuelto)<AppInput name="cash_received" type="number" min="0" step="0.01" defaultValue={receiptDraft?.cash_received ?? ''} /></AppLabel>}
+        <AppLabel>Detalle<AppInput name="description" maxLength={200} defaultValue={receiptDraft?.description ?? ''} /></AppLabel>
         <button disabled={busy || platforms.length === 0}>Registrar cobro</button>
         <button type="button" className="secondary" onClick={() => { if (receiptForm.current) { saveCourierDraft(userId, 'receipt', receiptForm.current); setMessage('Borrador del cobro guardado en este navegador por 7 días.'); } }}>Guardar borrador</button>
       </form>
@@ -354,7 +356,7 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
         void act(async () => { const { error } = await client.from('courier_categories').insert({
           user_id: userId, name: String(data.get('name')).trim(), kind: categoryKind,
         }); if (error) throw error; form.reset(); }, 'Categoría creada.'); }}>
-        <label>Nueva categoría<input name="name" maxLength={80} required /></label>
+        <AppLabel>Nueva categoría<AppInput name="name" maxLength={80} required /></AppLabel>
         <PixelSelect label="Tipo" name="kind" value={categoryKind}
           options={[{ value: 'operational', label: 'Operativa' }, { value: 'personal', label: 'Personal' }]} onValueChange={setCategoryKind} />
         <button disabled={busy}>Añadir categoría</button>
@@ -381,19 +383,19 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
           cash_paid: expenseMethod === 'cash' ? moneyInput(data.get('cash_paid'), true) : null,
           paid_with_ruc: data.get('paid_with_ruc') === 'on', notes: String(data.get('notes') ?? ''),
         }); if (error) throw error; form.reset(); clearCourierDraft(userId, 'expense'); }, 'Gasto registrado.'); }}>
-        <label>Descripción<input name="description" maxLength={200} defaultValue={expenseDraft?.description ?? ''} required /></label>
-        <label>Importe (PEN)<input name="amount" type="number" min="0.01" step="0.01" defaultValue={expenseDraft?.amount ?? ''} required /></label>
-        <label>Fecha<input name="occurred_on" type="date" defaultValue={expenseDraft?.occurred_on ?? today()} required /></label>
+        <AppLabel>Descripción<AppInput name="description" maxLength={200} defaultValue={expenseDraft?.description ?? ''} required /></AppLabel>
+        <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={expenseDraft?.amount ?? ''} required /></AppLabel>
+        <AppLabel>Fecha<AppDateInput name="occurred_on" defaultValue={expenseDraft?.occurred_on ?? today()} required /></AppLabel>
         <PixelSelect label="Categoría" name="category" value={expenseCategoryId || activeCategories[0]?.id || ''}
           options={activeCategories.map((item) => ({ value: item.id, label: `${item.name} · ${item.kind === 'operational' ? 'Trabajo' : 'Personal'}` }))}
           onValueChange={setExpenseCategoryId} />
         <PixelSelect label="Jornada" name="shift" value={expenseShiftId} options={shiftOptions} onValueChange={setExpenseShiftId} />
         <PixelSelect label="Método de pago" name="method" value={expenseMethod} options={methods} onValueChange={setExpenseMethod} />
-        {expenseMethod === 'cash' && <label>Efectivo entregado (opcional)<input name="cash_paid" type="number" min="0" step="0.01" defaultValue={expenseDraft?.cash_paid ?? ''} /></label>}
-        <label className="courier-check"><input type="checkbox" name="paid_with_ruc"
+        {expenseMethod === 'cash' && <AppLabel>Efectivo entregado (opcional)<AppInput name="cash_paid" type="number" min="0" step="0.01" defaultValue={expenseDraft?.cash_paid ?? ''} /></AppLabel>}
+        <AppLabel className="courier-check"><AppCheckbox name="paid_with_ruc"
           defaultChecked={Boolean(ruc && expenseDraft?.paid_with_ruc === 'on')} disabled={!ruc} />
-          Se pagó con mi RUC {ruc ? `(${ruc})` : '· configúralo en Ajustes'}</label>
-        <label>Nota<input name="notes" maxLength={500} defaultValue={expenseDraft?.notes ?? ''} /></label>
+          Se pagó con mi RUC {ruc ? `(${ruc})` : '· configúralo en Ajustes'}</AppLabel>
+        <AppLabel>Nota<AppInput name="notes" maxLength={500} defaultValue={expenseDraft?.notes ?? ''} /></AppLabel>
         <button disabled={busy || activeCategories.length === 0}>Guardar gasto</button>
         <button type="button" className="secondary" onClick={() => { if (expenseForm.current) { saveCourierDraft(userId, 'expense', expenseForm.current); setMessage('Borrador del gasto guardado en este navegador por 7 días.'); } }}>Guardar borrador</button>
       </form>
@@ -419,9 +421,9 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
           category_id: recurringCategoryId || activeCategories[0].id, description: String(data.get('description')).trim(),
           amount: moneyInput(data.get('amount')), cadence: recurringCadence, anchor_date: data.get('anchor_date'),
         }); if (error) throw error; form.reset(); }, 'Regla creada. Cada pago necesita tu confirmación.'); }}>
-        <label>Descripción<input name="description" maxLength={200} required /></label>
-        <label>Importe (PEN)<input name="amount" type="number" min="0.01" step="0.01" required /></label>
-        <label>Primera fecha<input name="anchor_date" type="date" defaultValue={today()} required /></label>
+        <AppLabel>Descripción<AppInput name="description" maxLength={200} required /></AppLabel>
+        <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" required /></AppLabel>
+        <AppLabel>Primera fecha<AppDateInput name="anchor_date" defaultValue={today()} required /></AppLabel>
         <PixelSelect label="Categoría" name="category" value={recurringCategoryId || activeCategories[0]?.id || ''}
           options={activeCategories.map((item) => ({ value: item.id, label: item.name }))} onValueChange={setRecurringCategoryId} />
         <PixelSelect label="Frecuencia" name="cadence" value={recurringCadence}
@@ -477,14 +479,14 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
           cash_paid: fuelMethod === 'cash' ? moneyInput(data.get('cash_paid'), true) : null,
           notes: String(data.get('notes') ?? ''),
         }); if (error) throw error; form.reset(); }, 'Recarga guardada.'); }}>
-        <label>Importe (PEN)<input name="amount" type="number" min="0.01" step="0.01" required /></label>
-        <label>Litros<input name="liters" type="number" min="0.001" step="0.001" /></label>
-        <label>Odómetro (km)<input name="odometer_km" type="number" min="0" step="0.1" /></label>
+        <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" required /></AppLabel>
+        <AppLabel>Litros<AppInput name="liters" type="number" min="0.001" step="0.001" /></AppLabel>
+        <AppLabel>Odómetro (km)<AppInput name="odometer_km" type="number" min="0" step="0.1" /></AppLabel>
         <PixelSelect label="Jornada" name="shift" value={fuelShiftId} options={shiftOptions} onValueChange={setFuelShiftId} />
         <PixelSelect label="Método" name="method" value={fuelMethod} options={methods} onValueChange={setFuelMethod} />
-        {fuelMethod === 'cash' && <label>Efectivo entregado<input name="cash_paid" type="number" min="0" step="0.01" /></label>}
-        <label className="courier-check"><input type="checkbox" name="full_tank" /> Tanque lleno</label>
-        <label>Notas<input name="notes" maxLength={500} /></label>
+        {fuelMethod === 'cash' && <AppLabel>Efectivo entregado<AppInput name="cash_paid" type="number" min="0" step="0.01" /></AppLabel>}
+        <AppLabel className="courier-check"><AppCheckbox name="full_tank" /> Tanque lleno</AppLabel>
+        <AppLabel>Notas<AppInput name="notes" maxLength={500} /></AppLabel>
         <button disabled={busy}>Guardar recarga</button>
       </form>
       </>}

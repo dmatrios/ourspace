@@ -1,5 +1,7 @@
 'use client';
 
+import { AppDateInput, AppLabel } from './ui-fields';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import PixelSelect from './pixel-select';
 import { connect } from '../lib/supabase';
@@ -172,7 +174,7 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
       <PixelSelect label="Período" name="period" value={period} options={[{ value: 'day', label: 'Día' },
         { value: 'week', label: 'Semana' }, { value: 'month', label: 'Mes' }]} onValueChange={(value) => setPeriod(value as typeof period)} />
       <button type="button" className="secondary" onClick={() => setAnchor(navigate(period, anchor, -1))}>← Anterior</button>
-      <label>Fecha<input type="date" value={anchor} onChange={(event) => setAnchor(event.target.value)} /></label>
+      <AppLabel>Fecha<AppDateInput value={anchor} onChange={(value) => { if (value) setAnchor(value); }} /></AppLabel>
       <button type="button" className="secondary" onClick={() => setAnchor(navigate(period, anchor, 1))}>Siguiente →</button>
     </div>
     {!loaded ? <p>Cargando reportes…</p> : <>

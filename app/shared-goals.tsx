@@ -1,5 +1,7 @@
 'use client';
 
+import { AppDateInput, AppInput, AppLabel, AppTextarea } from './ui-fields';
+
 import { useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
 import PixelSelect, { type PixelSelectOption } from './pixel-select';
@@ -106,13 +108,13 @@ export default function SharedGoals({ client, userId, spaceId, canEdit, goals, o
               update(goal, { title: String(data.get('title') ?? '').trim(), description: String(data.get('description') ?? '').trim(),
                 target_value: target, current_value: current, unit: editUnit, due_on: data.get('due_on') || null },
               'Meta actualizada.'); }}>
-              <label>Nombre<input name="title" maxLength={160} defaultValue={goal.title} required /></label>
-              <label>Meta numérica<input name="target_value" type="number" min="0.01" step="0.01" defaultValue={goal.target_value} required /></label>
-              <label>Avance actual<input name="current_value" type="number" min="0" step="0.01" defaultValue={goal.current_value} required /></label>
+              <AppLabel>Nombre<AppInput name="title" maxLength={160} defaultValue={goal.title} required /></AppLabel>
+              <AppLabel>Meta numérica<AppInput name="target_value" type="number" min="0.01" step="0.01" defaultValue={goal.target_value} required /></AppLabel>
+              <AppLabel>Avance actual<AppInput name="current_value" type="number" min="0" step="0.01" defaultValue={goal.current_value} required /></AppLabel>
               <PixelSelect label="Unidad" name="unit" value={editUnit} options={unitOptions.some((option) => option.value === editUnit)
                 ? unitOptions : [...unitOptions, { value: editUnit, label: editUnit }]} onValueChange={setEditUnit} />
-              <label>Fecha deseada<input name="due_on" type="date" defaultValue={goal.due_on ?? ''} /></label>
-              <label className="goal-description">Cómo lo harán<textarea name="description" maxLength={500} rows={2} defaultValue={goal.description} /></label>
+              <AppLabel>Fecha deseada<AppDateInput name="due_on" defaultValue={goal.due_on ?? ''} /></AppLabel>
+              <AppLabel className="goal-description">Cómo lo harán<AppTextarea name="description" maxLength={500} rows={2} defaultValue={goal.description} /></AppLabel>
               <button disabled={busy}>Guardar cambios</button>
             </form>}
             <button type="button" className="text-button" disabled={busy} onClick={() => {
@@ -128,13 +130,13 @@ export default function SharedGoals({ client, userId, spaceId, canEdit, goals, o
       </> : <>
       <h2>Nueva meta</h2>
       <form className="goal-form" onSubmit={create}>
-        <label>¿Qué quieren lograr?<input name="title" maxLength={160} placeholder="Ej. Ahorrar para un viaje" required /></label>
-        <label>Meta numérica<input name="target_value" type="number" min="0.01" step="0.01" placeholder="100" required /></label>
+        <AppLabel>¿Qué quieren lograr?<AppInput name="title" maxLength={160} placeholder="Ej. Ahorrar para un viaje" required /></AppLabel>
+        <AppLabel>Meta numérica<AppInput name="target_value" type="number" min="0.01" step="0.01" placeholder="100" required /></AppLabel>
         <PixelSelect label="Unidad" name="unit" value={newUnit} options={unitOptions} onValueChange={setNewUnit} />
         <details className="form-more"><summary>Fecha y plan (opcional)</summary><div>
-          <label>Fecha deseada<input name="due_on" type="date" /></label>
-          <label>Cómo lo harán<textarea name="description" maxLength={500} rows={2}
-            placeholder="¿Qué cuenta como progreso?" /></label>
+          <AppLabel>Fecha deseada<AppDateInput name="due_on" /></AppLabel>
+          <AppLabel>Cómo lo harán<AppTextarea name="description" maxLength={500} rows={2}
+            placeholder="¿Qué cuenta como progreso?" /></AppLabel>
         </div></details>
         <button disabled={busy}>Crear meta</button>
       </form>

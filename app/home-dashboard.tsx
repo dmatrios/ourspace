@@ -1,5 +1,7 @@
 'use client';
 
+import { AppInput, AppLabel } from './ui-fields';
+
 import { useState, type FormEvent } from 'react';
 
 type Destination = 'home' | 'tasks' | 'goals' | 'chat' | 'expenses' | 'courier' | 'cycle' | 'lists' | 'wishes' | 'reminders' | 'account';
@@ -46,8 +48,8 @@ export default function HomeDashboard({ name, state, todayTasks, todayCount, tom
     </div>
 
     <form className="dashboard-quick-task" onSubmit={(event) => void addTodayTask(event)}>
-      <label>Apunta una tarea para hoy<input value={taskTitle} maxLength={160} required
-        onChange={(event) => setTaskTitle(event.currentTarget.value)} placeholder="¿Qué tienes que hacer?" /></label>
+      <AppLabel>Apunta una tarea para hoy<AppInput value={taskTitle} maxLength={160} required
+        onChange={(event) => setTaskTitle(event.currentTarget.value)} placeholder="¿Qué tienes que hacer?" /></AppLabel>
       <button disabled={busy || adding || !taskTitle.trim()}>{adding ? 'Guardando…' : 'Añadir'}</button>
     </form>
 

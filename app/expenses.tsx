@@ -1,5 +1,7 @@
 'use client';
 
+import { AppDateInput, AppInput, AppLabel, AppTable } from './ui-fields';
+
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import PixelSelect, { type PixelSelectOption } from './pixel-select';
 import { connect } from '../lib/supabase';
@@ -133,19 +135,19 @@ export default function Expenses({ client, userId, spaceId, canEditHome }: {
       <p><strong>En pareja</strong><span>{money.format(totalShared / 100)}</span></p>
     </div>}
     {screen === 'new' && <form className="expense-form" onSubmit={addExpense}>
-      <label>Descripción<input name="description" maxLength={200} required placeholder="¿En qué gastaron?" /></label>
-      <label>Importe (PEN)<input name="amount" type="number" min="0.01" step="0.01" required /></label>
+      <AppLabel>Descripción<AppInput name="description" maxLength={200} required placeholder="¿En qué gastaron?" /></AppLabel>
+      <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" required /></AppLabel>
       <PixelSelect label="Tipo de gasto" name="scope" value={scope} options={canEditHome ? scopes : scopes.slice(0, 1)} onValueChange={setScope} />
       {scope === 'shared' && canEditHome && <PixelSelect label="¿Quién pagó?" name="paid_by" value={paidBy} options={payerOptions} onValueChange={setPaidBy} />}
       <details className="expense-more"><summary>Fecha y categoría</summary><div>
-        <label>Fecha<input name="occurred_on" type="date" defaultValue={todayInLima()} required /></label>
+        <AppLabel>Fecha<AppDateInput name="occurred_on" defaultValue={todayInLima()} required /></AppLabel>
         <PixelSelect label="Categoría" name="category" value={category} options={categories} onValueChange={setCategory} />
       </div></details>
       <button disabled={busy}>Registrar gasto</button>
     </form>}
     {screen === 'list' && (!loaded ? <p role="status">Cargando gastos…</p> : expenses.length === 0 ? <div className="empty-state"><p>Aún no hay gastos.</p>
       <button type="button" onClick={() => setScreen('new')}>Registrar el primero</button></div> :
-      <div className="table-scroll"><table className="data-table"><thead><tr><th>Fecha</th><th>Concepto</th><th>Tipo</th><th>Pagó</th><th>Importe</th><th>Acciones</th></tr></thead><tbody>{expenses.map((item) => <tr key={item.id}>
+      <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Fecha</th><th>Concepto</th><th>Tipo</th><th>Pagó</th><th>Importe</th><th>Acciones</th></tr></thead><tbody>{expenses.map((item) => <tr key={item.id}>
         <td>{dateFormat.format(new Date(`${item.occurred_on}T00:00:00Z`))}</td>
         <td><strong>{item.description}</strong><small>{categories.find((option) => option.value === item.category)?.label ?? 'Otro'}</small></td>
         <td>{item.space_id ? 'En pareja' : 'Personal'}</td><td>{payerName(item.paid_by)}</td>
@@ -163,13 +165,13 @@ export default function Expenses({ client, userId, spaceId, canEditHome }: {
               setMessage('Gasto eliminado.');
             });
           }}>Eliminar</button>
-        </div></td></tr>)}</tbody></table></div>)}
+        </div></td></tr>)}</tbody></AppTable></div>)}
     {screen === 'list' && editingId && expenses.filter((item) => item.id === editingId).map((item) =>
       <section key={item.id} className="expense-edit-panel"><h2>Editar: {item.description}</h2>
         <form className="expense-form expense-edit" onSubmit={(event) => saveExpense(event, item)}>
-          <label>Descripción<input name="description" maxLength={200} defaultValue={item.description} required /></label>
-          <label>Importe (PEN)<input name="amount" type="number" min="0.01" step="0.01" defaultValue={item.amount} required /></label>
-          <label>Fecha<input name="occurred_on" type="date" defaultValue={item.occurred_on} required /></label>
+          <AppLabel>Descripción<AppInput name="description" maxLength={200} defaultValue={item.description} required /></AppLabel>
+          <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={item.amount} required /></AppLabel>
+          <AppLabel>Fecha<AppDateInput name="occurred_on" defaultValue={item.occurred_on} required /></AppLabel>
           <PixelSelect label="Categoría" name="category" value={editCategory} options={categories} onValueChange={setEditCategory} />
           {item.space_id && <PixelSelect label="¿Quién pagó?" name="paid_by" value={editPaidBy}
             options={members.includes(item.paid_by) ? payerOptions : [...payerOptions, { value: item.paid_by, label: 'Mi expareja' }]}

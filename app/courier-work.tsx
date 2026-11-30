@@ -1,5 +1,7 @@
 'use client';
 
+import { AppCheckbox, AppDateTimeInput, AppInput, AppLabel } from './ui-fields';
+
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import PixelSelect from './pixel-select';
 import CourierFinance from './courier-finance';
@@ -276,9 +278,9 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
               </>}
             </div>}
             <div className="courier-actions">
-              <label>Odómetro al {openShift.status === 'paused' ? 'reanudar' : 'pausar'} {openShift.odometer_start != null ? '(obligatorio)' : '(sin odómetro inicial)'}
-                <input type="number" min="0" step="0.1" value={pauseOdometer} disabled={openShift.odometer_start == null}
-                  onChange={(event) => setPauseOdometer(event.target.value)} /></label>
+              <AppLabel>Odómetro al {openShift.status === 'paused' ? 'reanudar' : 'pausar'} {openShift.odometer_start != null ? '(obligatorio)' : '(sin odómetro inicial)'}
+                <AppInput type="number" min="0" step="0.1" value={pauseOdometer} disabled={openShift.odometer_start == null}
+                  onChange={(event) => setPauseOdometer(event.target.value)} /></AppLabel>
               <button type="button" disabled={busy || Boolean(openShift.odometer_start != null && !pauseOdometer)} onClick={() => void act(async () => {
                 const { error } = await client.rpc('courier_transition_shift', { p_shift_id: openShift.id,
                   p_action: openShift.status === 'paused' ? 'resume' : 'pause',
@@ -291,16 +293,16 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
               }); if (error) throw error; setSummaryId(openShift.id); setCloseFlowId(openShift.id); setSummary(null); setSummaryReload((count) => count + 1);
                 setSection('historial');
               }, 'Jornada terminada. Registra la ganancia y cuenta el efectivo.'); }}>
-              <label>Odómetro final (km)<input type="number" name="odometer_end" min="0" step="0.1"
-                required={openShift.odometer_start != null && openShift.status !== 'paused'} disabled={openShift.odometer_start == null} /></label>
+              <AppLabel>Odómetro final (km)<AppInput type="number" name="odometer_end" min="0" step="0.1"
+                required={openShift.odometer_start != null && openShift.status !== 'paused'} disabled={openShift.odometer_start == null} /></AppLabel>
               <button disabled={busy}>Finalizar jornada</button>
             </form>
           </div> : <form className="courier-form" onSubmit={startShift}>
             <PixelSelect label="Plataforma" name="platform" value={startPlatform || activePlatforms[0]?.id || ''}
               options={activePlatforms.map((item) => ({ value: item.id, label: item.name }))} onValueChange={setStartPlatform} />
             <details className="form-more"><summary>Odómetro y efectivo inicial</summary><div>
-              <label>Odómetro inicial (km)<input type="number" name="odometer" min="0" step="0.1" defaultValue={vehicle?.odometer_km ?? ''} /></label>
-              <label>Efectivo inicial (PEN)<input type="number" name="opening_cash" min="0" step="0.01" defaultValue="0" /></label>
+              <AppLabel>Odómetro inicial (km)<AppInput type="number" name="odometer" min="0" step="0.1" defaultValue={vehicle?.odometer_km ?? ''} /></AppLabel>
+              <AppLabel>Efectivo inicial (PEN)<AppInput type="number" name="opening_cash" min="0" step="0.01" defaultValue="0" /></AppLabel>
             </div></details>
             <button disabled={busy || activePlatforms.length === 0}>Iniciar jornada</button>
           </form>}
@@ -349,13 +351,13 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
                         : summary.dailyEarning ? <p>Ya existe una ganancia diaria para esta plataforma y fecha. Puedes revisar ese registro en Cobros y gastos.</p>
                           : <form className="courier-form" onSubmit={(event) => saveCloseEarning(event, shift)}>
                             <p>Escribe el importe informado por la plataforma. Los cobros individuales se muestran aparte y no se suman de nuevo.</p>
-                            <label>Ganancia informada (PEN)<input type="number" name="reported_amount" min="0" step="0.01" required /></label>
-                            <label>Propinas (PEN)<input type="number" name="tips" min="0" step="0.01" defaultValue="0" required /></label>
-                            <label>Bonos (PEN)<input type="number" name="bonuses" min="0" step="0.01" defaultValue="0" required /></label>
-                            <label>Pedidos<input type="number" name="orders" min="0" step="1" defaultValue="0" required /></label>
-                            <label>Notas<input name="notes" maxLength={500} /></label>
-                            <label className="courier-check"><input type="checkbox" name="tips_included" /> Propinas incluidas en el importe</label>
-                            <label className="courier-check"><input type="checkbox" name="bonuses_included" /> Bonos incluidos en el importe</label>
+                            <AppLabel>Ganancia informada (PEN)<AppInput type="number" name="reported_amount" min="0" step="0.01" required /></AppLabel>
+                            <AppLabel>Propinas (PEN)<AppInput type="number" name="tips" min="0" step="0.01" defaultValue="0" required /></AppLabel>
+                            <AppLabel>Bonos (PEN)<AppInput type="number" name="bonuses" min="0" step="0.01" defaultValue="0" required /></AppLabel>
+                            <AppLabel>Pedidos<AppInput type="number" name="orders" min="0" step="1" defaultValue="0" required /></AppLabel>
+                            <AppLabel>Notas<AppInput name="notes" maxLength={500} /></AppLabel>
+                            <AppLabel className="courier-check"><AppCheckbox name="tips_included" /> Propinas incluidas en el importe</AppLabel>
+                            <AppLabel className="courier-check"><AppCheckbox name="bonuses_included" /> Bonos incluidos en el importe</AppLabel>
                             <button disabled={busy}>Guardar ganancia</button>
                           </form>}
                       <button type="button" className="secondary" onClick={() => setCloseFlowId(null)}>Terminar por ahora</button>
@@ -366,7 +368,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
                   void act(async () => { const { error } = await client.rpc('courier_count_cash', {
                     p_shift_id: shift.id, p_counted: data.get('cash_counted'),
                   }); if (error) throw error; setSummaryReload((count) => count + 1); }, 'Arqueo guardado.'); }}>
-                  <label>Efectivo contado (PEN)<input type="number" name="cash_counted" min="0" step="0.01" defaultValue={shift.cash_counted ?? ''} required /></label>
+                  <AppLabel>Efectivo contado (PEN)<AppInput type="number" name="cash_counted" min="0" step="0.01" defaultValue={shift.cash_counted ?? ''} required /></AppLabel>
                   <button disabled={busy}>Guardar arqueo</button>
                 </form>
                 <details><summary>Corregir horario</summary>
@@ -376,8 +378,8 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
                       p_shift_id: shift.id, p_started_at: new Date(`${data.get('started_at')}:00-05:00`).toISOString(),
                       p_ended_at: new Date(`${data.get('ended_at')}:00-05:00`).toISOString(),
                     }); if (error) throw error; }, 'Horario corregido.'); }}>
-                    <label>Inicio<input type="datetime-local" name="started_at" defaultValue={localDateTime(shift.started_at)} required /></label>
-                    <label>Final<input type="datetime-local" name="ended_at" defaultValue={localDateTime(shift.ended_at!)} required /></label>
+                    <AppLabel>Inicio<AppDateTimeInput name="started_at" defaultValue={localDateTime(shift.started_at)} required /></AppLabel>
+                    <AppLabel>Final<AppDateTimeInput name="ended_at" defaultValue={localDateTime(shift.ended_at!)} required /></AppLabel>
                     <button disabled={busy}>Confirmar corrección</button>
                   </form></details>
               </>}
@@ -408,10 +410,10 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
             >{account.allow_partner_logging ? 'Quitar permiso' : 'Permitir registro'}</button>
           </div>}
           <form className="courier-form" onSubmit={saveProfile}>
-            <label>Nombre en el trabajo<input name="display_name" maxLength={80} defaultValue={account.display_name ?? ''} /></label>
+            <AppLabel>Nombre en el trabajo<AppInput name="display_name" maxLength={80} defaultValue={account.display_name ?? ''} /></AppLabel>
             <PixelSelect label="Registrar ingresos por" name="earning_mode" value={earningMode}
               options={[{ value: 'daily', label: 'Día' }, { value: 'shift', label: 'Jornada' }]} onValueChange={setEarningMode} />
-            <label>Meta semanal (PEN)<input type="number" name="weekly_goal" min="0.01" step="0.01" defaultValue={account.weekly_goal ?? ''} /></label>
+            <AppLabel>Meta semanal (PEN)<AppInput type="number" name="weekly_goal" min="0.01" step="0.01" defaultValue={account.weekly_goal ?? ''} /></AppLabel>
             <button disabled={busy}>Guardar preferencias</button>
           </form>
           <button type="button" className="secondary" disabled={busy} onClick={() => void setRole(false)}>Desactivar mi rol de repartidor</button>
@@ -420,15 +422,15 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
           <h2>RUC para gastos</h2>
           <p>Se usará cuando marques un gasto como pagado con RUC. Puedes cambiarlo o quitarlo aquí; los gastos anteriores conservan el número que usaron.</p>
           <form className="courier-form" onSubmit={saveRuc}>
-            <label>Tu RUC<input name="ruc" inputMode="numeric" pattern="[0-9]{11}" maxLength={11}
-              defaultValue={account.ruc ?? ''} placeholder="11 dígitos" /></label>
+            <AppLabel>Tu RUC<AppInput name="ruc" inputMode="numeric" pattern="[0-9]{11}" maxLength={11}
+              defaultValue={account.ruc ?? ''} placeholder="11 dígitos" /></AppLabel>
             <button disabled={busy}>Guardar RUC</button>
           </form>
           </>}
           {settingsScreen === 'platforms' && <>
           <h2>Plataformas</h2>
           <form className="courier-form" onSubmit={addPlatform}>
-            <label>Nombre de la plataforma<input name="name" maxLength={80} placeholder="Ej. PedidosYa" required /></label>
+            <AppLabel>Nombre de la plataforma<AppInput name="name" maxLength={80} placeholder="Ej. PedidosYa" required /></AppLabel>
             <button disabled={busy}>Añadir plataforma</button>
           </form>
           {platforms.length === 0 ? <p>Aún no tienes plataformas.</p> : <ul className="courier-list">{platforms.map((item) => <li key={item.id}>
@@ -437,9 +439,9 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
                 name: String(data.get('name')).trim(), cash_limit: String(data.get('cash_limit') ?? '') || null,
                 active: data.get('active') === 'on',
               }).eq('id', item.id); if (error) throw error; }, 'Plataforma actualizada.'); }}>
-              <label>Nombre<input name="name" defaultValue={item.name} required /></label>
-              <label>Límite de efectivo (PEN)<input type="number" name="cash_limit" min="0" step="0.01" defaultValue={item.cash_limit ?? ''} /></label>
-              <label className="courier-check"><input type="checkbox" name="active" defaultChecked={item.active} /> Activa</label>
+              <AppLabel>Nombre<AppInput name="name" defaultValue={item.name} required /></AppLabel>
+              <AppLabel>Límite de efectivo (PEN)<AppInput type="number" name="cash_limit" min="0" step="0.01" defaultValue={item.cash_limit ?? ''} /></AppLabel>
+              <AppLabel className="courier-check"><AppCheckbox name="active" defaultChecked={item.active} /> Activa</AppLabel>
               <button disabled={busy}>Guardar</button>
             </form>
             <button type="button" className="text-button" disabled={busy} onClick={() => {
@@ -463,7 +465,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
                 { value: '', label: 'Elige vehículo' }, { value: 'Bicicleta', label: 'Bicicleta' },
                 { value: 'Moto', label: 'Moto' }, { value: 'Carro', label: 'Carro' }]}
               onValueChange={setVehicleName} />
-            <label>Odómetro actual (km)<input type="number" name="odometer_km" min="0" step="0.1" defaultValue={vehicle?.odometer_km ?? ''} /></label>
+            <AppLabel>Odómetro actual (km)<AppInput type="number" name="odometer_km" min="0" step="0.1" defaultValue={vehicle?.odometer_km ?? ''} /></AppLabel>
             <button disabled={busy || !vehicleName}>Guardar vehículo</button>
           </form>
           </>}

@@ -1,12 +1,14 @@
 'use client';
 
+import { AppDateInput, AppInput, AppLabel, AppTable, AppTextarea } from './ui-fields';
+
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Calendar } from '@mantine/dates';
 import { connect } from '../lib/supabase';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
 type Entry = { id: string; period_start: string; period_end: string | null; cycle_length: number; notes: string };
 const dateText = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' });
-const monthText = new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const asDate = (day: string) => new Date(`${day}T00:00:00Z`);
 const iso = (day: Date) => day.toISOString().slice(0, 10);
 const addDays = (day: string, count: number) => { const date = asDate(day); date.setUTCDate(date.getUTCDate() + count); return iso(date); };
@@ -64,11 +66,6 @@ export default function CycleCalendar({ client, userId }: { client: Client; user
 
   const latest = entries[0];
   const estimated = latest ? addDays(latest.period_start, latest.cycle_length) : null;
-  const first = asDate(`${month}-01`);
-  const offset = (first.getUTCDay() + 6) % 7;
-  const days = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
-  const cells = Array.from({ length: offset + days }, (_, index) => index < offset ? null : `${month}-${String(index - offset + 1).padStart(2, '0')}`);
-  const moveMonth = (delta: number) => { const date = asDate(`${month}-01`); date.setUTCMonth(date.getUTCMonth() + delta); setMonth(iso(date).slice(0, 7)); };
   const recorded = (day: string) => entries.some((entry) => entry.period_start <= day && (entry.period_end ?? entry.period_start) >= day);
 
   return <section className="panel cycle-calendar">
@@ -82,24 +79,23 @@ export default function CycleCalendar({ client, userId }: { client: Client; user
     </nav>
     {screen === 'calendar' && <>
     {estimated && <p className="cycle-estimate">Próximo inicio estimado: <strong>{dateText.format(asDate(estimated))}</strong>. Es una aproximación basada en tu último registro, no una predicción médica.</p>}
-    <div className="cycle-month-heading"><button type="button" className="secondary" onClick={() => moveMonth(-1)} aria-label="Mes anterior">‹</button>
-      <h2>{monthText.format(first)}</h2><button type="button" className="secondary" onClick={() => moveMonth(1)} aria-label="Mes siguiente">›</button></div>
-    <div className="cycle-grid" role="grid" aria-label={`Calendario de ${monthText.format(first)}`}>
-      {['L','M','M','J','V','S','D'].map((label, index) => <strong key={index}>{label}</strong>)}
-      {cells.map((day, index) => day ? <span key={day} className={`${recorded(day) ? 'cycle-recorded' : ''} ${day === estimated ? 'cycle-predicted' : ''}`}
-        title={recorded(day) ? 'Registrado' : day === estimated ? 'Inicio estimado' : undefined}>{Number(day.slice(-2))}</span>
-        : <span key={`empty-${index}`} />)}
-    </div>
+    <Calendar className="cycle-mantine-calendar" fullWidth maxLevel="month" date={`${month}-01`}
+      onDateChange={(value) => setMonth(value.slice(0, 7))}
+      ariaLabels={{ nextMonth: 'Mes siguiente', previousMonth: 'Mes anterior' }}
+      getDayProps={(day) => ({
+        className: [recorded(day) && 'cycle-recorded', day === estimated && 'cycle-predicted'].filter(Boolean).join(' '),
+        title: recorded(day) ? 'Registrado' : day === estimated ? 'Inicio estimado' : undefined,
+      })} />
     <p className="cycle-key"><span>■ Registrado</span><span>◇ Inicio estimado</span></p>
     </>}
     {screen === 'new' && <>
     <h2>{editing ? 'Editar registro' : 'Registrar inicio del periodo'}</h2>
     <form className="cycle-form" onSubmit={save} key={editing?.id ?? 'new'}>
-      <label>Inicio<input type="date" name="period_start" defaultValue={editing?.period_start ?? today()} required /></label>
+      <AppLabel>Inicio<AppDateInput name="period_start" defaultValue={editing?.period_start ?? today()} required /></AppLabel>
       <details className="form-more"><summary>Fin, duración y notas</summary><div>
-        <label>Fin (opcional)<input type="date" name="period_end" defaultValue={editing?.period_end ?? ''} /></label>
-        <label>Duración habitual, en días<input type="number" name="cycle_length" min="21" max="45" defaultValue={editing?.cycle_length ?? latest?.cycle_length ?? 28} required /></label>
-        <label>Notas privadas<textarea name="notes" maxLength={300} defaultValue={editing?.notes ?? ''} placeholder="Opcional" /></label>
+        <AppLabel>Fin (opcional)<AppDateInput name="period_end" defaultValue={editing?.period_end ?? ''} /></AppLabel>
+        <AppLabel>Duración habitual, en días<AppInput type="number" name="cycle_length" min="21" max="45" defaultValue={editing?.cycle_length ?? latest?.cycle_length ?? 28} required /></AppLabel>
+        <AppLabel>Notas privadas<AppTextarea name="notes" maxLength={300} defaultValue={editing?.notes ?? ''} placeholder="Opcional" /></AppLabel>
       </div></details>
       <button disabled={busy}>{editing ? 'Guardar cambios' : 'Guardar fecha'}</button>
       {editing && <button type="button" className="secondary" onClick={() => { setEditing(null); setScreen('history'); }}>Cancelar</button>}
@@ -109,12 +105,12 @@ export default function CycleCalendar({ client, userId }: { client: Client; user
     <h2>Mis registros</h2>
     {!loaded ? <p>Cargando…</p> : entries.length === 0 ? <div className="empty-state"><p>Aún no tienes fechas registradas.</p>
       <button type="button" onClick={() => setScreen('new')}>Registrar el inicio</button></div>
-      : <div className="table-scroll"><table className="data-table"><thead><tr><th>Inicio</th><th>Fin</th><th>Ciclo</th><th>Notas</th><th>Acciones</th></tr></thead><tbody>
+      : <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Inicio</th><th>Fin</th><th>Ciclo</th><th>Notas</th><th>Acciones</th></tr></thead><tbody>
         {entries.map((entry) => <tr key={entry.id}><td>{dateText.format(asDate(entry.period_start))}</td>
           <td>{entry.period_end ? dateText.format(asDate(entry.period_end)) : '—'}</td><td>{entry.cycle_length} días</td><td>{entry.notes || '—'}</td>
           <td><button type="button" className="text-button" onClick={() => { setEditing(entry); setScreen('new'); }}>Editar</button>
             <button type="button" className="text-button" disabled={busy} onClick={() => void remove(entry)}>Eliminar</button></td></tr>)}
-      </tbody></table></div>}
+      </tbody></AppTable></div>}
     </>}
   </section>;
 }

@@ -1,5 +1,7 @@
 'use client';
 
+import { AppLabel, AppTextarea } from './ui-fields';
+
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
 
@@ -103,8 +105,8 @@ export default function CoupleChat({ client, userId, spaceId, state, partnerName
             </li>)}</ul>}
       </>}
       {state === 'paired' && <form ref={formRef} className="chat-compose" onSubmit={(event) => void send(event)}>
-        <label htmlFor="chat-draft">Mensaje</label>
-        <textarea id="chat-draft" value={draft} maxLength={2000} rows={2} placeholder="Escribe a tu pareja…"
+        <AppLabel htmlFor="chat-draft">Mensaje</AppLabel>
+        <AppTextarea id="chat-draft" value={draft} maxLength={2000} rows={2} placeholder="Escribe a tu pareja…"
           onChange={(event) => setDraft(event.currentTarget.value)}
           onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault(); formRef.current?.requestSubmit();

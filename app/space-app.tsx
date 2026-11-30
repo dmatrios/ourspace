@@ -1,5 +1,7 @@
 'use client';
 
+import { AppCheckbox, AppDateInput, AppInput, AppLabel, AppTextarea } from './ui-fields';
+
 import type { Session } from '@supabase/supabase-js';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
@@ -193,8 +195,8 @@ export default function SpaceApp() {
             <h1>Nueva contraseña</h1>
             <p>El enlace de recuperación ya confirmó tu identidad. Elige una contraseña nueva.</p>
             <form className="stack" onSubmit={updateRecoveredPassword}>
-              <label>Contraseña nueva<input type="password" name="password" minLength={8} autoComplete="new-password" required /></label>
-              <label>Confirmar contraseña<input type="password" name="confirmation" minLength={8} autoComplete="new-password" required /></label>
+              <AppLabel>Contraseña nueva<AppInput type="password" name="password" minLength={8} autoComplete="new-password" required /></AppLabel>
+              <AppLabel>Confirmar contraseña<AppInput type="password" name="confirmation" minLength={8} autoComplete="new-password" required /></AppLabel>
               <button disabled={busy}>Guardar contraseña</button>
             </form>
           </section>
@@ -205,7 +207,7 @@ export default function SpaceApp() {
             <h1>Recupera tu cuenta</h1>
             <p>Te enviaremos un enlace para elegir una nueva contraseña.</p>
             <form className="stack" onSubmit={requestPasswordReset}>
-              <label>Correo electrónico<input type="email" name="email" autoComplete="email" required /></label>
+              <AppLabel>Correo electrónico<AppInput type="email" name="email" autoComplete="email" required /></AppLabel>
               <button disabled={busy}>Enviar enlace</button>
             </form>
             <button type="button" className="text-button" onClick={() => { setForgotPassword(false); setMessage(''); }}>Volver a iniciar sesión</button>
@@ -219,26 +221,26 @@ export default function SpaceApp() {
               <h1>{register ? 'Crea tu cuenta' : 'Entra a su casa'}</h1>
               <p>Una casa virtual para organizar su día a día juntos.</p>
               <form onSubmit={authenticate} className="stack">
-                <label>Correo electrónico<input name="email" type="email" autoComplete="email" spellCheck={false} required /></label>
-                <label>Contraseña
+                <AppLabel>Correo electrónico<AppInput name="email" type="email" autoComplete="email" spellCheck={false} required /></AppLabel>
+                <AppLabel>Contraseña
                   <span className="password-field">
-                    <input name="password" type={showPassword ? 'text' : 'password'} minLength={register ? 8 : undefined}
+                    <AppInput name="password" type={showPassword ? 'text' : 'password'} minLength={register ? 8 : undefined}
                       autoComplete={register ? 'new-password' : 'current-password'} required />
                     <button type="button" className="secondary password-toggle" aria-pressed={showPassword}
                       onClick={() => setShowPassword(!showPassword)}>{showPassword ? 'Ocultar' : 'Mostrar'}</button>
                   </span>
-                </label>
+                </AppLabel>
                 {register && <>
-                  <label>Confirmar contraseña
+                  <AppLabel>Confirmar contraseña
                     <span className="password-field">
-                      <input name="password_confirmation" type={showPasswordConfirmation ? 'text' : 'password'} minLength={8}
+                      <AppInput name="password_confirmation" type={showPasswordConfirmation ? 'text' : 'password'} minLength={8}
                         autoComplete="new-password" required />
                       <button type="button" className="secondary password-toggle" aria-pressed={showPasswordConfirmation}
                         onClick={() => setShowPasswordConfirmation(!showPasswordConfirmation)}>
                         {showPasswordConfirmation ? 'Ocultar' : 'Mostrar'}
                       </button>
                     </span>
-                  </label>
+                  </AppLabel>
                   <p className="auth-hint">Te enviaremos un enlace para confirmar tu correo antes de iniciar sesión.</p>
                 </>}
                 <button disabled={busy}>{busy ? 'Conectando…' : register ? 'Crear cuenta' : 'Iniciar sesión'}</button>
@@ -642,8 +644,8 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
                 </div>
                 {!space && <form onSubmit={join} className="stack">
                   <h2>Unirme a un espacio</h2>
-                  <label>Código de invitación<input name="code" inputMode="numeric" autoComplete="one-time-code"
-                    pattern="[0-9]{6}" minLength={6} maxLength={6} placeholder="000000" aria-describedby="invite-code-help" required /></label>
+                  <AppLabel>Código de invitación<AppInput name="code" inputMode="numeric" autoComplete="one-time-code"
+                    pattern="[0-9]{6}" minLength={6} maxLength={6} placeholder="000000" aria-describedby="invite-code-help" required /></AppLabel>
                   <p id="invite-code-help" className="field-hint">Escribe los 6 dígitos que te compartieron.</p>
                   <button disabled={busy} className="secondary">Enviar solicitud</button>
                 </form>}
@@ -686,13 +688,13 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
             <button type="button" className="secondary" aria-pressed={taskView === 'backlog'} onClick={() => { setTaskView('backlog'); setNewTaskDue(''); }}>Todas</button>
             <button type="button" className="secondary" aria-pressed={taskView === 'date'} onClick={() => { setTaskView('date'); setNewTaskDue(selectedDate); }}>Fecha</button>
           </nav>
-          {taskView === 'date' && <label className="task-date-picker">Ver tareas del día
-            <input type="date" value={selectedDate} onChange={(event) => { setSelectedDate(event.currentTarget.value); setNewTaskDue(event.currentTarget.value); }} />
-          </label>}
+          {taskView === 'date' && <AppLabel className="task-date-picker">Ver tareas del día
+            <AppDateInput value={selectedDate} onChange={(value) => { if (value) { setSelectedDate(value); setNewTaskDue(value); } }} />
+          </AppLabel>}
           </>}
           {tab === 'taskNew' &&
           <form className="task-form" onSubmit={addTask}>
-            <label className="task-title">Nueva tarea<input name="title" maxLength={160} required placeholder="¿Qué hay que hacer?" /></label>
+            <AppLabel className="task-title">Nueva tarea<AppInput name="title" maxLength={160} required placeholder="¿Qué hay que hacer?" /></AppLabel>
             <PixelSelect label="Visibilidad" name="scope" onValueChange={setTaskScope}
               options={canEditHome ? [taskVisibilityOptions[0], {
                 value: 'home', label: space.state === 'retained' ? 'Casa conservada' : 'Compartida',
@@ -706,9 +708,9 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
             <details className="task-more"><summary>Prioridad y detalles</summary><div>
               <PixelSelect label="Prioridad" name="priority" value={newTaskPriority} options={taskPriorityOptions}
                 onValueChange={(value) => setNewTaskPriority(value as TaskPriority)} />
-              <label>Otra fecha<input type="date" name="due_on" value={newTaskDue} onChange={(event) => setNewTaskDue(event.currentTarget.value)} /></label>
-              <label className="task-requirements">Qué hace falta<textarea name="requirements" maxLength={500}
-                placeholder="Materiales, pasos o ayuda" rows={2} /></label>
+              <AppLabel>Otra fecha<AppDateInput name="due_on" value={newTaskDue} onChange={(value) => setNewTaskDue(value ?? '')} /></AppLabel>
+              <AppLabel className="task-requirements">Qué hace falta<AppTextarea name="requirements" maxLength={500}
+                placeholder="Materiales, pasos o ayuda" rows={2} /></AppLabel>
             </div></details>
             <button disabled={busy}>Añadir</button>
           </form>}
@@ -716,14 +718,14 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
           {visibleTasks.length === 0 ? <p>{taskView === 'backlog' ? 'Aún no hay tareas.' : 'No hay tareas pendientes para esta fecha.'}</p> : (
             <ul className="tasks">
               {visibleTasks.map((task) => <li key={task.id} className={task.completed ? 'task-completed' : undefined}>
-                <label><input type="checkbox" checked={task.completed} disabled={busy || (task.space_id !== null && !canEditHome)}
+                <AppLabel><AppCheckbox checked={task.completed} disabled={busy || (task.space_id !== null && !canEditHome)}
                   onChange={(event) => {
                     const done = event.currentTarget.checked;
                     void act(async () => {
                       const { data, error } = await client.from('tasks').update({ completed: done }).eq('id', task.id).select('id').maybeSingle();
                       if (error || !data) throw error ?? new Error('Task unavailable');
                     });
-                  }} /><span>{task.title}</span></label>
+                  }} /><span>{task.title}</span></AppLabel>
                 <div className="task-meta">
                   <span className={`task-priority priority-${task.priority}`}>Prioridad {task.priority === 'high' ? 'alta' : task.priority === 'low' ? 'baja' : 'normal'}</span>
                   <small>{task.space_id ? 'Casa' : 'Personal'}</small>
@@ -744,9 +746,9 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
                 {editingTaskId === task.id && <form className="task-edit-form" onSubmit={(event) => updateTaskDetails(event, task.id)}>
                   <PixelSelect label="Prioridad" name="priority" value={editingTaskPriority} options={taskPriorityOptions}
                     onValueChange={(value) => setEditingTaskPriority(value as TaskPriority)} />
-                  <label>Fecha límite<input type="date" name="due_on" defaultValue={task.due_on ?? ''} /></label>
-                  <label className="task-requirements">Qué hace falta<textarea name="requirements" maxLength={500}
-                    defaultValue={task.requirements ?? ''} rows={2} /></label>
+                  <AppLabel>Fecha límite<AppDateInput name="due_on" defaultValue={task.due_on ?? ''} /></AppLabel>
+                  <AppLabel className="task-requirements">Qué hace falta<AppTextarea name="requirements" maxLength={500}
+                    defaultValue={task.requirements ?? ''} rows={2} /></AppLabel>
                   <button disabled={busy}>Guardar detalles</button>
                 </form>}
                 <button type="button" className="text-button" disabled={busy || (task.space_id !== null && !canEditHome)}

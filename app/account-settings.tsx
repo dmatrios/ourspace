@@ -1,5 +1,7 @@
 'use client';
 
+import { AppInput, AppLabel } from './ui-fields';
+
 import { useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
 
@@ -39,15 +41,15 @@ export default function AccountSettings({ client, email }: { client: Client; ema
     {message && <p role="status" className="notice">{message}</p>}
     <h2>Cambiar contraseña</h2>
     <form className="courier-form" onSubmit={changePassword}>
-      <label>Nueva contraseña<input name="new_password" type="password" minLength={8} autoComplete="new-password" required /></label>
-      <label>Confirmar contraseña<input name="confirmation" type="password" minLength={8} autoComplete="new-password" required /></label>
+      <AppLabel>Nueva contraseña<AppInput name="new_password" type="password" minLength={8} autoComplete="new-password" required /></AppLabel>
+      <AppLabel>Confirmar contraseña<AppInput name="confirmation" type="password" minLength={8} autoComplete="new-password" required /></AppLabel>
       <button disabled={busy}>Guardar contraseña</button>
     </form>
     <h2>Instalar Our Space</h2>
     <p>En Chrome o Edge, abre el menú del navegador y elige «Instalar aplicación» o «Añadir a pantalla de inicio». En iPhone, usa Compartir → Añadir a pantalla de inicio. Las pantallas privadas necesitan conexión.</p>
     <h2>Eliminar mi cuenta</h2>
     <p>Se eliminan tus datos personales de reparto y tus tareas privadas. Si existe una casa compartida, primero resuelve su estado y sus gastos.</p>
-    <label>Escribe BORRAR para confirmar<input value={confirmDelete} onChange={(event) => setConfirmDelete(event.target.value)} autoComplete="off" /></label>
+    <AppLabel>Escribe BORRAR para confirmar<AppInput value={confirmDelete} onChange={(event) => setConfirmDelete(event.target.value)} autoComplete="off" /></AppLabel>
     <button type="button" className="danger" disabled={busy || confirmDelete !== 'BORRAR'} onClick={() => void deleteAccount()}>Eliminar mi cuenta</button>
   </section>;
 }

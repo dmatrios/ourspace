@@ -1,5 +1,7 @@
 'use client';
 
+import { AppCheckbox, AppInput, AppLabel, AppTable, AppTimeInput } from './ui-fields';
+
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
 
@@ -99,11 +101,11 @@ export default function Reminders({ client, userId, visible }: { client: Client;
       {screen === 'new' && <>
       <h2>{editing ? 'Editar recordatorio' : 'Nuevo recordatorio'}</h2>
       <form className="reminder-form" onSubmit={create} key={editing?.id ?? 'new'}>
-        <label>¿Qué quieres recordar?<input name="title" maxLength={120} required defaultValue={editing?.title ?? ''} placeholder="Ej. Beber agua" /></label>
-        <label>Hora (Lima)<input name="remind_at" type="time" defaultValue={editing?.remind_at.slice(0, 5) ?? '20:00'} required /></label>
+        <AppLabel>¿Qué quieres recordar?<AppInput name="title" maxLength={120} required defaultValue={editing?.title ?? ''} placeholder="Ej. Beber agua" /></AppLabel>
+        <AppLabel>Hora (Lima)<AppTimeInput name="remind_at" defaultValue={editing?.remind_at.slice(0, 5) ?? '20:00'} required /></AppLabel>
         <details className="form-more"><summary>Días: {selectedDays.length === 7 ? 'todos' : selectedDays.map((day) => week[day]).join(', ') || 'elige al menos uno'}</summary><div>
-          <fieldset><legend>Días de la semana</legend><div>{week.map((day, index) => <label key={day}><input type="checkbox" checked={selectedDays.includes(index)}
-            onChange={(event) => setSelectedDays((current) => event.target.checked ? [...current, index] : current.filter((value) => value !== index))} />{day}</label>)}</div></fieldset>
+          <fieldset><legend>Días de la semana</legend><div>{week.map((day, index) => <AppLabel key={day}><AppCheckbox checked={selectedDays.includes(index)}
+            onChange={(event) => setSelectedDays((current) => event.target.checked ? [...current, index] : current.filter((value) => value !== index))} />{day}</AppLabel>)}</div></fieldset>
         </div></details>
         <button disabled={busy}>{editing ? 'Guardar cambios' : 'Guardar recordatorio'}</button>
         {editing && <button type="button" className="secondary" onClick={() => { setEditing(null); setSelectedDays([0,1,2,3,4,5,6]); setScreen('list'); }}>Cancelar</button>}
@@ -113,7 +115,7 @@ export default function Reminders({ client, userId, visible }: { client: Client;
       <h2>Mis recordatorios</h2>
       {!loaded ? <p>Cargando…</p> : items.length === 0 ? <div className="empty-state"><p>Aún no tienes recordatorios.</p>
         <button type="button" onClick={() => setScreen('new')}>Crear uno</button></div>
-        : <div className="table-scroll"><table className="data-table"><thead><tr><th>Recordatorio</th><th>Hora</th><th>Días</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+        : <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Recordatorio</th><th>Hora</th><th>Días</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
           {items.map((item) => <tr key={item.id}><td>{item.title}</td><td>{item.remind_at.slice(0, 5)}</td>
             <td>{item.weekdays.length === 7 ? 'Todos' : item.weekdays.map((day) => week[day]).join(', ')}</td>
             <td>{item.enabled ? 'Activo' : 'Pausado'}</td><td>
@@ -125,7 +127,7 @@ export default function Reminders({ client, userId, visible }: { client: Client;
               <button type="button" className="text-button" disabled={busy} onClick={() => { if (!window.confirm('¿Eliminar este recordatorio?')) return;
                 void act(async () => { const { error } = await client.from('personal_reminders').delete().eq('id', item.id); if (error) throw error; }, 'Recordatorio eliminado.');
               }}>Eliminar</button></td></tr>)}
-        </tbody></table></div>}
+        </tbody></AppTable></div>}
       </>}
     </section>}
   </>;

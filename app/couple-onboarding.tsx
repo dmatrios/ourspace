@@ -1,5 +1,7 @@
 'use client';
 
+import { AppDateInput, AppInput, AppLabel, AppTextarea } from './ui-fields';
+
 import { useRef, useState, type FormEvent } from 'react';
 
 type Introduction = {
@@ -139,14 +141,14 @@ export default function CoupleOnboarding({ data, paired, canEdit, onSave }: {
             <h2 ref={heading} tabIndex={-1}>{steps[step]}</h2>
           </div>
           {step === 0 && <>
-            <label>Tu nombre
-              <input name="preferred-name" autoComplete="nickname" maxLength={60} required
+            <AppLabel>Tu nombre
+              <AppInput name="preferred-name" autoComplete="nickname" maxLength={60} required
                 value={draft.display_name} onChange={(event) => change('display_name', event.target.value)} />
-            </label>
-            <label>¿Desde cuándo están juntos? (opcional)
-              <input name="relationship-since" type="date" min="1900-01-01" max={today}
-                value={draft.started_on} onChange={(event) => change('started_on', event.target.value)} />
-            </label>
+            </AppLabel>
+            <AppLabel>¿Desde cuándo están juntos? (opcional)
+              <AppDateInput name="relationship-since" minDate="1900-01-01" maxDate={today}
+                value={draft.started_on} onChange={(value) => change('started_on', value ?? '')} />
+            </AppLabel>
             <p>La fecha es compartida. {data.relationship_since && <>La fecha guardada es <time dateTime={data.relationship_since}>{dateLabel.format(new Date(data.relationship_since))}</time>.</>}</p>
             {base.date !== data.relationship_since && <button type="button" className="secondary onboarding-edit" onClick={() => {
               setBase((current) => ({ ...current, date: data.relationship_since }));
@@ -155,21 +157,21 @@ export default function CoupleOnboarding({ data, paired, canEdit, onSave }: {
             }}>Usar la fecha guardada</button>}
           </>}
           {step === 1 && <>
-            <label>Gustos e intereses (opcional)
-              <textarea name="interests" rows={3} maxLength={400} placeholder="Ej. cocinar juntos o salir a caminar"
+            <AppLabel>Gustos e intereses (opcional)
+              <AppTextarea name="interests" rows={3} maxLength={400} placeholder="Ej. cocinar juntos o salir a caminar"
                 value={draft.interests} onChange={(event) => change('interests', event.target.value)} />
-            </label>
+            </AppLabel>
             <p>Tu pareja podrá ver lo que decidas escribir aquí.</p>
           </>}
           {step === 2 && <>
-            <label>Metas a corto plazo (opcional)
-              <textarea name="short-goals" rows={3} maxLength={600} placeholder="Ej. organizar una escapada este mes"
+            <AppLabel>Metas a corto plazo (opcional)
+              <AppTextarea name="short-goals" rows={3} maxLength={600} placeholder="Ej. organizar una escapada este mes"
                 value={draft.short_goals} onChange={(event) => change('short_goals', event.target.value)} />
-            </label>
-            <label>Metas a largo plazo (opcional)
-              <textarea name="long-goals" rows={3} maxLength={600} placeholder="Ej. ahorrar para un viaje juntos"
+            </AppLabel>
+            <AppLabel>Metas a largo plazo (opcional)
+              <AppTextarea name="long-goals" rows={3} maxLength={600} placeholder="Ej. ahorrar para un viaje juntos"
                 value={draft.long_goals} onChange={(event) => change('long_goals', event.target.value)} />
-            </label>
+            </AppLabel>
             <p>Guarden aquí las ideas que quieren compartir. Pueden editarlas más adelante.</p>
           </>}
           {feedback && <p role="status">{feedback}</p>}

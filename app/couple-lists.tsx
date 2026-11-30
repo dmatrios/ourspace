@@ -1,5 +1,7 @@
 'use client';
 
+import { AppFileInput, AppInput, AppLabel, AppTable } from './ui-fields';
+
 import Image from 'next/image';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
@@ -102,10 +104,10 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
       {screen === 'new' && <>
       <h2>Añadir antojo</h2>
       <form className="life-form" onSubmit={addCraving}>
-        <label>Comida o postre<input name="title" maxLength={120} required placeholder="Ej. Pie de limón" /></label>
+        <AppLabel>Comida o postre<AppInput name="title" maxLength={120} required placeholder="Ej. Pie de limón" /></AppLabel>
         <PixelSelect label="Tipo" name="kind" value={kind} options={[{ value: 'food', label: 'Comida' }, { value: 'dessert', label: 'Postre' }]} onValueChange={setKind} />
         <details className="form-more"><summary>Agregar nota</summary><div>
-          <label>Nota<input name="note" maxLength={300} placeholder="¿Dónde quieren probarlo?" /></label>
+          <AppLabel>Nota<AppInput name="note" maxLength={300} placeholder="¿Dónde quieren probarlo?" /></AppLabel>
         </div></details>
         <button disabled={busy}>Añadir</button>
       </form>
@@ -114,7 +116,7 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
       <h2>Lista de antojos</h2>
       {!loaded ? <p>Cargando…</p> : cravings.length === 0 ? <div className="empty-state"><p>Aún no tienen antojos.</p>
         <button type="button" onClick={() => setScreen('new')}>Añadir el primero</button></div>
-        : <div className="table-scroll"><table className="data-table"><thead><tr><th>Antojo</th><th>Tipo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+        : <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Antojo</th><th>Tipo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
           {cravings.map((item) => <tr key={item.id}><td><strong>{item.title}</strong><small>{item.note}</small></td>
             <td>{item.kind === 'dessert' ? 'Postre' : 'Comida'}</td><td>{item.tried ? 'Probado' : 'Pendiente'}</td><td>
               <button type="button" className="text-button" disabled={busy} onClick={() => void act(async () => {
@@ -123,16 +125,16 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
               <button type="button" className="text-button" disabled={busy} onClick={() => { if (!window.confirm('¿Quitar este antojo?')) return;
                 void act(async () => { const { error } = await client.from('cravings').delete().eq('id', item.id); if (error) throw error; }, 'Antojo retirado.');
               }}>Quitar</button></td></tr>)}
-        </tbody></table></div>}
+        </tbody></AppTable></div>}
       </>}
     </> : <>
       {screen === 'new' && <>
       <h2>Añadir a la wishlist</h2>
       <form className="life-form" onSubmit={addWish}>
-        <label>¿Qué quieren comprar?<input name="title" maxLength={160} required /></label>
+        <AppLabel>¿Qué quieren comprar?<AppInput name="title" maxLength={160} required /></AppLabel>
         <details className="form-more"><summary>Agregar enlace o foto</summary><div>
-          <label>Enlace<input name="product_url" type="url" maxLength={1000} placeholder="https://…" /></label>
-          <label>Foto privada<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+          <AppLabel>Enlace<AppInput name="product_url" type="url" maxLength={1000} placeholder="https://…" /></AppLabel>
+          <AppLabel>Foto privada<AppFileInput name="photo" accept="image/jpeg,image/png,image/webp" /></AppLabel>
         </div></details>
         <button disabled={busy}>Añadir</button>
       </form>
@@ -141,7 +143,7 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
       <h2>Wishlist de los dos</h2>
       {!loaded ? <p>Cargando…</p> : wishes.length === 0 ? <div className="empty-state"><p>Aún no hay deseos guardados.</p>
         <button type="button" onClick={() => setScreen('new')}>Añadir el primero</button></div>
-        : <div className="table-scroll"><table className="data-table"><thead><tr><th>Foto</th><th>Deseo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+        : <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Foto</th><th>Deseo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
           {wishes.map((item) => <tr key={item.id}><td>{photos[item.id] ? <Image src={photos[item.id]} width={76} height={76} unoptimized alt={`Foto de ${item.title}`} /> : '—'}</td>
             <td><strong>{item.title}</strong>{item.product_url && <small><a href={item.product_url} target="_blank" rel="noopener noreferrer">Ver enlace ↗</a></small>}</td>
             <td>{item.bought ? 'Comprado' : 'Pendiente'}</td><td>
@@ -153,7 +155,7 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
                   if (item.photo_path) await client.storage.from('wishlist-photos').remove([item.photo_path]);
                 }, 'Deseo retirado.');
               }}>Quitar</button></td></tr>)}
-        </tbody></table></div>}
+        </tbody></AppTable></div>}
       </>}
     </>}
     </>}
