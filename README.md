@@ -82,7 +82,7 @@ La conexión de Calendar es individual. En Google Cloud, habilita **Google Calen
 
 Cada persona pulsa **Conectar mi Google Calendar** en Tareas. Our Space solicita permiso para los eventos de calendarios propios y sincroniza las tareas pendientes que tienen fecha en el calendario principal de esa persona: evento a las 9:00 a. m. de Lima y recordatorio emergente 30 minutos antes. Los cambios se sincronizan mientras la app está abierta y conectada. El acceso temporal vive solo en la memoria del navegador; al volver en otra sesión hay que reconectar. **Revocar acceso** elimina la autorización de Google, pero conserva los eventos que ya se crearon.
 
-Mientras falta configurar OAuth, Tareas ofrece un archivo `.ics` con las tareas pendientes fechadas y aviso 30 minutos antes para importarlo manualmente en Google Calendar. Una nueva descarga no actualiza automáticamente eventos importados antes.
+Mientras falta configurar OAuth, Tareas ofrece un archivo `.ics` con las tareas pendientes fechadas para importarlo manualmente en Google Calendar. El archivo incluye una alarma de 30 minutos; revisa los avisos después de importarlo. Una nueva descarga no actualiza automáticamente eventos importados antes.
 
 Consulta la [configuración oficial de OAuth web](https://developers.google.com/identity/oauth2/web/guides/get-google-api-clientid) y la [API de eventos de Calendar](https://developers.google.com/workspace/calendar/api/v3/reference/events/insert).
 
