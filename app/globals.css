@@ -111,8 +111,6 @@ p { color: var(--muted); line-height: 1.55; }
 .pixel-select-option:focus-visible { outline: 3px solid #984c40; outline-offset: -3px; }
 .tabs { display: flex; flex-wrap: wrap; gap: .55rem; margin-bottom: 1rem; }
 .tabs button[aria-pressed=false] { color: var(--ink); background: var(--soft); }
-.mobile-tabs, .mobile-more-panel { display: none; }
-.mobile-more-panel[hidden], .dashboard-signal[hidden] { display: none; }
 .dashboard { gap: 1.4rem; }
 .dashboard-hero { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem; padding: clamp(1rem, 3vw, 1.5rem); border: 2px solid var(--ink); background: #263f38; }
 .dashboard-hero h1 { color: #fff7dd; margin: .3rem 0 .55rem; }

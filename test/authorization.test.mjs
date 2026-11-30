@@ -410,6 +410,10 @@ test('una tarea privada queda aislada, la compartida persiste y el exmiembro pie
   assert.equal(await value(b, 'update tasks set completed = false where id = $1 returning completed', [shared]), undefined);
   assert.deepEqual(await as(a, 'select * from room_styles'), []);
   assert.deepEqual(await as(a, 'select * from shared_goals'), []);
+  assert.deepEqual(await as(a, 'select * from cravings'), []);
+  assert.deepEqual(await as(a, 'select * from wish_items'), []);
+  assert.equal(await value(b, 'select title from cravings'), 'Pie de limón');
+  assert.equal(await value(b, 'select title from wish_items'), 'Silla');
   assert.deepEqual(await as(b, 'select * from shared_goals'), []);
   assert.deepEqual(await as(a, 'select * from couple_messages'), []);
   assert.deepEqual(await as(b, 'select * from couple_messages'), []);
@@ -429,6 +433,8 @@ test('una tarea privada queda aislada, la compartida persiste y el exmiembro pie
   assert.deepEqual((await db.query('select * from public.expenses where space_id = $1', [home])).rows, []);
   assert.deepEqual((await db.query('select * from public.shared_goals where space_id = $1', [home])).rows, []);
   assert.deepEqual((await db.query('select * from public.couple_messages where space_id = $1', [home])).rows, []);
+  assert.deepEqual((await db.query('select * from public.cravings where space_id = $1', [home])).rows, []);
+  assert.deepEqual((await db.query('select * from public.wish_items where space_id = $1', [home])).rows, []);
   assert.deepEqual(await as(b, 'select * from tasks'), []);
   assert.equal(await value(a, 'select title from tasks'), 'Privada');
 });
