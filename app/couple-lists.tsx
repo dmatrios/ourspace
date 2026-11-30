@@ -1,0 +1,141 @@
+'use client';
+
+import Image from 'next/image';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { connect } from '../lib/supabase';
+import PixelSelect from './pixel-select';
+
+type Client = NonNullable<ReturnType<typeof connect>>;
+type Craving = { id: string; title: string; kind: 'food' | 'dessert'; note: string; tried: boolean; created_at: string };
+type Wish = { id: string; title: string; product_url: string | null; photo_path: string | null; bought: boolean; created_at: string };
+
+export default function CoupleLists({ client, userId, spaceId, canEdit }: {
+  client: Client; userId: string; spaceId: string | null; canEdit: boolean;
+}) {
+  const [view, setView] = useState<'cravings' | 'wishes'>('cravings');
+  const [cravings, setCravings] = useState<Craving[]>([]);
+  const [wishes, setWishes] = useState<Wish[]>([]);
+  const [photos, setPhotos] = useState<Record<string, string>>({});
+  const [kind, setKind] = useState('food');
+  const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [message, setMessage] = useState('');
+  const refresh = useCallback(async () => {
+    if (!spaceId) { setLoaded(true); return; }
+    const [a, b] = await Promise.all([
+      client.from('cravings').select('id,title,kind,note,tried,created_at').eq('space_id', spaceId).order('created_at', { ascending: false }),
+      client.from('wish_items').select('id,title,product_url,photo_path,bought,created_at').eq('space_id', spaceId).order('created_at', { ascending: false }),
+    ]);
+    if (a.error || b.error) throw a.error ?? b.error;
+    const nextWishes = (b.data ?? []) as Wish[];
+    const signed = await Promise.all(nextWishes.filter((item) => item.photo_path).map(async (item) => {
+      const { data } = await client.storage.from('wishlist-photos').createSignedUrl(item.photo_path!, 3600);
+      return [item.id, data?.signedUrl ?? ''] as const;
+    }));
+    setCravings((a.data ?? []) as Craving[]); setWishes(nextWishes);
+    setPhotos(Object.fromEntries(signed)); setLoaded(true);
+  }, [client, spaceId]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void refresh().catch(() => { setLoaded(true); setMessage('No se pudieron cargar las listas. Comprueba la conexión o la migración.'); }); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [refresh]);
+
+  async function act(operation: () => Promise<void>, success: string) {
+    setBusy(true); setMessage('');
+    try { await operation(); await refresh(); setMessage(success); }
+    catch { setMessage('No se pudo guardar. Comprueba los datos y la conexión.'); }
+    finally { setBusy(false); }
+  }
+
+  function addCraving(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!spaceId) return;
+    const form = event.currentTarget; const data = new FormData(form);
+    void act(async () => {
+      const { error } = await client.from('cravings').insert({ space_id: spaceId, created_by: userId,
+        title: String(data.get('title') ?? '').trim(), kind, note: String(data.get('note') ?? '').trim() });
+      if (error) throw error;
+      form.reset(); setKind('food');
+    }, 'Antojo añadido para los dos.');
+  }
+
+  function addWish(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!spaceId) return;
+    const form = event.currentTarget; const data = new FormData(form);
+    const rawUrl = String(data.get('product_url') ?? '').trim();
+    if (rawUrl && (!rawUrl.startsWith('https://') || rawUrl.length > 1000)) { setMessage('El enlace debe comenzar con https://.'); return; }
+    const file = data.get('photo');
+    if (file instanceof File && file.size > 0 && (file.size > 5_242_880 || !['image/jpeg','image/png','image/webp'].includes(file.type))) {
+      setMessage('La foto debe ser JPG, PNG o WebP y pesar menos de 5 MB.'); return;
+    }
+    void act(async () => {
+      let photoPath: string | null = null;
+      if (file instanceof File && file.size > 0) {
+        const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+        photoPath = `${spaceId}/${crypto.randomUUID()}.${extension}`;
+        const { error } = await client.storage.from('wishlist-photos').upload(photoPath, file, { contentType: file.type, upsert: false });
+        if (error) throw error;
+      }
+      const { error } = await client.from('wish_items').insert({ space_id: spaceId, created_by: userId,
+        title: String(data.get('title') ?? '').trim(), product_url: rawUrl || null, photo_path: photoPath });
+      if (error) {
+        if (photoPath) await client.storage.from('wishlist-photos').remove([photoPath]);
+        throw error;
+      }
+      form.reset();
+    }, 'Deseo añadido a la lista.');
+  }
+
+  return <section className="panel couple-lists">
+    <h1>Planes y antojos</h1>
+    <p>Guarden ideas de comida, postres y cosas que les gustaría comprar.</p>
+    <div className="task-views" role="group" aria-label="Tipo de lista">
+      <button type="button" className="secondary" aria-pressed={view === 'cravings'} onClick={() => setView('cravings')}>Antojos</button>
+      <button type="button" className="secondary" aria-pressed={view === 'wishes'} onClick={() => setView('wishes')}>Wishlist</button>
+    </div>
+    {message && <p role="status" className="notice">{message}</p>}
+    {!canEdit || !spaceId ? <p>Cuando tengan una casa compartida podrán guardar estas listas juntos.</p> : view === 'cravings' ? <>
+      <h2>Añadir antojo</h2>
+      <form className="life-form" onSubmit={addCraving}>
+        <label>Comida o postre<input name="title" maxLength={120} required placeholder="Ej. Pie de limón" /></label>
+        <PixelSelect label="Tipo" name="kind" value={kind} options={[{ value: 'food', label: 'Comida' }, { value: 'dessert', label: 'Postre' }]} onValueChange={setKind} />
+        <label className="life-wide">Nota (opcional)<input name="note" maxLength={300} placeholder="¿Dónde quieren probarlo?" /></label>
+        <button disabled={busy}>Guardar antojo</button>
+      </form>
+      <h2>Lista de antojos</h2>
+      {!loaded ? <p>Cargando…</p> : cravings.length === 0 ? <p>Aún no tienen antojos anotados.</p>
+        : <div className="table-scroll"><table className="data-table"><thead><tr><th>Antojo</th><th>Tipo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+          {cravings.map((item) => <tr key={item.id}><td><strong>{item.title}</strong><small>{item.note}</small></td>
+            <td>{item.kind === 'dessert' ? 'Postre' : 'Comida'}</td><td>{item.tried ? 'Probado' : 'Pendiente'}</td><td>
+              <button type="button" className="text-button" disabled={busy} onClick={() => void act(async () => {
+                const { error } = await client.from('cravings').update({ tried: !item.tried }).eq('id', item.id); if (error) throw error;
+              }, item.tried ? 'Vuelve a pendientes.' : 'Marcado como probado.')}>{item.tried ? 'Reabrir' : 'Probado'}</button>
+              <button type="button" className="text-button" disabled={busy} onClick={() => { if (!window.confirm('¿Quitar este antojo?')) return;
+                void act(async () => { const { error } = await client.from('cravings').delete().eq('id', item.id); if (error) throw error; }, 'Antojo retirado.');
+              }}>Quitar</button></td></tr>)}
+        </tbody></table></div>}
+    </> : <>
+      <h2>Añadir a la wishlist</h2>
+      <form className="life-form" onSubmit={addWish}>
+        <label>¿Qué quieren comprar?<input name="title" maxLength={160} required /></label>
+        <label>Enlace (opcional)<input name="product_url" type="url" maxLength={1000} placeholder="https://…" /></label>
+        <label className="life-wide">Foto (opcional, privada)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+        <button disabled={busy}>Guardar deseo</button>
+      </form>
+      <h2>Wishlist de los dos</h2>
+      {!loaded ? <p>Cargando…</p> : wishes.length === 0 ? <p>Aún no hay deseos guardados.</p>
+        : <div className="table-scroll"><table className="data-table"><thead><tr><th>Foto</th><th>Deseo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+          {wishes.map((item) => <tr key={item.id}><td>{photos[item.id] ? <Image src={photos[item.id]} width={76} height={76} unoptimized alt={`Foto de ${item.title}`} /> : '—'}</td>
+            <td><strong>{item.title}</strong>{item.product_url && <small><a href={item.product_url} target="_blank" rel="noopener noreferrer">Ver enlace ↗</a></small>}</td>
+            <td>{item.bought ? 'Comprado' : 'Pendiente'}</td><td>
+              <button type="button" className="text-button" disabled={busy} onClick={() => void act(async () => {
+                const { error } = await client.from('wish_items').update({ bought: !item.bought }).eq('id', item.id); if (error) throw error;
+              }, item.bought ? 'Vuelve a pendientes.' : 'Marcado como comprado.')}>{item.bought ? 'Reabrir' : 'Comprado'}</button>
+              <button type="button" className="text-button" disabled={busy} onClick={() => { if (!window.confirm('¿Quitar este deseo?')) return;
+                void act(async () => { const { error } = await client.from('wish_items').delete().eq('id', item.id); if (error) throw error;
+                  if (item.photo_path) await client.storage.from('wishlist-photos').remove([item.photo_path]);
+                }, 'Deseo retirado.');
+              }}>Quitar</button></td></tr>)}
+        </tbody></table></div>}
+    </>}
+  </section>;
+}

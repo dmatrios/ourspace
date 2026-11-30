@@ -2,8 +2,15 @@
 
 import { useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
+import PixelSelect, { type PixelSelectOption } from './pixel-select';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
+const unitOptions: PixelSelectOption[] = [
+  { value: 'soles', label: 'Soles (S/)' }, { value: 'días', label: 'Días' },
+  { value: 'veces', label: 'Veces' }, { value: 'horas', label: 'Horas' },
+  { value: 'pasos', label: 'Pasos' }, { value: 'kilómetros', label: 'Kilómetros' },
+  { value: 'libros', label: 'Libros' }, { value: 'porcentaje', label: 'Porcentaje' },
+];
 export type SharedGoal = { id: string; space_id: string; title: string; description: string;
   target_value: number | string; current_value: number | string; unit: string; due_on: string | null;
   revision: number; created_at: string };
@@ -23,6 +30,8 @@ export default function SharedGoals({ client, userId, spaceId, canEdit, goals, o
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
+  const [newUnit, setNewUnit] = useState('veces');
+  const [editUnit, setEditUnit] = useState('veces');
   const sorted = [...goals].sort((a, b) => Number(goalPercent(a) === 100) - Number(goalPercent(b) === 100)
     || (a.due_on ?? '9999-12-31').localeCompare(b.due_on ?? '9999-12-31') || a.created_at.localeCompare(b.created_at));
 
@@ -41,7 +50,7 @@ export default function SharedGoals({ client, userId, spaceId, canEdit, goals, o
       const { error } = await client.from('shared_goals').insert({
         space_id: spaceId, created_by: userId, title: String(data.get('title') ?? '').trim(),
         description: String(data.get('description') ?? '').trim(), target_value: data.get('target_value'),
-        current_value: 0, unit: String(data.get('unit') ?? '').trim(), due_on: data.get('due_on') || null,
+        current_value: 0, unit: newUnit, due_on: data.get('due_on') || null,
       });
       if (error) throw error;
       form.reset();
@@ -73,7 +82,7 @@ export default function SharedGoals({ client, userId, spaceId, canEdit, goals, o
       <form className="goal-form" onSubmit={create}>
         <label>¿Qué quieren lograr?<input name="title" maxLength={160} placeholder="Ej. Ahorrar para un viaje" required /></label>
         <label>Meta numérica<input name="target_value" type="number" min="0.01" step="0.01" placeholder="100" required /></label>
-        <label>Unidad<input name="unit" maxLength={24} defaultValue="pasos" placeholder="soles, días, veces…" required /></label>
+        <PixelSelect label="Unidad" name="unit" value={newUnit} options={unitOptions} onValueChange={setNewUnit} />
         <label>Fecha deseada (opcional)<input name="due_on" type="date" /></label>
         <label className="goal-description">Cómo lo harán<textarea name="description" maxLength={500} rows={2}
           placeholder="Acuerden qué cuenta como progreso" /></label>
@@ -92,18 +101,21 @@ export default function SharedGoals({ client, userId, spaceId, canEdit, goals, o
             {percent === 100 ? <p className="goal-done">¡Meta cumplida! Su casa lo celebra.</p> : <button type="button" disabled={busy}
               onClick={() => update(goal, { current_value: Math.min(Number(goal.target_value),
                 Math.round(Number(goal.current_value) * 100 + 100) / 100) }, 'Avance guardado.')}>+ 1 {goal.unit}</button>}
-            <button type="button" className="text-button" aria-expanded={editing === goal.id} onClick={() => setEditing(editing === goal.id ? null : goal.id)}>
+            <button type="button" className="text-button" aria-expanded={editing === goal.id} onClick={() => {
+              setEditing(editing === goal.id ? null : goal.id); setEditUnit(goal.unit);
+            }}>
               {editing === goal.id ? 'Cerrar edición' : 'Editar meta y avance'}</button>
             {editing === goal.id && <form className="goal-form" onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget);
               const target = Number(data.get('target_value')); const current = Number(data.get('current_value'));
               if (current > target) { setMessage('El avance no puede superar la meta.'); return; }
               update(goal, { title: String(data.get('title') ?? '').trim(), description: String(data.get('description') ?? '').trim(),
-                target_value: target, current_value: current, unit: String(data.get('unit') ?? '').trim(), due_on: data.get('due_on') || null },
+                target_value: target, current_value: current, unit: editUnit, due_on: data.get('due_on') || null },
               'Meta actualizada.'); }}>
               <label>Nombre<input name="title" maxLength={160} defaultValue={goal.title} required /></label>
               <label>Meta numérica<input name="target_value" type="number" min="0.01" step="0.01" defaultValue={goal.target_value} required /></label>
               <label>Avance actual<input name="current_value" type="number" min="0" step="0.01" defaultValue={goal.current_value} required /></label>
-              <label>Unidad<input name="unit" maxLength={24} defaultValue={goal.unit} required /></label>
+              <PixelSelect label="Unidad" name="unit" value={editUnit} options={unitOptions.some((option) => option.value === editUnit)
+                ? unitOptions : [...unitOptions, { value: editUnit, label: editUnit }]} onValueChange={setEditUnit} />
               <label>Fecha deseada<input name="due_on" type="date" defaultValue={goal.due_on ?? ''} /></label>
               <label className="goal-description">Cómo lo harán<textarea name="description" maxLength={500} rows={2} defaultValue={goal.description} /></label>
               <button disabled={busy}>Guardar cambios</button>

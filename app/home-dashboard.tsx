@@ -1,6 +1,6 @@
 'use client';
 
-type Destination = 'home' | 'tasks' | 'goals' | 'chat' | 'expenses' | 'courier' | 'account';
+type Destination = 'home' | 'tasks' | 'goals' | 'chat' | 'expenses' | 'courier' | 'cycle' | 'lists' | 'reminders' | 'account';
 type TodayTask = { id: string; title: string; priority: 'high' | 'medium' | 'low'; shared: boolean };
 
 export default function HomeDashboard({ name, state, todayTasks, todayCount, tomorrowCount, completedTasks,
@@ -68,6 +68,9 @@ export default function HomeDashboard({ name, state, todayTasks, todayCount, tom
         <button type="button" className="secondary" onClick={() => onNavigate('chat')}><strong>Chat</strong><span>{paired ? 'Conversen aquí' : 'Al vincularse'}</span></button>
         <button type="button" className="secondary" onClick={() => onNavigate('expenses')}><strong>Gastos</strong><span>Personales y en pareja</span></button>
         <button type="button" className="secondary" onClick={() => onNavigate('courier')}><strong>Reparto</strong><span>Jornadas y ganancias</span></button>
+        <button type="button" className="secondary" onClick={() => onNavigate('cycle')}><strong>Mi calendario</strong><span>Fechas privadas</span></button>
+        <button type="button" className="secondary" onClick={() => onNavigate('lists')}><strong>Antojos y wishlist</strong><span>Planes de los dos</span></button>
+        <button type="button" className="secondary" onClick={() => onNavigate('reminders')}><strong>Recordatorios</strong><span>Hábitos y avisos</span></button>
         <button type="button" className="secondary" onClick={() => onNavigate('account')}><strong>Mi cuenta</strong><span>Acceso y preferencias</span></button>
       </div>
     </section>

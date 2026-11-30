@@ -19,6 +19,9 @@ import { defaultRoomStyle, roomPalettes, type RoomPalette, type RoomStyle } from
 
 const Room = dynamic(() => import('./room'), { ssr: false, loading: () => <div className="room-fallback">Cargando habitación…</div> });
 const Expenses = dynamic(() => import('./expenses'), { ssr: false, loading: () => <p>Cargando gastos…</p> });
+const CycleCalendar = dynamic(() => import('./cycle-calendar'), { ssr: false, loading: () => <p>Cargando calendario…</p> });
+const CoupleLists = dynamic(() => import('./couple-lists'), { ssr: false, loading: () => <p>Cargando listas…</p> });
+const Reminders = dynamic(() => import('./reminders'), { ssr: false, loading: () => <p>Cargando recordatorios…</p> });
 const CourierWork = dynamic(() => import('./courier-work'), { ssr: false, loading: () => <p>Cargando trabajo…</p> });
 const AccountSettings = dynamic(() => import('./account-settings'), { ssr: false, loading: () => <p>Cargando cuenta…</p> });
 
@@ -26,12 +29,14 @@ type Client = NonNullable<ReturnType<typeof connect>>;
 type Space = { id: string; owner_id: string; state: 'waiting' | 'paired' | 'separated' | 'retained' };
 type TaskPriority = 'high' | 'medium' | 'low';
 type TaskView = 'backlog' | 'today' | 'tomorrow' | 'date';
-type WorkspaceTab = 'overview' | 'home' | 'tasks' | 'goals' | 'chat' | 'expenses' | 'courier' | 'account';
+type WorkspaceTab = 'overview' | 'home' | 'tasks' | 'goals' | 'chat' | 'expenses' | 'courier' | 'cycle' | 'lists' | 'reminders' | 'account';
 const navigation: { tab: WorkspaceTab; label: string }[] = [
   { tab: 'overview', label: 'Inicio' }, { tab: 'home', label: 'Casa' },
   { tab: 'tasks', label: 'Tareas' }, { tab: 'goals', label: 'Metas' },
   { tab: 'chat', label: 'Chat' }, { tab: 'expenses', label: 'Gastos' },
-  { tab: 'courier', label: 'Reparto' }, { tab: 'account', label: 'Mi cuenta' },
+  { tab: 'courier', label: 'Reparto' }, { tab: 'cycle', label: 'Mi calendario' },
+  { tab: 'lists', label: 'Antojos y wishlist' }, { tab: 'reminders', label: 'Recordatorios' },
+  { tab: 'account', label: 'Mi cuenta' },
 ];
 type Task = {
   id: string; space_id: string | null; title: string; completed: boolean;
@@ -61,6 +66,15 @@ function followingDate(day: string): string {
   const next = new Date(`${day}T00:00:00Z`);
   next.setUTCDate(next.getUTCDate() + 1);
   return next.toISOString().slice(0, 10);
+}
+
+function photoAsDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('No se pudo incluir una foto en la copia.'));
+    reader.readAsDataURL(blob);
+  });
 }
 
 export default function SpaceApp() {
@@ -249,7 +263,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   const [pending, setPending] = useState<string | null>(null);
   const [invite, setInvite] = useState('');
   const [tab, setTab] = useState<WorkspaceTab>('overview');
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [readError, setReadError] = useState(false);
@@ -422,47 +436,37 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     .slice(0, 3).map((task) => ({ id: task.id, title: task.title, priority: task.priority, shared: task.space_id !== null }));
   const myName = onboarding?.introductions.find((intro) => intro.is_mine)?.display_name ?? '';
   function navigate(destination: WorkspaceTab) {
-    setTab(destination); setMoreOpen(false);
+    setTab(destination); setMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
   function openToday() { setTaskView('today'); navigate('tasks'); }
   function openTomorrow() { setTaskView('tomorrow'); navigate('tasks'); }
-  const extraSelected = tab === 'goals' || tab === 'expenses' || tab === 'courier' || tab === 'account';
-
   return (
     <>
-      <nav aria-label="Vistas" className="tabs desktop-tabs">
-        {navigation.map((item) => <button key={item.tab} type="button" aria-pressed={tab === item.tab}
-          onClick={() => navigate(item.tab)}>{item.label}</button>)}
-      </nav>
-      <div id="mobile-more" className="mobile-more-panel" hidden={!moreOpen}>
-        <nav aria-label="Más secciones">
-          {navigation.filter((item) => !['overview', 'home', 'tasks', 'chat'].includes(item.tab)).map((item) =>
-            <button key={item.tab} type="button" className="secondary" aria-pressed={tab === item.tab}
-              onClick={() => navigate(item.tab)}>{item.label}</button>)}
+      <div className="workspace-navigation">
+        <button type="button" className="secondary menu-toggle" aria-expanded={menuOpen} aria-controls="workspace-menu"
+          onClick={() => setMenuOpen(!menuOpen)}><span aria-hidden="true">☰</span> Menú <span className="current-view">· {navigation.find((item) => item.tab === tab)?.label}</span></button>
+        <nav id="workspace-menu" aria-label="Secciones" className="workspace-menu" hidden={!menuOpen}>
+          {navigation.map((item) => <button key={item.tab} type="button" className="secondary" aria-current={tab === item.tab ? 'page' : undefined}
+            onClick={() => navigate(item.tab)}>{item.label}</button>)}
         </nav>
       </div>
-      <nav aria-label="Navegación móvil" className="mobile-tabs">
-        {navigation.filter((item) => ['overview', 'home', 'tasks', 'chat'].includes(item.tab)).map((item) =>
-          <button key={item.tab} type="button" aria-pressed={tab === item.tab}
-            onClick={() => navigate(item.tab)}>{item.label}</button>)}
-        <button type="button" aria-pressed={extraSelected || moreOpen} aria-expanded={moreOpen}
-          aria-controls="mobile-more" onClick={() => setMoreOpen(!moreOpen)}>Más</button>
-      </nav>
       <div className="calendar-panel" hidden={tab !== 'tasks' || !loaded || readError}>
         <GoogleCalendar userId={userId} tasks={tasks} />
       </div>
       {message && <p role="status" className="notice">{message}</p>}
       {readError && <p role="status" className="notice">No se pudieron actualizar los datos. Comprueba tu conexión.</p>}
       {avatarReadError && <p role="status" className="notice">No se pudo cargar la personalización del avatar. Comprueba si está aplicada la migración de avatares.</p>}
+      <Reminders client={client} userId={userId} visible={tab === 'reminders'} />
       {tab === 'account' ? <AccountSettings client={client} email={email} />
+        : tab === 'reminders' ? null
         : !loaded || readError ? (!readError && <p role="status">Cargando tu espacio…</p>) : tab === 'overview' ? (
         <HomeDashboard name={myName} state={space?.state ?? null} todayTasks={todayTasks} todayCount={todayCount}
           tomorrowCount={tomorrowCount} completedTasks={completed} totalTasks={homeTasks.length}
           goalCount={goals.length} goalProgress={overallGoalPercent(goals)}
           onNavigate={navigate} onTasksToday={openToday} onTasksTomorrow={openTomorrow} />
       ) : tab === 'home' ? (
-        <section className="panel">
+        <section className="house-screen">
           <h1>{hasHome ? 'Nuestra casa' : 'Crea su espacio'}</h1>
           {hasHome ? (
             <>
@@ -484,7 +488,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
                 canEdit={canEditHome} onAvatarChange={saveAvatar} openTasks={() => setTab('tasks')}
                 openGoals={() => setTab('goals')} />
               {canEditHome && roomStyle && (
-                <fieldset className="room-palettes" disabled={busy}>
+                <details className="house-decoration"><summary>✎ Cambiar colores de la casa</summary><fieldset className="room-palettes" disabled={busy}>
                   <legend>Decoración de la casa</legend>
                   {(Object.keys(roomPalettes) as RoomPalette[]).map((palette) => (
                     <button key={palette} type="button" className="secondary" aria-pressed={roomStyle.palette === palette}
@@ -502,7 +506,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
                       {roomPalettes[palette].label}
                     </button>
                   ))}
-                </fieldset>
+                </fieldset></details>
               )}
               {space.state === 'paired' && <button className="text-button" disabled={busy} onClick={() => {
                 if (!window.confirm('¿Quieres desvincularte? Perderás acceso a la casa y sus tareas compartidas.')) return;
@@ -521,7 +525,18 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
                   <button className="secondary" disabled={busy} onClick={() => void act(async () => {
                     const { data, error } = await client.rpc('export_separated_space');
                     if (error || !data) throw error ?? new Error('Space unavailable');
-                    const file = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                    const [cravingResult, wishResult] = await Promise.all([
+                      client.from('cravings').select('title,kind,note,tried,created_at').eq('space_id', space.id),
+                      client.from('wish_items').select('title,product_url,photo_path,bought,created_at').eq('space_id', space.id),
+                    ]);
+                    if (cravingResult.error || wishResult.error) throw cravingResult.error ?? wishResult.error;
+                    const wishes = await Promise.all((wishResult.data ?? []).map(async (item) => {
+                      if (!item.photo_path) return item;
+                      const { data: image, error: imageError } = await client.storage.from('wishlist-photos').download(item.photo_path);
+                      if (imageError || !image) throw imageError ?? new Error('Foto no disponible');
+                      return { ...item, photo_data_url: await photoAsDataUrl(image) };
+                    }));
+                    const file = new Blob([JSON.stringify({ ...data, cravings: cravingResult.data, wishlist: wishes }, null, 2)], { type: 'application/json' });
                     const url = URL.createObjectURL(file);
                     const link = document.createElement('a');
                     link.href = url;
@@ -533,6 +548,13 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
                   {exported && <button className="danger" disabled={busy} onClick={() => {
                     if (!window.confirm('Confirma que guardaste la copia. ¿Eliminar la casa y sus tareas compartidas de forma permanente?')) return;
                     void act(async () => {
+                      const { data: photos, error: photoError } = await client.from('wish_items').select('photo_path').eq('space_id', space.id);
+                      if (photoError) throw photoError;
+                      const paths = (photos ?? []).map((item) => item.photo_path).filter((path): path is string => Boolean(path));
+                      if (paths.length) {
+                        const { error: removeError } = await client.storage.from('wishlist-photos').remove(paths);
+                        if (removeError) throw removeError;
+                      }
                       const { data, error } = await client.rpc('settle_space', { keep_home: false });
                       if (error || !data) throw error ?? new Error('Space changed');
                       setExported(false);
@@ -675,10 +697,14 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         </section>
       ) : tab === 'expenses' ? (
         <Expenses client={client} userId={userId} spaceId={space?.id ?? null} canEditHome={canEditHome} />
+      ) : tab === 'cycle' ? (
+        <CycleCalendar client={client} userId={userId} />
+      ) : tab === 'lists' ? (
+        <CoupleLists client={client} userId={userId} spaceId={space?.id ?? null} canEdit={canEditHome} />
       ) : (
         <CourierWork client={client} userId={userId} paired={space?.state === 'paired'} onRoleChange={refreshAvatar} />
       )}
-      {space?.state === 'paired' && <div className="dashboard-signal" hidden={tab !== 'overview'}><MissYou client={client} spaceId={space.id} /></div>}
+      {space?.state === 'paired' && <MissYou client={client} spaceId={space.id} visible={tab === 'overview'} />}
     </>
   );
 }

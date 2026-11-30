@@ -34,6 +34,11 @@ function GoalGarden({ percent }: { percent: number }) {
 }
 
 type Destination = { x: number; z: number };
+type Interaction = 'hug' | 'kiss' | 'hands' | 'chipotle';
+const interactions: { kind: Interaction; label: string }[] = [
+  { kind: 'hug', label: 'Abrazo' }, { kind: 'kiss', label: 'Beso' },
+  { kind: 'hands', label: 'Tomarse de la mano' }, { kind: 'chipotle', label: 'Chipotle chillón' },
+];
 type Partner = { userId: string; destination: Destination; appearance: AvatarAppearance };
 const initialDestination: Destination = { x: 0.36, z: 1.08 };
 const partnerStart: Destination = { x: -0.42, z: 1.08 };
@@ -92,8 +97,9 @@ function Hair({ style, color }: { style: AvatarHairStyle; color: string }) {
   );
 }
 
-function Avatar({ destination, appearance, reducedMotion }: {
+function Avatar({ destination, appearance, reducedMotion, interaction, small }: {
   destination: Destination; appearance: AvatarAppearance; reducedMotion: boolean;
+  interaction?: Interaction | null; small?: boolean;
 }) {
   const avatar = useRef<Group>(null);
   const legs = useRef<Group>(null);
@@ -108,6 +114,7 @@ function Avatar({ destination, appearance, reducedMotion }: {
     const body = avatar.current;
     const feet = legs.current;
     if (!body || !feet) return;
+    body.scale.setScalar(small ? 0.55 : 1);
     const dx = destination.x - body.position.x;
     const dz = destination.z - body.position.z;
     const distance = Math.hypot(dx, dz);
@@ -125,6 +132,11 @@ function Avatar({ destination, appearance, reducedMotion }: {
       feet.children[0].rotation.x = 0;
       feet.children[1].rotation.x = 0;
     }
+    if (interaction && !reducedMotion) {
+      body.position.y = interaction === 'chipotle' ? Math.abs(Math.sin(Date.now() / 90)) * .045
+        : Math.sin(Date.now() / 220) * .018;
+      invalidate();
+    } else body.position.y = 0;
   });
 
   return (
@@ -143,8 +155,8 @@ function Avatar({ destination, appearance, reducedMotion }: {
         <Block position={[0, 0.79, 0.035]} size={[0.38, 0.09, 0.35]} color="#e43e64" />
         <Block position={[0, 0.74, 0.24]} size={[0.28, 0.035, 0.15]} color="#b6234d" />
       </>}
-      <Block position={[-0.211, 0.32, 0]} size={[0.082, 0.22, 0.18]} color={outfitColors[appearance.outfit]} />
-      <Block position={[0.211, 0.32, 0]} size={[0.082, 0.22, 0.18]} color={outfitColors[appearance.outfit]} />
+      <Block position={[-0.211, interaction ? .42 : .32, 0]} size={[0.082, 0.22, 0.18]} color={outfitColors[appearance.outfit]} />
+      <Block position={[0.211, interaction ? .42 : .32, 0]} size={[0.082, 0.22, 0.18]} color={outfitColors[appearance.outfit]} />
       <Block position={[0, 0.57, 0.02]} size={[0.28, 0.28, 0.24]} color="#d9a075" />
       <Hair style={appearance.hair_style} color={hairColors[appearance.hair_color]} />
       <Block position={[-0.065, 0.57, 0.148]} size={[0.035, 0.034, 0.014]} color="#4f3835" />
@@ -175,6 +187,11 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
   const [destination, setDestination] = useState<Destination>(() => userId === ownerId ? initialDestination : partnerStart);
   const [partner, setPartner] = useState<Partner | null>(null);
   const [liveStatus, setLiveStatus] = useState<'connecting' | 'connected' | 'error'>('connecting');
+  const [connectionAttempt, setConnectionAttempt] = useState(0);
+  const [interaction, setInteraction] = useState<Interaction | null>(null);
+  const [selfSmall, setSelfSmall] = useState(false);
+  const [partnerSmall, setPartnerSmall] = useState(false);
+  const interactionTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const channelRef = useRef<Channel | null>(null);
   const partnerId = useRef<string | null>(null);
   const latestDestination = useRef(destination);
@@ -222,6 +239,13 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
       const position = readDestination(payload.destination);
       if (position) setPartner((current) => current ? { ...current, destination: position } : null);
     });
+    channel.on('broadcast', { event: 'interaction' }, ({ payload }) => {
+      if (!active || payload.user_id !== partnerId.current || !interactions.some((item) => item.kind === payload.kind)) return;
+      if (interactionTimer.current) clearTimeout(interactionTimer.current);
+      setInteraction(payload.kind as Interaction);
+      setSelfSmall(payload.kind === 'chipotle'); setPartnerSmall(false);
+      interactionTimer.current = setTimeout(() => { setInteraction(null); setSelfSmall(false); setPartnerSmall(false); }, 3800);
+    });
     channel.subscribe((status) => {
       if (!active) return;
       if (status === 'SUBSCRIBED') {
@@ -230,19 +254,29 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
           appearance: latestAppearance.current }).then((result) => {
             if (active) setLiveStatus(result === 'ok' ? 'connected' : 'error');
           }).catch(() => { if (active) setLiveStatus('error'); });
-      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        syncPartner();
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        channelRef.current = null;
         setLiveStatus('error');
         setPartner(null);
       }
     });
+    const restore = () => {
+      if (document.hidden || !channelRef.current) return;
+      void channel.track({ user_id: userId, destination: latestDestination.current,
+        appearance: latestAppearance.current }).then(syncPartner).catch(() => setLiveStatus('error'));
+    };
+    document.addEventListener('visibilitychange', restore);
     return () => {
       active = false;
+      document.removeEventListener('visibilitychange', restore);
       channelRef.current = null;
       partnerId.current = null;
       if (trackTimer.current) clearTimeout(trackTimer.current);
+      if (interactionTimer.current) clearTimeout(interactionTimer.current);
       void client.removeChannel(channel);
     };
-  }, [client, paired, spaceId, userId]);
+  }, [client, paired, spaceId, userId, connectionAttempt]);
 
   useEffect(() => {
     latestAppearance.current = avatar.appearance;
@@ -266,6 +300,15 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
   function move(dx: number, dz: number) {
     const { x, z } = latestDestination.current;
     goTo(insideRoom(x + dx, z + dz));
+  }
+
+  function interact(kind: Interaction) {
+    if (!partner || !channelRef.current) return;
+    if (interactionTimer.current) clearTimeout(interactionTimer.current);
+    setInteraction(kind); setSelfSmall(false); setPartnerSmall(kind === 'chipotle');
+    if (kind !== 'chipotle') goTo(insideRoom(partner.destination.x + (kind === 'hands' ? -.39 : -.24), partner.destination.z));
+    void channelRef.current.send({ type: 'broadcast', event: 'interaction', payload: { user_id: userId, kind } });
+    interactionTimer.current = setTimeout(() => { setInteraction(null); setSelfSmall(false); setPartnerSmall(false); }, 3800);
   }
 
   async function changeAppearance(field: keyof AvatarAppearance, value: string) {
@@ -302,9 +345,9 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
             }}>
             <planeGeometry args={[6, 5]} /><meshBasicMaterial visible={false} />
           </mesh>
-          <Avatar destination={destination} appearance={avatar.appearance} reducedMotion={reducedMotion} />
+          <Avatar destination={destination} appearance={avatar.appearance} reducedMotion={reducedMotion} interaction={interaction} small={selfSmall} />
           {paired && partner && <Avatar key={partner.userId} destination={partner.destination}
-            appearance={partner.appearance} reducedMotion={reducedMotion} />}
+            appearance={partner.appearance} reducedMotion={reducedMotion} interaction={interaction} small={partnerSmall} />}
           <Block position={[0, -0.2, 0]} size={[6, 0.4, 5]} color="#bb845f" />
           <Block position={[0, 1, -2.42]} size={[6, 2, 0.16]} color={colors.wall} />
           <Block position={[-2.92, 1, 0]} size={[0.16, 2, 4.7]} color={colors.side} />
@@ -323,9 +366,16 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
             selectedId={furniture.selectedId} onSelect={furniture.setSelectedId} openTasks={openTasks} />
         </Canvas>
       </div>
-      {paired && <p role="status" className="room-presence-status">{partner ? 'Tu pareja está en la casa contigo.'
-        : liveStatus === 'error' ? 'No se pudo conectar la casa en vivo. Recarga la página para reintentar.'
-          : liveStatus === 'connecting' ? 'Conectando la casa en vivo…' : 'Tu pareja no está en la casa ahora.'}</p>}
+      {paired && <div className="room-presence-status" role="status"><span>{partner ? '● Los dos están en la casa.'
+        : liveStatus === 'error' ? '● La casa perdió la conexión en vivo.'
+          : liveStatus === 'connecting' ? '● Conectando la casa en vivo…' : '○ Tu pareja no está en la casa ahora.'}</span>
+        {liveStatus === 'error' && <button type="button" className="text-button" onClick={() => {
+          setLiveStatus('connecting'); setConnectionAttempt((attempt) => attempt + 1);
+        }}>Reconectar</button>}</div>}
+      {paired && <div className="room-interactions" role="group" aria-label="Interactuar con tu pareja">
+        {interactions.map((item) => <button key={item.kind} type="button" className="secondary" disabled={!partner || liveStatus !== 'connected'}
+          onClick={() => interact(item.kind)}>{item.label}</button>)}
+      </div>}
       <div className="room-goals-status"><p>{goalCount > 0
         ? `Jardín de metas: ${goalProgress}% de avance conjunto. Las flores crecen con sus metas.`
         : 'Su jardín de metas aparecerá aquí cuando creen la primera meta.'}</p>

@@ -10,26 +10,30 @@ const dateTime = new Intl.DateTimeFormat('es-PE', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima',
 });
 
-export default function MissYou({ client, spaceId }: { client: Client; spaceId: string }) {
+export default function MissYou({ client, spaceId, visible }: { client: Client; spaceId: string; visible: boolean }) {
   const [signals, setSignals] = useState<Signal[]>([]);
   const [permission, setPermission] = useState<NotificationPermission | 'unavailable'>('unavailable');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [incoming, setIncoming] = useState(false);
   const seen = useRef<Set<string> | null>(null);
 
   const refresh = useCallback(async () => {
     const { data, error } = await client.rpc('get_miss_you_inbox', { space_key: spaceId });
     if (error) throw error;
     const next = (data ?? []) as Signal[];
-    if (seen.current && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+    if (seen.current) {
       for (const item of next) {
         if (!item.read_at && !seen.current.has(item.id)) {
-          try {
-            new Notification('Te extraño ♥', {
-              body: 'Tu pareja te envió un cariño en Our Space.', icon: '/icon-192.png',
-              tag: `miss-you-${item.id}`,
-            });
-          } catch { /* La bandeja dentro de la app conserva el aviso. */ }
+          setIncoming(true);
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            try {
+              new Notification('Te extraño ♥', {
+                body: 'Tu pareja te envió un cariño en Our Space.', icon: '/icon-192.png',
+                tag: `miss-you-${item.id}`,
+              });
+            } catch { /* La bandeja dentro de la app conserva el aviso. */ }
+          }
         }
       }
     }
@@ -79,13 +83,14 @@ export default function MissYou({ client, spaceId }: { client: Client; spaceId: 
   }
 
   const unread = signals.filter((item) => !item.read_at);
-  return <section className="miss-you-card" aria-label="Cariños de pareja">
+  return <>{incoming && <div className="reminder-popup" role="status"><span>♥ Tu pareja te extraña</span>
+    <button type="button" className="text-button" onClick={() => setIncoming(false)}>Cerrar</button></div>}
+  {visible && <section className="miss-you-card" aria-label="Cariños de pareja">
     <div className="miss-you-copy">
-      <span className="miss-you-heart" aria-hidden="true">♥</span>
-      <div><strong>Un cariño para tu pareja</strong><p>Hazle saber que la extrañas. El mensaje queda guardado para cuando entre.</p></div>
+      <div><strong>Te extraño</strong><p>Envía un cariño a tu pareja.</p></div>
     </div>
     <div className="miss-you-actions">
-      <button type="button" disabled={busy} onClick={() => void send()}>Te extraño ♥</button>
+      <button type="button" className="miss-you-send" aria-label="Enviar un te extraño" title="Enviar un te extraño" disabled={busy} onClick={() => void send()}>♥</button>
       {permission === 'default' && <button type="button" className="secondary" onClick={() => void enableBrowserAlerts()}>Activar avisos</button>}
       <details className="miss-you-inbox">
         <summary>Mensajes recibidos {unread.length > 0 && <span className="miss-you-count">{unread.length} nuevos</span>}</summary>
@@ -96,6 +101,6 @@ export default function MissYou({ client, spaceId }: { client: Client; spaceId: 
           </li>)}</ul>}
       </details>
     </div>
-    {message && <p className="miss-you-status" role="status">{message}</p>}
-  </section>;
+    {message && <p className="notice" role="status">{message}</p>}
+  </section>}</>;
 }

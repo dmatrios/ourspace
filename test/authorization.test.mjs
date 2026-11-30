@@ -24,8 +24,16 @@ before(async () => {
     grant select, insert on realtime.messages to authenticated;
     create function realtime.topic() returns text language sql stable as
       $$ select current_setting('realtime.topic', true) $$;
+    create schema storage;
+    create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects(name text, bucket_id text);
+    alter table storage.objects enable row level security;
+    grant usage on schema storage to authenticated;
+    grant select, insert, delete on storage.objects to authenticated;
+    create function storage.foldername(path text) returns text[] language sql stable as
+      $$ select string_to_array(path, '/') $$;
   `);
-  for (const migration of ['20261121000100_first_space.sql', '20261121000200_room_style.sql', '20261121000300_couple_onboarding.sql', '20261126000200_six_digit_invitation_codes.sql', '20261127000100_onboarding_while_waiting.sql', '20261127000200_avatar_customization.sql', '20261127000300_task_backlog_details.sql', '20261127000400_expenses.sql', '20261127000500_live_room_presence.sql', '20261128000100_courier_role_avatar.sql', '20261128000200_courier_work.sql', '20261128000300_self_deletion.sql', '20261128000400_vehicle_odometer.sql', '20261128000500_partner_courier_logging.sql', '20261128000600_miss_you_signals.sql', '20261128000700_room_furniture.sql', '20261129000100_rinde_ruc.sql', '20261129000200_shared_goals.sql', '20261129000300_couple_chat.sql']) {
+  for (const migration of ['20261121000100_first_space.sql', '20261121000200_room_style.sql', '20261121000300_couple_onboarding.sql', '20261126000200_six_digit_invitation_codes.sql', '20261127000100_onboarding_while_waiting.sql', '20261127000200_avatar_customization.sql', '20261127000300_task_backlog_details.sql', '20261127000400_expenses.sql', '20261127000500_live_room_presence.sql', '20261128000100_courier_role_avatar.sql', '20261128000200_courier_work.sql', '20261128000300_self_deletion.sql', '20261128000400_vehicle_odometer.sql', '20261128000500_partner_courier_logging.sql', '20261128000600_miss_you_signals.sql', '20261128000700_room_furniture.sql', '20261129000100_rinde_ruc.sql', '20261129000200_shared_goals.sql', '20261129000300_couple_chat.sql', '20261130000100_life_lists.sql', '20261130000200_personal_reminders.sql']) {
     await db.exec(await readFile('supabase/migrations/' + migration, 'utf8'));
   }
   await db.exec(`
@@ -353,6 +361,27 @@ test('el chat guarda mensajes sólo para integrantes vinculados y protege el can
   await assert.rejects(asRealtime(c, `ourspace:chat:${home}`, "insert into realtime.messages(extension) values ('broadcast')"), /row-level security/);
   await asRealtime(a, `ourspace:chat:${home}`, "insert into realtime.messages(extension) values ('broadcast')");
   assert.ok((await asRealtime(b, `ourspace:chat:${home}`, 'select extension from realtime.messages')).length > 0);
+});
+
+test('el calendario y los recordatorios personales son privados; las listas sólo las ve la pareja', async () => {
+  const home = await value(a, 'select id from spaces');
+  await as(a, 'insert into cycle_entries(owner_id,period_start,period_end,cycle_length) values ($1,$2,$3,$4)', [a, '2026-11-01', '2026-11-05', 28]);
+  assert.equal(await value(a, 'select period_start::text from cycle_entries'), '2026-11-01');
+  assert.deepEqual(await as(b, 'select * from cycle_entries'), []);
+  await assert.rejects(as(b, 'insert into cycle_entries(owner_id,period_start) values ($1,$2)', [a, '2026-11-28']), /row-level security/);
+  await as(a, "insert into personal_reminders(owner_id,title,remind_at) values ($1,'Duolingo','20:00')", [a]);
+  assert.deepEqual(await as(b, 'select * from personal_reminders'), []);
+  await as(a, "insert into cravings(space_id,created_by,title,kind) values ($1,$2,'Pie de limón','dessert')", [home, a]);
+  await as(b, 'insert into wish_items(space_id,created_by,title,product_url,photo_path) values ($1,$2,$3,$4,$5)',
+    [home, b, 'Silla', 'https://example.test/silla', `${home}/silla.png`]);
+  assert.equal(await value(b, 'select title from cravings'), 'Pie de limón');
+  assert.equal(await value(a, 'select title from wish_items'), 'Silla');
+  assert.deepEqual(await as(c, 'select * from cravings'), []);
+  assert.deepEqual(await as(c, 'select * from wish_items'), []);
+  await assert.rejects(as(c, "insert into cravings(space_id,created_by,title,kind) values ($1,$2,'Ajeno','food')", [home, c]), /row-level security/);
+  await as(a, 'insert into storage.objects(name,bucket_id) values ($1,$2)', [`${home}/foto.png`, 'wishlist-photos']);
+  assert.deepEqual(await as(c, 'select * from storage.objects'), []);
+  await assert.rejects(as(c, 'insert into storage.objects(name,bucket_id) values ($1,$2)', [`${home}/intruso.png`, 'wishlist-photos']), /row-level security/);
 });
 
 test('una tarea privada queda aislada, la compartida persiste y el exmiembro pierde acceso', async () => {

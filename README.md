@@ -2,7 +2,7 @@
 
 Aplicación privada para dos personas. La primera entrega integra cuentas, vinculación por invitación, tareas personales y compartidas y una habitación 3D. Las tareas incluyen prioridad, fecha límite y requisitos, y se pueden editar desde el backlog. La casa muestra el progreso de las tareas compartidas y permite personalizar el avatar.
 
-Al entrar, **Inicio** resume las tareas de hoy y mañana, el avance de metas y el estado de la casa, con accesos a cada pantalla. En móvil, la barra inferior muestra Inicio, Casa, Tareas y Chat; **Más** abre Metas, Gastos, Reparto y Mi cuenta. La casa, las tareas y las herramientas conservan pantallas propias.
+Al entrar, **Inicio** resume las tareas de hoy y mañana, el avance de metas y el estado de la casa, con accesos a cada pantalla. El menú hamburguesa abre las secciones en móvil y escritorio. La casa, las tareas y las herramientas conservan pantallas propias.
 
 ## Desarrollo
 
@@ -22,13 +22,13 @@ El SMTP predeterminado de Supabase solo entrega a miembros del equipo de la orga
 
 ## Casa animada
 
-Puedes tocar el suelo o usar las flechas para mover al avatar. Los botones de dirección también admiten las teclas de flecha cuando tienen el foco. El color de la ropa se guarda en este navegador por cuenta. La opción de movimiento reducido del teléfono también se aplica a la casa.
+Puedes tocar el suelo para mover al avatar. En escritorio también puedes usar las flechas del teclado y los botones de dirección; en móvil no se muestran las flechas. La apariencia del avatar se guarda por cuenta. La opción de movimiento reducido del teléfono también se aplica a la casa.
 
 La decoración compartida (Bosque, Atardecer o Noche) se guarda en Supabase con una revisión para evitar sobrescribir cambios de la otra persona. Para habilitarla en una instalación con la primera migración aplicada, aplica `20261121000200_room_style.sql`. Mientras tanto, la casa funciona con la decoración Bosque.
 
 En **Decora su casa**, ambos integrantes pueden colocar, mover o quitar muebles. Se puede seleccionar un objeto y tocar el suelo para situarlo, o usar las flechas de la pantalla. La disposición se guarda con revisión para avisar si la otra persona editó a la vez. Sofá, escritorio y plantas están disponibles desde el inicio; la silla, lámpara, estantería y flores se desbloquean por tareas compartidas completadas y días activos. Los desbloqueos obtenidos se conservan aunque una tarea se vuelva a abrir. Aplica `20261128000700_room_furniture.sql` para habilitar el catálogo compartido.
 
-Cuando ambos integrantes abren la casa, ven los dos avatares y sus movimientos en vivo. La migración `20261127000500_live_room_presence.sql` autoriza un canal privado de Supabase Realtime únicamente para integrantes de una casa vinculada. Cada persona debe iniciar sesión y abrir la casa en su navegador para aparecer en ella; el movimiento no queda guardado como historial.
+Cuando ambos integrantes abren la casa, ven los dos avatares y sus movimientos en vivo. La migración `20261127000500_live_room_presence.sql` autoriza un canal privado de Supabase Realtime únicamente para integrantes de una casa vinculada. Cada persona debe iniciar sesión y abrir la casa en su navegador para aparecer en ella; el movimiento no queda guardado como historial. Si el canal falla, el botón **Reconectar** crea una sesión nueva. Los gestos de abrazo, beso, tomarse de la mano y chipotle chillón se transmiten por el mismo canal y son temporales.
 
 ## Bienvenida de pareja
 
@@ -42,7 +42,7 @@ La interfaz comprueba los cambios de la otra persona cada cinco segundos mientra
 
 ## Gastos
 
-En **Gastos** se pueden registrar y editar importes en PEN con fecha, categoría y descripción. Los gastos personales sólo los ve su titular; los compartidos se ven en la casa y permiten indicar cuál integrante pagó. La migración `20261127000400_expenses.sql` añade estas tablas y permisos. Los totales personales y compartidos se calculan por separado.
+En **Gastos** se pueden registrar y editar importes en PEN. El formulario pide concepto, importe y tipo; fecha y categoría quedan en opciones. Los gastos personales sólo los ve su titular; los compartidos se ven en la casa y permiten indicar cuál cuenta pagó. El historial se muestra como tabla con una columna **Pagó**. La migración `20261127000400_expenses.sql` añade estas tablas y permisos. Los totales personales y compartidos se calculan por separado.
 
 ## Metas compartidas
 
@@ -65,6 +65,12 @@ Aplica las migraciones de `supabase/migrations/` en orden, incluida `20261129000
 Con la pareja vinculada, el botón **Te extraño** deja un aviso privado en la bandeja de la otra persona. Se pueden marcar los avisos como leídos. El servidor admite un envío por persona cada quince minutos para evitar repeticiones accidentales. La migración `20261128000600_miss_you_signals.sql` guarda los avisos y cierra el acceso al desvincularse.
 
 Si la otra persona activa **Avisos del navegador**, la app muestra una notificación del sistema al recibir un mensaje nuevo mientras la página sigue abierta. Si cierra completamente la app, el aviso permanece en la bandeja para su próxima visita; esta versión aún no envía push en segundo plano.
+
+## Calendario privado, listas y recordatorios
+
+**Mi calendario** permite registrar fechas del ciclo, duración habitual y notas. Muestra los días anotados y una fecha aproximada del siguiente inicio. Es opcional, privado de la cuenta y no sustituye consejo médico. La pareja no tiene permiso de lectura ni escritura. **Antojos y wishlist** son listas compartidas de la casa; la wishlist acepta enlaces HTTPS y fotos JPG, PNG o WebP de hasta 5 MB, guardadas en un bucket privado. Al exportar una casa separada, la copia JSON incorpora las listas y los datos de las fotos.
+
+**Recordatorios** guarda hábitos personales por hora y días de la semana en horario de Lima. Tiene un acceso rápido para Duolingo a las 20:00. Los avisos aparecen dentro de la app y opcionalmente en el navegador mientras Our Space está abierto. Todavía no hay entrega push cuando la app está cerrada. Aplica `20261130000100_life_lists.sql` y `20261130000200_personal_reminders.sql` para habilitar estas pantallas.
 
 ## Chat de pareja
 

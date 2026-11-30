@@ -160,7 +160,7 @@ export function FurnitureControls({ state }: { state: ReturnType<typeof useRoomF
       <p>Los muebles se guardan para los dos. Desbloquea más con tareas, metas y días de uso.</p></div>
       <button type="button" className={editing ? '' : 'secondary'} aria-pressed={editing}
         onClick={() => { setEditing(!editing); setSelectedId(null); }}>
-        {editing ? 'Terminar decoración' : 'Mover y añadir muebles'}
+        {editing ? 'Terminar decoración' : '✎ Decorar'}
       </button>
     </div>
     {editing && <>
@@ -183,7 +183,7 @@ export function FurnitureControls({ state }: { state: ReturnType<typeof useRoomF
         </button>)}</div>
       </div>}
       {selected && <div className="furniture-move">
-        <p><strong>{furnitureName(selected.kind)} seleccionado.</strong> Toca el suelo de la casa o usa las flechas para moverlo.</p>
+        <p><strong>{furnitureName(selected.kind)} seleccionado.</strong> Toca el suelo de la casa para moverlo. En escritorio también puedes usar las flechas.</p>
         <div role="group" aria-label={`Mover ${furnitureName(selected.kind)}`}>
           <button type="button" className="secondary" disabled={busy || selected.z === 0} onClick={() => place(selected.x, selected.z - 1)}>↑</button>
           <button type="button" className="secondary" disabled={busy || selected.x === 0} onClick={() => place(selected.x - 1, selected.z)}>←</button>

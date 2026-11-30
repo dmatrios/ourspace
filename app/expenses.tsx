@@ -65,7 +65,8 @@ export default function Expenses({ client, userId, spaceId, canEditHome }: {
     return () => { window.clearTimeout(first); window.clearInterval(timer); window.removeEventListener('focus', update); };
   }, [refresh]);
 
-  const payerOptions: PixelSelectOption[] = members.map((id) => ({ value: id, label: id === userId ? 'Yo' : 'Mi pareja' }));
+  const payerOptions: PixelSelectOption[] = members.map((id) => ({ value: id, label: id === userId ? 'Yo (esta cuenta)' : 'Mi pareja (la otra cuenta)' }));
+  const payerName = (id: string) => id === userId ? 'Yo' : members.includes(id) ? 'Mi pareja' : 'Mi expareja';
   const totalPersonal = expenses.filter((item) => !item.space_id).reduce((sum, item) => sum + cents(item.amount), 0);
   const totalShared = expenses.filter((item) => item.space_id).reduce((sum, item) => sum + cents(item.amount), 0);
 
@@ -121,7 +122,7 @@ export default function Expenses({ client, userId, spaceId, canEditHome }: {
 
   return <section className="panel expenses-panel">
     <h1>Gastos</h1>
-    <p>Registra lo que gastaste tú o lo que compartieron. En los gastos de pareja puedes indicar quién pagó.</p>
+    <p>Anota el gasto y elige si fue personal o de los dos. En pareja, indica qué cuenta pagó.</p>
     {message && <p role="status" className="notice">{message}</p>}
     <div className="expense-totals">
       <p><strong>Personales</strong><span>{money.format(totalPersonal / 100)}</span></p>
@@ -130,17 +131,20 @@ export default function Expenses({ client, userId, spaceId, canEditHome }: {
     <form className="expense-form" onSubmit={addExpense}>
       <label>Descripción<input name="description" maxLength={200} required placeholder="¿En qué gastaron?" /></label>
       <label>Importe (PEN)<input name="amount" type="number" min="0.01" step="0.01" required /></label>
-      <label>Fecha<input name="occurred_on" type="date" defaultValue={todayInLima()} required /></label>
-      <PixelSelect label="Categoría" name="category" value={category} options={categories} onValueChange={setCategory} />
-      <PixelSelect label="Visibilidad" name="scope" value={scope} options={canEditHome ? scopes : scopes.slice(0, 1)} onValueChange={setScope} />
-      {scope === 'shared' && canEditHome && <PixelSelect label="Pagó" name="paid_by" value={paidBy} options={payerOptions} onValueChange={setPaidBy} />}
+      <PixelSelect label="Tipo de gasto" name="scope" value={scope} options={canEditHome ? scopes : scopes.slice(0, 1)} onValueChange={setScope} />
+      {scope === 'shared' && canEditHome && <PixelSelect label="¿Quién pagó?" name="paid_by" value={paidBy} options={payerOptions} onValueChange={setPaidBy} />}
+      <details className="expense-more"><summary>Fecha y categoría</summary><div>
+        <label>Fecha<input name="occurred_on" type="date" defaultValue={todayInLima()} required /></label>
+        <PixelSelect label="Categoría" name="category" value={category} options={categories} onValueChange={setCategory} />
+      </div></details>
       <button disabled={busy}>Registrar gasto</button>
     </form>
     {!loaded ? <p role="status">Cargando gastos…</p> : expenses.length === 0 ? <p>Aún no hay gastos registrados.</p> :
-      <ul className="expenses-list">{expenses.map((item) => <li key={item.id}>
-        <div className="expense-heading"><strong>{item.description}</strong><strong>{money.format(cents(item.amount) / 100)}</strong></div>
-        <p>{categories.find((option) => option.value === item.category)?.label ?? 'Otro'} · {item.space_id ? 'En pareja' : 'Personal'} · Pagó {item.paid_by === userId ? 'yo' : 'mi pareja'} · {dateFormat.format(new Date(`${item.occurred_on}T00:00:00Z`))}</p>
-        <div className="expense-actions">
+      <div className="table-scroll"><table className="data-table"><thead><tr><th>Fecha</th><th>Concepto</th><th>Tipo</th><th>Pagó</th><th>Importe</th><th>Acciones</th></tr></thead><tbody>{expenses.map((item) => <tr key={item.id}>
+        <td>{dateFormat.format(new Date(`${item.occurred_on}T00:00:00Z`))}</td>
+        <td><strong>{item.description}</strong><small>{categories.find((option) => option.value === item.category)?.label ?? 'Otro'}</small></td>
+        <td>{item.space_id ? 'En pareja' : 'Personal'}</td><td>{payerName(item.paid_by)}</td>
+        <td className="numeric">{money.format(cents(item.amount) / 100)}</td><td><div className="expense-actions">
           <button type="button" className="text-button" disabled={busy || Boolean(item.space_id && !canEditHome)}
             aria-expanded={editingId === item.id} onClick={() => {
               if (editingId === item.id) setEditingId(null);
@@ -154,17 +158,18 @@ export default function Expenses({ client, userId, spaceId, canEditHome }: {
               setMessage('Gasto eliminado.');
             });
           }}>Eliminar</button>
-        </div>
-        {editingId === item.id && <form className="expense-form expense-edit" onSubmit={(event) => saveExpense(event, item)}>
+        </div></td></tr>)}</tbody></table></div>}
+    {editingId && expenses.filter((item) => item.id === editingId).map((item) =>
+      <section key={item.id} className="expense-edit-panel"><h2>Editar: {item.description}</h2>
+        <form className="expense-form expense-edit" onSubmit={(event) => saveExpense(event, item)}>
           <label>Descripción<input name="description" maxLength={200} defaultValue={item.description} required /></label>
           <label>Importe (PEN)<input name="amount" type="number" min="0.01" step="0.01" defaultValue={item.amount} required /></label>
           <label>Fecha<input name="occurred_on" type="date" defaultValue={item.occurred_on} required /></label>
           <PixelSelect label="Categoría" name="category" value={editCategory} options={categories} onValueChange={setEditCategory} />
-          {item.space_id && <PixelSelect label="Pagó" name="paid_by" value={editPaidBy}
+          {item.space_id && <PixelSelect label="¿Quién pagó?" name="paid_by" value={editPaidBy}
             options={members.includes(item.paid_by) ? payerOptions : [...payerOptions, { value: item.paid_by, label: 'Mi expareja' }]}
             onValueChange={setEditPaidBy} />}
           <button disabled={busy}>Guardar cambios</button>
-        </form>}
-      </li>)}</ul>}
+        </form></section>)}
   </section>;
 }
