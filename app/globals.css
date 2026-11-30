@@ -217,6 +217,8 @@ p { color: var(--muted); line-height: 1.55; }
 .task-status-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .4rem; }
 .task-status-actions button { min-height: 36px; padding: .3rem .6rem; box-shadow: none; font-size: .85rem; }
 .task-status-actions button[aria-pressed=true] { background: var(--green); color: white; }
+.tasks li > .text-button { justify-self: start; }
+.tasks li > .text-button[aria-label^="Eliminar"] { justify-self: end; }
 .task-status-summary { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .7rem; margin: 0; font-size: .88rem; }
 .task-status-summary strong { padding: .15rem .4rem; border: 1px solid #d9c79a; background: #f0e7c7; }
 .tasks small { color: var(--muted); }
