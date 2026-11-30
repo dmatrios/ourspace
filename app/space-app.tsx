@@ -3,6 +3,7 @@
 import { AppDateInput, AppInput, AppLabel, AppTextarea } from './ui-fields';
 
 import type { Session } from '@supabase/supabase-js';
+import { Menu } from '@mantine/core';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -295,8 +296,10 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   const [selectedDate, setSelectedDate] = useState(() => limaDate(new Date()));
   const [newTaskDue, setNewTaskDue] = useState(() => limaDate(new Date()));
   const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('medium');
-  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [editingTaskPriority, setEditingTaskPriority] = useState<TaskPriority>('medium');
+  const [quickTaskTitle, setQuickTaskTitle] = useState('');
+  const [quickTaskScope, setQuickTaskScope] = useState<'personal' | 'home'>('personal');
   const generation = useRef(0);
 
   useEffect(() => {
@@ -441,7 +444,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         requirements: requirements || null,
       }).eq('id', taskId).select('id').maybeSingle();
       if (error || !updated) throw error ?? new Error('Task unavailable');
-      setEditingTaskId(null);
+      setSelectedTaskId(null);
     });
   }
 
@@ -475,7 +478,35 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     done: tasks.filter((task) => task.status === 'done').length,
   };
   const myName = onboarding?.introductions.find((intro) => intro.is_mine)?.display_name ?? '';
+  const selectedTask = tasks.find((task) => task.id === selectedTaskId);
+  const quickTaskDue = taskView === 'today' ? today : taskView === 'tomorrow' ? tomorrow
+    : taskView === 'date' ? selectedDate : null;
+  const quickTaskWhen = taskView === 'today' ? 'hoy' : taskView === 'tomorrow' ? 'mañana'
+    : quickTaskDue ? new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${quickTaskDue}T00:00:00Z`)) : 'sin fecha';
+  function changeTaskStatus(task: Task, status: TaskStatus) {
+    if (task.status === status) return;
+    void act(async () => {
+      const { data, error } = await client.from('tasks').update({ status }).eq('id', task.id).select('id').maybeSingle();
+      if (error || !data) throw error ?? new Error('Task unavailable');
+      setMessage(`Tarea marcada como ${taskStatuses.find((item) => item.value === status)?.label.toLowerCase()}.`);
+    });
+  }
+  function addQuickTask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const title = quickTaskTitle.trim();
+    if (!title || busy) return;
+    void act(async () => {
+      const { error } = await client.from('tasks').insert({
+        title, owner_id: userId, space_id: quickTaskScope === 'home' && canEditHome ? space?.id : null,
+        priority: 'medium', due_on: quickTaskDue, requirements: null,
+      });
+      if (error) throw error;
+      setQuickTaskTitle('');
+      setMessage('Tarea añadida.');
+    });
+  }
   function navigate(destination: WorkspaceTab) {
+    if (destination === 'tasks' || destination === 'taskNew') setSelectedTaskId(null);
     const url = new URL(window.location.href);
     if (destination === 'overview') url.searchParams.delete('view');
     else url.searchParams.set('view', destination);
@@ -700,7 +731,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
             <button type="button" className="secondary" aria-current={tab === 'taskNew' ? 'page' : undefined} onClick={() => navigate('taskNew')}>+ Nueva</button>
             <button type="button" className="secondary" onClick={() => navigate('calendar')}>Google Calendar</button>
           </nav>
-          {tab === 'tasks' && <>
+          {tab === 'tasks' && !selectedTask && <>
           <nav className="task-views" aria-label="Vistas de tareas">
             <button type="button" className="secondary" aria-pressed={taskView === 'today'} onClick={() => { setTaskView('today'); setNewTaskDue(today); }}>Hoy <span aria-hidden="true">{todayCount}</span></button>
             <button type="button" className="secondary" aria-pressed={taskView === 'tomorrow'} onClick={() => { setTaskView('tomorrow'); setNewTaskDue(tomorrow); }}>Mañana <span aria-hidden="true">{tomorrowCount}</span></button>
@@ -733,64 +764,87 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
             </div></details>
             <button disabled={busy}>Añadir</button>
           </form>}
-          {tab === 'tasks' && <>
-          <p className="task-status-summary">Todas tus tareas: <strong>{taskStatusCounts.pending} pendientes</strong>
-            <strong>{taskStatusCounts.in_progress} en curso</strong><strong>{taskStatusCounts.done} hechas</strong></p>
-          {visibleTasks.length === 0 ? <p>{taskView === 'backlog' ? 'Aún no hay tareas.' : 'No hay tareas pendientes para esta fecha.'}</p> : (
-            <ul className="tasks">
-              {visibleTasks.map((task) => <li key={task.id} className={task.completed ? 'task-completed' : undefined}>
-                <div className="task-heading"><strong>{task.title}</strong>
-                  <span className={`task-state task-state-${task.status}`}>{taskStatuses.find((item) => item.value === task.status)?.label}</span></div>
-                <div className="task-meta">
-                  <span className={`task-priority priority-${task.priority}`}>Prioridad {task.priority === 'high' ? 'alta' : task.priority === 'low' ? 'baja' : 'normal'}</span>
-                  <small>{task.space_id ? 'Casa' : 'Personal'}</small>
-                  {!task.completed && task.due_on && task.due_on < today && <strong className="task-overdue">Atrasada</strong>}
-                  {task.due_on && <time dateTime={task.due_on}>Para {new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${task.due_on}T00:00:00Z`))}</time>}
-                  {task.requirements && <p>{task.requirements}</p>}
+          {tab === 'tasks' && !selectedTask && <>
+            <section className="task-capture" aria-labelledby="task-capture-title">
+              <h2 id="task-capture-title">Anota una tarea</h2>
+              <form onSubmit={addQuickTask}>
+                <AppInput aria-label="Nombre de la tarea" value={quickTaskTitle} maxLength={160}
+                  placeholder="¿Qué tienes que hacer?" onChange={(event) => setQuickTaskTitle(event.currentTarget.value)} />
+                <div className="task-capture-options">
+                  <span>Para {quickTaskWhen}</span>
+                  {canEditHome && <div role="group" aria-label="Visibilidad de la tarea">
+                    <button type="button" className="secondary" aria-pressed={quickTaskScope === 'personal'}
+                      onClick={() => setQuickTaskScope('personal')}>Solo yo</button>
+                    <button type="button" className="secondary" aria-pressed={quickTaskScope === 'home'}
+                      onClick={() => setQuickTaskScope('home')}>En pareja</button>
+                  </div>}
+                  <button type="submit" disabled={busy || !quickTaskTitle.trim()}>Añadir tarea</button>
                 </div>
-                <div className="task-status-actions" role="group" aria-label={`Estado de ${task.title}`}>
-                  {taskStatuses.map((status) => <button key={status.value} type="button" className="secondary"
-                    aria-pressed={task.status === status.value} disabled={busy || (task.space_id !== null && !canEditHome)}
-                    onClick={() => {
-                      if (task.status === status.value) return;
-                      void act(async () => {
-                        const { data, error } = await client.from('tasks').update({ status: status.value })
-                          .eq('id', task.id).select('id').maybeSingle();
-                        if (error || !data) throw error ?? new Error('Task unavailable');
-                        setMessage(`Tarea marcada como ${status.label.toLowerCase()}.`);
-                      });
-                    }}>{status.label}</button>)}
-                </div>
-                <button type="button" className="text-button" disabled={busy || (task.space_id !== null && !canEditHome)}
-                  aria-expanded={editingTaskId === task.id} onClick={() => {
-                    if (editingTaskId === task.id) setEditingTaskId(null);
-                    else {
-                      setEditingTaskId(task.id);
-                      setEditingTaskPriority(task.priority);
-                    }
+              </form>
+              <button type="button" className="text-button" onClick={() => navigate('taskNew')}>Añadir fecha, prioridad o detalles</button>
+            </section>
+            <div className="task-list-heading"><h2>{taskView === 'today' ? 'Para hoy' : taskView === 'tomorrow' ? 'Para mañana'
+              : taskView === 'date' ? `Para ${quickTaskWhen}` : 'Todas las tareas'}</h2>
+              <span>{visibleTasks.length} {visibleTasks.length === 1 ? 'tarea' : 'tareas'}</span></div>
+            {taskView === 'backlog' && <p className="task-status-summary">{taskStatusCounts.pending} pendientes · {taskStatusCounts.in_progress} en curso · {taskStatusCounts.done} hechas</p>}
+            {visibleTasks.length === 0 ? <div className="empty-state"><p>{taskView === 'backlog' ? 'Aún no hay tareas. Anota la primera arriba.' : 'No hay tareas pendientes para este día.'}</p></div> : (
+              <ul className="tasks task-list">
+                {visibleTasks.map((task) => <li key={task.id} className={task.completed ? 'task-completed' : undefined}>
+                  <button type="button" className="task-complete-button" disabled={busy || (task.space_id !== null && !canEditHome)}
+                    aria-label={task.completed ? `Reabrir ${task.title}` : `Marcar ${task.title} como hecha`}
+                    onClick={() => changeTaskStatus(task, task.completed ? 'pending' : 'done')}>{task.completed ? '✓' : ''}</button>
+                  <button type="button" className="task-open" onClick={() => {
+                    setSelectedTaskId(task.id); setEditingTaskPriority(task.priority); window.scrollTo({ top: 0, behavior: 'auto' });
                   }}>
-                  {editingTaskId === task.id ? 'Cerrar edición' : 'Editar detalles'}
-                </button>
-                {editingTaskId === task.id && <form className="task-edit-form" onSubmit={(event) => updateTaskDetails(event, task.id)}>
-                  <PixelSelect label="Prioridad" name="priority" value={editingTaskPriority} options={taskPriorityOptions}
-                    onValueChange={(value) => setEditingTaskPriority(value as TaskPriority)} />
-                  <AppLabel>Fecha límite<AppDateInput name="due_on" defaultValue={task.due_on ?? ''} /></AppLabel>
-                  <AppLabel className="task-requirements">Qué hace falta<AppTextarea name="requirements" maxLength={500}
-                    defaultValue={task.requirements ?? ''} rows={2} /></AppLabel>
-                  <button disabled={busy}>Guardar detalles</button>
-                </form>}
-                <button type="button" className="text-button" disabled={busy || (task.space_id !== null && !canEditHome)}
-                  aria-label={'Eliminar ' + task.title} onClick={() => {
-                    if (!window.confirm('¿Eliminar esta tarea?')) return;
-                    void act(async () => {
-                      const { data, error } = await client.from('tasks').delete().eq('id', task.id).select('id').maybeSingle();
-                      if (error || !data) throw error ?? new Error('Task unavailable');
-                    });
-                  }}>Eliminar</button>
-              </li>)}
-            </ul>
-          )}
+                    <strong>{task.title}</strong>
+                    <span>{task.space_id ? 'En pareja' : 'Solo yo'}
+                      {task.due_on ? ` · ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${task.due_on}T00:00:00Z`))}` : ' · Sin fecha'}
+                      {task.priority === 'high' ? ' · Prioridad alta' : ''}</span>
+                  </button>
+                  <span className={`task-state task-state-${task.status}`}>{taskStatuses.find((item) => item.value === task.status)?.label}</span>
+                  <Menu width={190} position="bottom-end" shadow="md" transitionProps={{ transition: 'pop', duration: 120 }}>
+                    <Menu.Target><button type="button" className="task-menu-button secondary" aria-label={`Acciones de ${task.title}`}>···</button></Menu.Target>
+                    <Menu.Dropdown className="task-action-dropdown">
+                      <Menu.Label>Estado</Menu.Label>
+                      {taskStatuses.map((status) => <Menu.Item key={status.value} disabled={busy || (task.space_id !== null && !canEditHome) || task.status === status.value}
+                        onClick={() => changeTaskStatus(task, status.value)}>{status.label}{task.status === status.value ? ' ✓' : ''}</Menu.Item>)}
+                      <Menu.Divider />
+                      <Menu.Item onClick={() => { setSelectedTaskId(task.id); setEditingTaskPriority(task.priority); }}>Ver detalles</Menu.Item>
+                    </Menu.Dropdown>
+                  </Menu>
+                </li>)}
+              </ul>
+            )}
           </>}
+          {tab === 'tasks' && selectedTask && <section className="task-detail" aria-labelledby="task-detail-title">
+            <button type="button" className="text-button" onClick={() => setSelectedTaskId(null)}>← Volver a la lista</button>
+            <div className="task-detail-heading"><div><span className="dashboard-eyebrow">DETALLE DE TAREA</span>
+              <h2 id="task-detail-title">{selectedTask.title}</h2></div>
+              <span className={`task-state task-state-${selectedTask.status}`}>{taskStatuses.find((item) => item.value === selectedTask.status)?.label}</span></div>
+            <p>{selectedTask.space_id ? 'En pareja' : 'Solo yo'} · {selectedTask.due_on ? `Para ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${selectedTask.due_on}T00:00:00Z`))}` : 'Sin fecha'}</p>
+            <div className="task-status-actions" role="group" aria-label="Cambiar estado">
+              {taskStatuses.map((status) => <button key={status.value} type="button" className="secondary"
+                aria-pressed={selectedTask.status === status.value} disabled={busy || (selectedTask.space_id !== null && !canEditHome)}
+                onClick={() => changeTaskStatus(selectedTask, status.value)}>{status.label}</button>)}
+            </div>
+            <form className="task-edit-form" onSubmit={(event) => updateTaskDetails(event, selectedTask.id)}>
+              <PixelSelect label="Prioridad" name="priority" value={editingTaskPriority} options={taskPriorityOptions}
+                onValueChange={(value) => setEditingTaskPriority(value as TaskPriority)} />
+              <AppLabel>Fecha límite<AppDateInput name="due_on" defaultValue={selectedTask.due_on ?? ''} /></AppLabel>
+              <AppLabel className="task-requirements">Qué hace falta<AppTextarea name="requirements" maxLength={500}
+                defaultValue={selectedTask.requirements ?? ''} rows={3} /></AppLabel>
+              <button disabled={busy || (selectedTask.space_id !== null && !canEditHome)}>Guardar cambios</button>
+            </form>
+            <button type="button" className="text-button task-delete" disabled={busy || (selectedTask.space_id !== null && !canEditHome)}
+              onClick={() => {
+                if (!window.confirm(`¿Eliminar «${selectedTask.title}»?`)) return;
+                void act(async () => {
+                  const { data, error } = await client.from('tasks').delete().eq('id', selectedTask.id).select('id').maybeSingle();
+                  if (error || !data) throw error ?? new Error('Task unavailable');
+                  setSelectedTaskId(null);
+                });
+              }}>Eliminar tarea</button>
+          </section>}
         </section>
       ) : tab === 'expenses' ? (
         <Expenses client={client} userId={userId} spaceId={space?.id ?? null} canEditHome={canEditHome} />
