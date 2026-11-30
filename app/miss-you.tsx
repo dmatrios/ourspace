@@ -64,17 +64,24 @@ export default function MissYou({ client, spaceId, userId }: { client: Client; s
 
   useEffect(() => {
     let initial: unknown = [];
+    let inFlight = false;
     try { initial = JSON.parse(window.localStorage.getItem(storageKey) ?? '[]'); } catch { /* Reinicia los indicadores locales dañados. */ }
     const load = window.setTimeout(() => setSeenActivity(Array.isArray(initial) ? initial : []), 0);
-    const update = () => { void refresh().catch(() => setMessage('No se pudieron cargar los avisos.')); };
+    const update = () => {
+      if (document.hidden || inFlight) return;
+      inFlight = true;
+      void refresh().catch(() => setMessage('No se pudieron cargar los avisos.')).finally(() => { inFlight = false; });
+    };
+    const onVisibility = () => { if (!document.hidden) update(); };
     const first = window.setTimeout(update, 0);
-    const timer = window.setInterval(update, 5000);
+    const timer = window.setInterval(update, 15000);
     window.addEventListener('focus', update);
+    document.addEventListener('visibilitychange', onVisibility);
     if (typeof Notification !== 'undefined') {
       const permissionTimer = window.setTimeout(() => setPermission(Notification.permission), 0);
-      return () => { window.clearTimeout(load); window.clearTimeout(first); window.clearTimeout(permissionTimer); window.clearInterval(timer); window.removeEventListener('focus', update); };
+      return () => { window.clearTimeout(load); window.clearTimeout(first); window.clearTimeout(permissionTimer); window.clearInterval(timer); window.removeEventListener('focus', update); document.removeEventListener('visibilitychange', onVisibility); };
     }
-    return () => { window.clearTimeout(load); window.clearTimeout(first); window.clearInterval(timer); window.removeEventListener('focus', update); };
+    return () => { window.clearTimeout(load); window.clearTimeout(first); window.clearInterval(timer); window.removeEventListener('focus', update); document.removeEventListener('visibilitychange', onVisibility); };
   }, [refresh, storageKey]);
 
   async function send() {
@@ -96,6 +103,7 @@ export default function MissYou({ client, spaceId, userId }: { client: Client; s
 
   function toggleInbox() {
     if (!open) {
+      void refresh().catch(() => setMessage('No se pudieron cargar los avisos.'));
       const next = [...new Set([...seenActivity, ...activity.map((item) => item.id)])].slice(-100);
       setSeenActivity(next);
       window.localStorage.setItem(storageKey, JSON.stringify(next));

@@ -217,6 +217,7 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
   const [partner, setPartner] = useState<Partner | null>(null);
   const [liveStatus, setLiveStatus] = useState<'connecting' | 'connected' | 'error'>('connecting');
   const [connectionAttempt, setConnectionAttempt] = useState(0);
+  const retryCount = useRef(0);
   const [interaction, setInteraction] = useState<Interaction | null>(null);
   const [selfSmall, setSelfSmall] = useState(false);
   const [partnerSmall, setPartnerSmall] = useState(false);
@@ -240,9 +241,45 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
   useEffect(() => {
     if (!paired) return;
     let active = true;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let absenceTimer: ReturnType<typeof setTimeout> | null = null;
     const channel = client.channel(`ourspace:room:${spaceId}`, {
       config: { private: true, presence: { key: userId, enabled: true }, broadcast: { self: false } },
     });
+    const clearAbsence = () => {
+      if (absenceTimer) clearTimeout(absenceTimer);
+      absenceTimer = null;
+    };
+    const markAbsent = () => {
+      if (!partnerId.current || absenceTimer) return;
+      absenceTimer = setTimeout(() => {
+        if (!active) return;
+        partnerId.current = null;
+        setPartner(null);
+        absenceTimer = null;
+      }, 12000);
+    };
+    const reconnect = () => {
+      if (!active || reconnectTimer) return;
+      channelRef.current = null;
+      setLiveStatus('error');
+      markAbsent();
+      const delay = Math.min(1000 * 2 ** Math.min(retryCount.current, 4), 15000);
+      retryCount.current += 1;
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        if (!active) return;
+        setLiveStatus('connecting');
+        setConnectionAttempt((attempt) => attempt + 1);
+      }, delay);
+    };
+    const retryNow = () => {
+      if (!active || !reconnectTimer) return;
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+      setLiveStatus('connecting');
+      setConnectionAttempt((attempt) => attempt + 1);
+    };
     const syncPartner = () => {
       if (!active) return;
       for (const [key, entries] of Object.entries(channel.presenceState())) {
@@ -252,14 +289,14 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
           const position = readDestination(data.destination);
           const appearance = readAppearance(data.appearance);
           if (position && appearance) {
+            clearAbsence();
             partnerId.current = key;
             setPartner({ userId: key, destination: position, appearance });
             return;
           }
         }
       }
-      partnerId.current = null;
-      setPartner(null);
+      markAbsent();
     };
     channel.on('presence', { event: 'sync' }, syncPartner);
     channel.on('broadcast', { event: 'move' }, ({ payload }) => {
@@ -278,29 +315,41 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
     channel.subscribe((status) => {
       if (!active) return;
       if (status === 'SUBSCRIBED') {
+        if (reconnectTimer) clearTimeout(reconnectTimer);
+        reconnectTimer = null;
         channelRef.current = channel;
         void channel.track({ user_id: userId, destination: latestDestination.current,
           appearance: latestAppearance.current }).then((result) => {
-            if (active) setLiveStatus(result === 'ok' ? 'connected' : 'error');
-          }).catch(() => { if (active) setLiveStatus('error'); });
+            if (!active) return;
+            if (result === 'ok') {
+              retryCount.current = 0;
+              setLiveStatus('connected');
+            }
+            else reconnect();
+          }).catch(reconnect);
         syncPartner();
       } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-        channelRef.current = null;
-        setLiveStatus('error');
-        setPartner(null);
+        reconnect();
       }
     });
     const restore = () => {
-      if (document.hidden || !channelRef.current) return;
+      if (document.hidden) return;
+      if (!channelRef.current) { retryNow(); return; }
       void channel.track({ user_id: userId, destination: latestDestination.current,
-        appearance: latestAppearance.current }).then(syncPartner).catch(() => setLiveStatus('error'));
+        appearance: latestAppearance.current }).then((result) => {
+          if (result === 'ok') syncPartner();
+          else reconnect();
+        }).catch(reconnect);
     };
     document.addEventListener('visibilitychange', restore);
+    window.addEventListener('online', retryNow);
     return () => {
       active = false;
       document.removeEventListener('visibilitychange', restore);
+      window.removeEventListener('online', retryNow);
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      clearAbsence();
       channelRef.current = null;
-      partnerId.current = null;
       if (trackTimer.current) clearTimeout(trackTimer.current);
       if (interactionTimer.current) clearTimeout(interactionTimer.current);
       void client.removeChannel(channel);
@@ -310,7 +359,7 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
   useEffect(() => {
     latestAppearance.current = avatar.appearance;
     if (channelRef.current) void channelRef.current.track({ user_id: userId,
-      destination: latestDestination.current, appearance: avatar.appearance });
+      destination: latestDestination.current, appearance: avatar.appearance }).catch(() => setLiveStatus('error'));
   }, [avatar.appearance, userId]);
 
   function goTo(position: Destination) {
@@ -318,11 +367,11 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
     setDestination(position);
     const channel = channelRef.current;
     if (!channel) return;
-    void channel.send({ type: 'broadcast', event: 'move', payload: { user_id: userId, destination: position } });
+    void channel.send({ type: 'broadcast', event: 'move', payload: { user_id: userId, destination: position } }).catch(() => setLiveStatus('error'));
     if (trackTimer.current) clearTimeout(trackTimer.current);
     trackTimer.current = setTimeout(() => {
       void channel.track({ user_id: userId, destination: latestDestination.current,
-        appearance: latestAppearance.current });
+        appearance: latestAppearance.current }).catch(() => setLiveStatus('error'));
     }, 350);
   }
 
@@ -336,7 +385,7 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
     if (interactionTimer.current) clearTimeout(interactionTimer.current);
     setInteraction(kind); setSelfSmall(false); setPartnerSmall(kind === 'chipotle');
     if (kind !== 'chipotle') goTo(insideRoom(partner.destination.x + (kind === 'hands' ? -.39 : -.24), partner.destination.z));
-    void channelRef.current.send({ type: 'broadcast', event: 'interaction', payload: { user_id: userId, kind } });
+    void channelRef.current.send({ type: 'broadcast', event: 'interaction', payload: { user_id: userId, kind } }).catch(() => setLiveStatus('error'));
     interactionTimer.current = setTimeout(() => { setInteraction(null); setSelfSmall(false); setPartnerSmall(false); }, 3800);
   }
 
@@ -396,9 +445,9 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
             selectedId={furniture.selectedId} onSelect={furniture.setSelectedId} openTasks={openTasks} />
         </Canvas>
       </div>
-      {paired && <div className="room-presence-status" role="status"><span>{partner ? '● Los dos están en la casa.'
-        : liveStatus === 'error' ? '● La casa perdió la conexión en vivo.'
-          : liveStatus === 'connecting' ? '● Conectando la casa en vivo…' : '○ Tu pareja no está en la casa ahora.'}</span>
+      {paired && <div className="room-presence-status" role="status"><span>{liveStatus === 'error' ? '● Reconectando la casa en vivo…'
+          : liveStatus === 'connecting' ? '● Conectando la casa en vivo…'
+            : partner ? '● Los dos están en la casa.' : '○ Tu pareja no está en la casa ahora.'}</span>
         {liveStatus === 'error' && <button type="button" className="text-button" onClick={() => {
           setLiveStatus('connecting'); setConnectionAttempt((attempt) => attempt + 1);
         }}>Reconectar</button>}</div>}
