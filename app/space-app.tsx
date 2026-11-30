@@ -1,6 +1,6 @@
 'use client';
 
-import { AppDateInput, AppInput, AppLabel, AppTextarea } from './ui-fields';
+import { AppDateInput, AppInput, AppLabel, AppTextarea, AppTimeInput } from './ui-fields';
 
 import type { Session } from '@supabase/supabase-js';
 import { Menu } from '@mantine/core';
@@ -32,7 +32,7 @@ type Client = NonNullable<ReturnType<typeof connect>>;
 type Space = { id: string; owner_id: string; state: 'waiting' | 'paired' | 'separated' | 'retained' };
 type TaskPriority = 'high' | 'medium' | 'low';
 type TaskStatus = 'pending' | 'in_progress' | 'done';
-type TaskView = 'backlog' | 'today' | 'tomorrow' | 'date';
+type TaskView = 'backlog' | 'today' | 'tomorrow' | 'date' | 'history';
 type WorkspaceTab = 'overview' | 'home' | 'story' | 'avatar' | 'decor' | 'tasks' | 'taskNew' | 'calendar'
   | 'goals' | 'chat' | 'expenses' | 'courier' | 'cycle' | 'lists' | 'wishes' | 'reminders' | 'account';
 const navigationGroups: { label: string; items: { tab: WorkspaceTab; label: string }[] }[] = [
@@ -56,7 +56,8 @@ const navigationGroups: { label: string; items: { tab: WorkspaceTab; label: stri
 const navigation = navigationGroups.flatMap((group) => group.items);
 type Task = {
   id: string; space_id: string | null; title: string; completed: boolean;
-  status: TaskStatus; priority: TaskPriority; due_on: string | null; requirements: string | null; created_at: string;
+  status: TaskStatus; priority: TaskPriority; due_on: string | null; due_time: string | null;
+  requirements: string | null; created_at: string; completed_at: string | null;
 };
 
 const taskPriorityOptions: PixelSelectOption[] = [
@@ -296,10 +297,13 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   const [selectedDate, setSelectedDate] = useState(() => limaDate(new Date()));
   const [newTaskDue, setNewTaskDue] = useState(() => limaDate(new Date()));
   const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('medium');
+  const [newTaskTime, setNewTaskTime] = useState('');
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [editingTaskPriority, setEditingTaskPriority] = useState<TaskPriority>('medium');
   const [quickTaskTitle, setQuickTaskTitle] = useState('');
   const [quickTaskScope, setQuickTaskScope] = useState<'personal' | 'home'>('personal');
+  const [quickTaskTime, setQuickTaskTime] = useState('');
+  const [quickTaskPriority, setQuickTaskPriority] = useState<TaskPriority>('medium');
   const generation = useRef(0);
 
   useEffect(() => {
@@ -336,7 +340,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     const current = ++generation.current;
     const [home, list, request] = await Promise.all([
       client.from('spaces').select('id,owner_id,state').maybeSingle(),
-      client.from('tasks').select('id,space_id,title,completed,status,priority,due_on,requirements,created_at'),
+      client.from('tasks').select('id,space_id,title,completed,status,priority,due_on,due_time,requirements,created_at,completed_at'),
       client.rpc('pending_partner'),
     ]);
     if (current !== generation.current) return;
@@ -424,7 +428,8 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     void act(async () => {
       const { error } = await client.from('tasks').insert({
         title, owner_id: userId, space_id: data.get('scope') === 'home' ? space?.id : null,
-        priority: data.get('priority'), due_on: dueOn || null, requirements: requirements || null,
+        priority: data.get('priority'), due_on: dueOn || null,
+        due_time: dueOn ? newTaskTime || null : null, requirements: requirements || null,
       });
       if (error) throw error;
       form.querySelector<HTMLInputElement>('input[name="title"]')!.value = '';
@@ -441,6 +446,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     void act(async () => {
       const { data: updated, error } = await client.from('tasks').update({
         priority: data.get('priority'), due_on: String(data.get('due_on') ?? '') || null,
+        due_time: String(data.get('due_on') ?? '') ? String(data.get('due_time') ?? '') || null : null,
         requirements: requirements || null,
       }).eq('id', taskId).select('id').maybeSingle();
       if (error || !updated) throw error ?? new Error('Task unavailable');
@@ -458,15 +464,20 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   const orderedTasks = [...tasks].sort((a, b) => statusOrder[a.status] - statusOrder[b.status]
     || priorityOrder[a.priority] - priorityOrder[b.priority]
     || (a.due_on ?? '9999-12-31').localeCompare(b.due_on ?? '9999-12-31')
+    || (a.due_time ?? '99:99').localeCompare(b.due_time ?? '99:99')
     || b.created_at.localeCompare(a.created_at));
   const today = limaDate(new Date());
   const tomorrow = followingDate(today);
   const visibleTasks = orderedTasks.filter((task) => {
+    if (taskView === 'history') return task.completed;
     if (taskView === 'backlog') return true;
-    if (task.completed || !task.due_on) return false;
-    if (taskView === 'today') return task.due_on <= today;
+    if (taskView === 'today') return (task.due_on === today)
+      || (!task.completed && !!task.due_on && task.due_on < today)
+      || (task.completed && !!task.completed_at && limaDate(new Date(task.completed_at)) === today);
     return task.due_on === (taskView === 'tomorrow' ? tomorrow : selectedDate);
-  });
+  }).sort((a, b) => taskView === 'history'
+    ? (b.completed_at ?? b.created_at).localeCompare(a.completed_at ?? a.created_at)
+    : 0);
   const todayCount = tasks.filter((task) => !task.completed && task.due_on && task.due_on <= today).length;
   const tomorrowCount = tasks.filter((task) => !task.completed && task.due_on === tomorrow).length;
   const todayTasks = orderedTasks.filter((task) => !task.completed && task.due_on && task.due_on <= today)
@@ -498,10 +509,13 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     void act(async () => {
       const { error } = await client.from('tasks').insert({
         title, owner_id: userId, space_id: quickTaskScope === 'home' && canEditHome ? space?.id : null,
-        priority: 'medium', due_on: quickTaskDue, requirements: null,
+        priority: quickTaskPriority, due_on: quickTaskDue,
+        due_time: quickTaskDue ? quickTaskTime || null : null, requirements: null,
       });
       if (error) throw error;
       setQuickTaskTitle('');
+      setQuickTaskTime('');
+      setQuickTaskPriority('medium');
       setMessage('Tarea añadida.');
     });
   }
@@ -737,6 +751,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
             <button type="button" className="secondary" aria-pressed={taskView === 'tomorrow'} onClick={() => { setTaskView('tomorrow'); setNewTaskDue(tomorrow); }}>Mañana <span aria-hidden="true">{tomorrowCount}</span></button>
             <button type="button" className="secondary" aria-pressed={taskView === 'backlog'} onClick={() => { setTaskView('backlog'); setNewTaskDue(''); }}>Todas</button>
             <button type="button" className="secondary" aria-pressed={taskView === 'date'} onClick={() => { setTaskView('date'); setNewTaskDue(selectedDate); }}>Fecha</button>
+            <button type="button" className="secondary" aria-pressed={taskView === 'history'} onClick={() => setTaskView('history')}>Historial</button>
           </nav>
           {taskView === 'date' && <AppLabel className="task-date-picker">Ver tareas del día
             <AppDateInput value={selectedDate} onChange={(value) => { if (value) { setSelectedDate(value); setNewTaskDue(value); } }} />
@@ -755,21 +770,30 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
               <button type="button" className="secondary" aria-pressed={newTaskDue === tomorrow} onClick={() => setNewTaskDue(tomorrow)}>Mañana</button>
               <button type="button" className="secondary" aria-pressed={!newTaskDue} onClick={() => setNewTaskDue('')}>Sin fecha</button>
             </div>
-            <details className="task-more"><summary>Prioridad y detalles</summary><div>
+            <details className="task-more"><summary>Hora, prioridad y detalles</summary><div>
               <PixelSelect label="Prioridad" name="priority" value={newTaskPriority} options={taskPriorityOptions}
                 onValueChange={(value) => setNewTaskPriority(value as TaskPriority)} />
               <AppLabel>Otra fecha<AppDateInput name="due_on" value={newTaskDue} onChange={(value) => setNewTaskDue(value ?? '')} /></AppLabel>
+              <AppLabel>Hora límite (opcional)<AppTimeInput value={newTaskTime} onChange={setNewTaskTime}
+                clearable disabled={!newTaskDue} /></AppLabel>
               <AppLabel className="task-requirements">Qué hace falta<AppTextarea name="requirements" maxLength={500}
                 placeholder="Materiales, pasos o ayuda" rows={2} /></AppLabel>
             </div></details>
             <button disabled={busy}>Añadir</button>
           </form>}
           {tab === 'tasks' && !selectedTask && <>
-            <section className="task-capture" aria-labelledby="task-capture-title">
+            {taskView !== 'history' && <section className="task-capture" aria-labelledby="task-capture-title">
               <h2 id="task-capture-title">Anota una tarea</h2>
               <form onSubmit={addQuickTask}>
                 <AppInput aria-label="Nombre de la tarea" value={quickTaskTitle} maxLength={160}
                   placeholder="¿Qué tienes que hacer?" onChange={(event) => setQuickTaskTitle(event.currentTarget.value)} />
+                <details className="task-capture-more"><summary>Hora límite e importancia (opcional)</summary>
+                  <div>
+                    {quickTaskDue && <AppLabel>Hora límite<AppTimeInput value={quickTaskTime} onChange={setQuickTaskTime} clearable /></AppLabel>}
+                    <PixelSelect label="Importancia" name="priority" value={quickTaskPriority} options={taskPriorityOptions}
+                      onValueChange={(value) => setQuickTaskPriority(value as TaskPriority)} />
+                  </div>
+                </details>
                 <div className="task-capture-options">
                   <span>Para {quickTaskWhen}</span>
                   {canEditHome && <div role="group" aria-label="Visibilidad de la tarea">
@@ -782,12 +806,12 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
                 </div>
               </form>
               <button type="button" className="text-button" onClick={() => navigate('taskNew')}>Añadir fecha, prioridad o detalles</button>
-            </section>
+            </section>}
             <div className="task-list-heading"><h2>{taskView === 'today' ? 'Para hoy' : taskView === 'tomorrow' ? 'Para mañana'
-              : taskView === 'date' ? `Para ${quickTaskWhen}` : 'Todas las tareas'}</h2>
+              : taskView === 'date' ? `Para ${quickTaskWhen}` : taskView === 'history' ? 'Historial de tareas' : 'Todas las tareas'}</h2>
               <span>{visibleTasks.length} {visibleTasks.length === 1 ? 'tarea' : 'tareas'}</span></div>
             {taskView === 'backlog' && <p className="task-status-summary">{taskStatusCounts.pending} pendientes · {taskStatusCounts.in_progress} en curso · {taskStatusCounts.done} hechas</p>}
-            {visibleTasks.length === 0 ? <div className="empty-state"><p>{taskView === 'backlog' ? 'Aún no hay tareas. Anota la primera arriba.' : 'No hay tareas pendientes para este día.'}</p></div> : (
+            {visibleTasks.length === 0 ? <div className="empty-state"><p>{taskView === 'history' ? 'Aún no hay tareas hechas.' : taskView === 'backlog' ? 'Aún no hay tareas. Anota la primera arriba.' : 'No hay tareas para este día.'}</p></div> : (
               <ul className="tasks task-list">
                 {visibleTasks.map((task) => <li key={task.id} className={task.completed ? 'task-completed' : undefined}>
                   <button type="button" className="task-complete-button" disabled={busy || (task.space_id !== null && !canEditHome)}
@@ -799,9 +823,13 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
                     <strong>{task.title}</strong>
                     <span>{task.space_id ? 'En pareja' : 'Solo yo'}
                       {task.due_on ? ` · ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${task.due_on}T00:00:00Z`))}` : ' · Sin fecha'}
-                      {task.priority === 'high' ? ' · Prioridad alta' : ''}</span>
+                      {task.due_time ? ` · ${task.due_time.slice(0, 5)}` : ''}
+                      {taskView === 'history' && task.completed_at ? ` · Hecha el ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima' }).format(new Date(task.completed_at))}` : ''}</span>
                   </button>
-                  <span className={`task-state task-state-${task.status}`}>{taskStatuses.find((item) => item.value === task.status)?.label}</span>
+                  <span className="task-badges">
+                    <span className={`task-priority priority-${task.priority}`} aria-label={`Importancia ${taskPriorityOptions.find((item) => item.value === task.priority)?.label.toLowerCase()}`}>{taskPriorityOptions.find((item) => item.value === task.priority)?.label}</span>
+                    <span className={`task-state task-state-${task.status}`}>{taskStatuses.find((item) => item.value === task.status)?.label}</span>
+                  </span>
                   <Menu width={190} position="bottom-end" shadow="md" transitionProps={{ transition: 'pop', duration: 120 }}>
                     <Menu.Target><button type="button" className="task-menu-button secondary" aria-label={`Acciones de ${task.title}`}>···</button></Menu.Target>
                     <Menu.Dropdown className="task-action-dropdown">
@@ -821,16 +849,17 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
             <div className="task-detail-heading"><div><span className="dashboard-eyebrow">DETALLE DE TAREA</span>
               <h2 id="task-detail-title">{selectedTask.title}</h2></div>
               <span className={`task-state task-state-${selectedTask.status}`}>{taskStatuses.find((item) => item.value === selectedTask.status)?.label}</span></div>
-            <p>{selectedTask.space_id ? 'En pareja' : 'Solo yo'} · {selectedTask.due_on ? `Para ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${selectedTask.due_on}T00:00:00Z`))}` : 'Sin fecha'}</p>
+            <p>{selectedTask.space_id ? 'En pareja' : 'Solo yo'} · {selectedTask.due_on ? `Para ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${selectedTask.due_on}T00:00:00Z`))}` : 'Sin fecha'}{selectedTask.due_time ? ` a las ${selectedTask.due_time.slice(0, 5)}` : ''} · Importancia {taskPriorityOptions.find((item) => item.value === selectedTask.priority)?.label.toLowerCase()}</p>
             <div className="task-status-actions" role="group" aria-label="Cambiar estado">
               {taskStatuses.map((status) => <button key={status.value} type="button" className="secondary"
                 aria-pressed={selectedTask.status === status.value} disabled={busy || (selectedTask.space_id !== null && !canEditHome)}
                 onClick={() => changeTaskStatus(selectedTask, status.value)}>{status.label}</button>)}
             </div>
-            <form className="task-edit-form" onSubmit={(event) => updateTaskDetails(event, selectedTask.id)}>
+            <form key={selectedTask.id} className="task-edit-form" onSubmit={(event) => updateTaskDetails(event, selectedTask.id)}>
               <PixelSelect label="Prioridad" name="priority" value={editingTaskPriority} options={taskPriorityOptions}
                 onValueChange={(value) => setEditingTaskPriority(value as TaskPriority)} />
               <AppLabel>Fecha límite<AppDateInput name="due_on" defaultValue={selectedTask.due_on ?? ''} /></AppLabel>
+              <AppLabel>Hora límite (opcional)<AppTimeInput name="due_time" defaultValue={selectedTask.due_time?.slice(0, 5) ?? ''} clearable /></AppLabel>
               <AppLabel className="task-requirements">Qué hace falta<AppTextarea name="requirements" maxLength={500}
                 defaultValue={selectedTask.requirements ?? ''} rows={3} /></AppLabel>
               <button disabled={busy || (selectedTask.space_id !== null && !canEditHome)}>Guardar cambios</button>

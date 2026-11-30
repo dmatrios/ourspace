@@ -33,7 +33,7 @@ before(async () => {
     create function storage.foldername(path text) returns text[] language sql stable as
       $$ select string_to_array(path, '/') $$;
   `);
-  for (const migration of ['20261121000100_first_space.sql', '20261121000200_room_style.sql', '20261121000300_couple_onboarding.sql', '20261126000200_six_digit_invitation_codes.sql', '20261127000100_onboarding_while_waiting.sql', '20261127000200_avatar_customization.sql', '20261127000300_task_backlog_details.sql', '20261127000400_expenses.sql', '20261127000500_live_room_presence.sql', '20261128000100_courier_role_avatar.sql', '20261128000200_courier_work.sql', '20261128000300_self_deletion.sql', '20261128000400_vehicle_odometer.sql', '20261128000500_partner_courier_logging.sql', '20261128000600_miss_you_signals.sql', '20261128000700_room_furniture.sql', '20261129000100_rinde_ruc.sql', '20261129000200_shared_goals.sql', '20261129000300_couple_chat.sql', '20261130000100_life_lists.sql', '20261130000200_personal_reminders.sql', '20261130000300_activity_finance_avatar.sql', '20261130000400_task_status.sql']) {
+  for (const migration of ['20261121000100_first_space.sql', '20261121000200_room_style.sql', '20261121000300_couple_onboarding.sql', '20261126000200_six_digit_invitation_codes.sql', '20261127000100_onboarding_while_waiting.sql', '20261127000200_avatar_customization.sql', '20261127000300_task_backlog_details.sql', '20261127000400_expenses.sql', '20261127000500_live_room_presence.sql', '20261128000100_courier_role_avatar.sql', '20261128000200_courier_work.sql', '20261128000300_self_deletion.sql', '20261128000400_vehicle_odometer.sql', '20261128000500_partner_courier_logging.sql', '20261128000600_miss_you_signals.sql', '20261128000700_room_furniture.sql', '20261129000100_rinde_ruc.sql', '20261129000200_shared_goals.sql', '20261129000300_couple_chat.sql', '20261130000100_life_lists.sql', '20261130000200_personal_reminders.sql', '20261130000300_activity_finance_avatar.sql', '20261130000400_task_status.sql', '20261130000500_task_time_history.sql']) {
     await db.exec(await readFile('supabase/migrations/' + migration, 'utf8'));
   }
   await db.exec(`
@@ -411,7 +411,11 @@ test('las tareas conservan pendiente, en curso y hecha sin perder la compatibili
   assert.equal(await value(a, 'select status from tasks where id = $1', [privateTask]), 'pending');
   assert.equal(await value(a, "update tasks set status = 'in_progress' where id = $1 returning completed", [privateTask]), false);
   assert.equal(await value(a, "update tasks set status = 'done' where id = $1 returning completed", [privateTask]), true);
+  assert.ok(await value(a, 'select completed_at from tasks where id = $1', [privateTask]));
+  assert.equal(await value(a, "update tasks set due_on = date '2026-11-30', due_time = time '14:30' where id = $1 returning due_time", [privateTask]), '14:30:00');
+  assert.ok(await value(a, 'select completed_at from tasks where id = $1', [privateTask]));
   assert.equal(await value(a, 'update tasks set completed = false where id = $1 returning status', [privateTask]), 'pending');
+  assert.equal(await value(a, 'select completed_at from tasks where id = $1', [privateTask]), null);
   assert.equal(await value(a, "update tasks set status = 'in_progress' where id = $1 returning status", [sharedTask]), 'in_progress');
   assert.equal(await value(c, "update tasks set status = 'done' where id = $1 returning id", [sharedTask]), undefined);
   await assert.rejects(as(a, "update tasks set status = 'invalid' where id = $1", [sharedTask]), /check constraint/);
@@ -455,6 +459,8 @@ test('una tarea privada queda aislada, la compartida persiste y el exmiembro pie
   assert.equal(await value(b, "select save_room_style('forest', 2)"), false);
   const archive = await value(b, 'select export_separated_space()');
   assert.deepEqual(archive.tasks.map(task => task.title), ['Compartida']);
+  assert.equal(archive.tasks[0].status, 'done');
+  assert.equal(archive.tasks[0].due_time, null);
   assert.deepEqual(archive.goals.map(goal => goal.title), ['Viaje juntos']);
   assert.deepEqual(archive.messages.map(msg => msg.body), ['¿Nos vemos luego?', '¡Sí!']);
   assert.deepEqual(archive.expenses.map(expense => expense.description), ['Casa']);

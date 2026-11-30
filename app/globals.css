@@ -227,6 +227,8 @@ p { color: var(--muted); line-height: 1.55; }
 .task-capture { display: grid; gap: .55rem; padding: 1rem; border: 2px solid var(--wood); background: #f0e7c7; }
 .task-capture h2 { margin: 0; font-size: 1.15rem; }
 .task-capture form { display: grid; gap: .6rem; }
+.task-capture-more summary { width: fit-content; cursor: pointer; color: var(--ink); font-size: .9rem; font-weight: 700; }
+.task-capture-more > div { display: grid; grid-template-columns: repeat(2, minmax(0, 12rem)); gap: .65rem; padding-top: .65rem; }
 .task-capture-options { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; }
 .task-capture-options > span { color: var(--muted); font-size: .88rem; font-weight: 700; }
 .task-capture-options > div { display: flex; flex-wrap: wrap; gap: .35rem; }
@@ -245,6 +247,7 @@ p { color: var(--muted); line-height: 1.55; }
 .task-list button.task-open:hover:not(:disabled) { background: transparent; color: #476851; }
 .task-open span { color: var(--muted); font-size: .83rem; font-weight: 400; }
 .task-completed .task-open strong { color: var(--muted); text-decoration: line-through; }
+.task-badges { display: flex; align-items: center; gap: .35rem; }
 .task-list button.task-menu-button { width: 2.2rem; min-height: 2.2rem; padding: 0; box-shadow: none; font-size: 1.25rem; line-height: 1; }
 .task-action-dropdown { border: 2px solid var(--wood); border-radius: 0; background: var(--paper); box-shadow: 3px 3px 0 var(--shadow); }
 .task-action-dropdown button { color: var(--ink); font-weight: 600; }
@@ -338,9 +341,10 @@ p { color: var(--muted); line-height: 1.55; }
 }
 @media (max-width: 540px) {
   .task-list li { grid-template-columns: 2.2rem minmax(0, 1fr) 2.2rem; }
-  .task-list .task-state { grid-column: 2; grid-row: 2; justify-self: start; }
+  .task-list .task-badges { grid-column: 2; grid-row: 2; flex-wrap: wrap; }
   .task-list .task-menu-button { grid-column: 3; grid-row: 1 / 3; }
   .task-capture-options > button[type=submit] { width: 100%; margin-left: 0; }
+  .task-capture-more > div { grid-template-columns: 1fr; }
   .task-detail .task-edit-form { grid-template-columns: 1fr; }
   .task-detail .task-edit-form .task-requirements { grid-column: 1; }
   .workspace-menu-group > div { grid-template-columns: 1fr; }
