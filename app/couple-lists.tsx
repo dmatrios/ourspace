@@ -8,7 +8,7 @@ import { connect } from '../lib/supabase';
 import PixelSelect from './pixel-select';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
-type Craving = { id: string; title: string; kind: 'food' | 'dessert'; note: string; tried: boolean; created_at: string };
+type Craving = { id: string; title: string; kind: 'food' | 'dessert'; urgency: 'low' | 'normal' | 'high'; note: string; tried: boolean; created_at: string };
 type Wish = { id: string; title: string; product_url: string | null; photo_path: string | null; bought: boolean; created_at: string };
 
 export default function CoupleLists({ client, userId, spaceId, canEdit, view, onViewChange }: {
@@ -19,6 +19,7 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
   const [wishes, setWishes] = useState<Wish[]>([]);
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [kind, setKind] = useState('food');
+  const [urgency, setUrgency] = useState('normal');
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState('');
@@ -26,7 +27,7 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
   const refresh = useCallback(async () => {
     if (!spaceId) { setLoaded(true); return; }
     const [a, b] = await Promise.all([
-      client.from('cravings').select('id,title,kind,note,tried,created_at').eq('space_id', spaceId).order('created_at', { ascending: false }),
+      client.from('cravings').select('id,title,kind,urgency,note,tried,created_at').eq('space_id', spaceId).order('created_at', { ascending: false }),
       client.from('wish_items').select('id,title,product_url,photo_path,bought,created_at').eq('space_id', spaceId).order('created_at', { ascending: false }),
     ]);
     if (a.error || b.error) throw a.error ?? b.error;
@@ -35,7 +36,9 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
       const { data } = await client.storage.from('wishlist-photos').createSignedUrl(item.photo_path!, 3600);
       return [item.id, data?.signedUrl ?? ''] as const;
     }));
-    setCravings((a.data ?? []) as Craving[]); setWishes(nextWishes);
+    setCravings(((a.data ?? []) as Craving[]).sort((left, right) => Number(left.tried) - Number(right.tried)
+      || ({ high: 0, normal: 1, low: 2 }[left.urgency] ?? 1) - ({ high: 0, normal: 1, low: 2 }[right.urgency] ?? 1)
+      || right.created_at.localeCompare(left.created_at))); setWishes(nextWishes);
     setPhotos(Object.fromEntries(signed)); setLoaded(true);
   }, [client, spaceId]);
   useEffect(() => {
@@ -43,9 +46,9 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
     return () => window.clearTimeout(timer);
   }, [refresh]);
 
-  async function act(operation: () => Promise<void>, success: string) {
+  async function act(operation: () => Promise<void>, success: string, after?: () => void) {
     setBusy(true); setMessage('');
-    try { await operation(); await refresh(); setMessage(success); }
+    try { await operation(); await refresh(); after?.(); setMessage(success); }
     catch { setMessage('No se pudo guardar. Comprueba los datos y la conexión.'); }
     finally { setBusy(false); }
   }
@@ -55,10 +58,10 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
     const form = event.currentTarget; const data = new FormData(form);
     void act(async () => {
       const { error } = await client.from('cravings').insert({ space_id: spaceId, created_by: userId,
-        title: String(data.get('title') ?? '').trim(), kind, note: String(data.get('note') ?? '').trim() });
+        title: String(data.get('title') ?? '').trim(), kind, urgency, note: String(data.get('note') ?? '').trim() });
       if (error) throw error;
-      form.reset(); setKind('food');
-    }, 'Antojo añadido para los dos.');
+      form.reset(); setKind('food'); setUrgency('normal');
+    }, 'Antojo añadido para los dos.', () => setScreen('list'));
   }
 
   function addWish(event: FormEvent<HTMLFormElement>) {
@@ -85,7 +88,7 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
         throw error;
       }
       form.reset();
-    }, 'Deseo añadido a la lista.');
+    }, 'Deseo añadido a la lista.', () => setScreen('list'));
   }
 
   return <section className="panel couple-lists">
@@ -106,6 +109,7 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
       <form className="life-form" onSubmit={addCraving}>
         <AppLabel>Comida o postre<AppInput name="title" maxLength={120} required placeholder="Ej. Pie de limón" /></AppLabel>
         <PixelSelect label="Tipo" name="kind" value={kind} options={[{ value: 'food', label: 'Comida' }, { value: 'dessert', label: 'Postre' }]} onValueChange={setKind} />
+        <PixelSelect label="Urgencia" name="urgency" value={urgency} options={[{ value: 'low', label: 'Cuando se pueda' }, { value: 'normal', label: 'Pronto' }, { value: 'high', label: '¡Se me antoja ya!' }]} onValueChange={setUrgency} />
         <details className="form-more"><summary>Agregar nota</summary><div>
           <AppLabel>Nota<AppInput name="note" maxLength={300} placeholder="¿Dónde quieren probarlo?" /></AppLabel>
         </div></details>
@@ -116,9 +120,9 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
       <h2>Lista de antojos</h2>
       {!loaded ? <p>Cargando…</p> : cravings.length === 0 ? <div className="empty-state"><p>Aún no tienen antojos.</p>
         <button type="button" onClick={() => setScreen('new')}>Añadir el primero</button></div>
-        : <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Antojo</th><th>Tipo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-          {cravings.map((item) => <tr key={item.id}><td><strong>{item.title}</strong><small>{item.note}</small></td>
-            <td>{item.kind === 'dessert' ? 'Postre' : 'Comida'}</td><td>{item.tried ? 'Probado' : 'Pendiente'}</td><td>
+        : <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Antojo</th><th>Tipo</th><th>Urgencia</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+          {cravings.map((item) => <tr key={item.id}><td data-label="Antojo"><strong>{item.title}</strong><small>{item.note}</small></td>
+            <td data-label="Tipo">{item.kind === 'dessert' ? 'Postre' : 'Comida'}</td><td data-label="Urgencia"><span className={`urgency urgency-${item.urgency}`}>{item.urgency === 'high' ? 'Ahora' : item.urgency === 'low' ? 'Sin prisa' : 'Pronto'}</span></td><td data-label="Estado">{item.tried ? 'Probado' : 'Pendiente'}</td><td data-label="Acciones">
               <button type="button" className="text-button" disabled={busy} onClick={() => void act(async () => {
                 const { error } = await client.from('cravings').update({ tried: !item.tried }).eq('id', item.id); if (error) throw error;
               }, item.tried ? 'Vuelve a pendientes.' : 'Marcado como probado.')}>{item.tried ? 'Reabrir' : 'Probado'}</button>
@@ -144,9 +148,9 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
       {!loaded ? <p>Cargando…</p> : wishes.length === 0 ? <div className="empty-state"><p>Aún no hay deseos guardados.</p>
         <button type="button" onClick={() => setScreen('new')}>Añadir el primero</button></div>
         : <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Foto</th><th>Deseo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-          {wishes.map((item) => <tr key={item.id}><td>{photos[item.id] ? <Image src={photos[item.id]} width={76} height={76} unoptimized alt={`Foto de ${item.title}`} /> : '—'}</td>
-            <td><strong>{item.title}</strong>{item.product_url && <small><a href={item.product_url} target="_blank" rel="noopener noreferrer">Ver enlace ↗</a></small>}</td>
-            <td>{item.bought ? 'Comprado' : 'Pendiente'}</td><td>
+          {wishes.map((item) => <tr key={item.id}><td data-label="Foto">{photos[item.id] ? <Image src={photos[item.id]} width={76} height={76} unoptimized alt={`Foto de ${item.title}`} /> : '—'}</td>
+            <td data-label="Deseo"><strong>{item.title}</strong>{item.product_url && <small><a className="product-link" href={item.product_url} target="_blank" rel="noopener noreferrer">Abrir producto ↗</a></small>}</td>
+            <td data-label="Estado">{item.bought ? 'Comprado' : 'Pendiente'}</td><td data-label="Acciones">
               <button type="button" className="text-button" disabled={busy} onClick={() => void act(async () => {
                 const { error } = await client.from('wish_items').update({ bought: !item.bought }).eq('id', item.id); if (error) throw error;
               }, item.bought ? 'Vuelve a pendientes.' : 'Marcado como comprado.')}>{item.bought ? 'Reabrir' : 'Comprado'}</button>

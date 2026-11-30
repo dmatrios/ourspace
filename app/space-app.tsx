@@ -496,6 +496,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
       <div className="workspace-navigation">
         <button type="button" className="secondary menu-toggle" aria-expanded={menuOpen} aria-controls="workspace-menu"
           onClick={() => setMenuOpen(!menuOpen)}><span aria-hidden="true">☰</span> Menú <span className="current-view">· {navigation.find((item) => item.tab === tab)?.label}</span></button>
+        {space?.state === 'paired' && <MissYou client={client} spaceId={space.id} userId={userId} />}
         <nav id="workspace-menu" aria-label="Secciones" className="workspace-menu" hidden={!menuOpen}>
           {navigationGroups.map((group) => <div key={group.label} className="workspace-menu-group">
             <strong>{group.label}</strong><div>{group.items.map((item) => <button key={item.tab} type="button" className="secondary"
@@ -782,7 +783,6 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         </nav>
         <GoogleCalendar userId={userId} tasks={tasks} />
       </section>
-      {space?.state === 'paired' && <MissYou client={client} spaceId={space.id} visible={tab === 'overview'} />}
     </>
   );
 }

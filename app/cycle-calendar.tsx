@@ -106,9 +106,9 @@ export default function CycleCalendar({ client, userId }: { client: Client; user
     {!loaded ? <p>Cargando…</p> : entries.length === 0 ? <div className="empty-state"><p>Aún no tienes fechas registradas.</p>
       <button type="button" onClick={() => setScreen('new')}>Registrar el inicio</button></div>
       : <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Inicio</th><th>Fin</th><th>Ciclo</th><th>Notas</th><th>Acciones</th></tr></thead><tbody>
-        {entries.map((entry) => <tr key={entry.id}><td>{dateText.format(asDate(entry.period_start))}</td>
-          <td>{entry.period_end ? dateText.format(asDate(entry.period_end)) : '—'}</td><td>{entry.cycle_length} días</td><td>{entry.notes || '—'}</td>
-          <td><button type="button" className="text-button" onClick={() => { setEditing(entry); setScreen('new'); }}>Editar</button>
+        {entries.map((entry) => <tr key={entry.id}><td data-label="Inicio">{dateText.format(asDate(entry.period_start))}</td>
+          <td data-label="Fin">{entry.period_end ? dateText.format(asDate(entry.period_end)) : '—'}</td><td data-label="Ciclo">{entry.cycle_length} días</td><td data-label="Notas">{entry.notes || '—'}</td>
+          <td data-label="Acciones"><button type="button" className="text-button" onClick={() => { setEditing(entry); setScreen('new'); }}>Editar</button>
             <button type="button" className="text-button" disabled={busy} onClick={() => void remove(entry)}>Eliminar</button></td></tr>)}
       </tbody></AppTable></div>}
     </>}

@@ -1,5 +1,5 @@
 export type AvatarSilhouette = 'masculine' | 'feminine' | 'neutral';
-export type AvatarHairStyle = 'short' | 'long' | 'curly';
+export type AvatarHairStyle = 'short' | 'medium' | 'long' | 'curly';
 export type AvatarHairColor = 'brown' | 'black' | 'blonde';
 export type AvatarOutfit = 'sage' | 'plum' | 'ocean' | 'coral' | 'courier_red';
 

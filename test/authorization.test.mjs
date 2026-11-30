@@ -33,7 +33,7 @@ before(async () => {
     create function storage.foldername(path text) returns text[] language sql stable as
       $$ select string_to_array(path, '/') $$;
   `);
-  for (const migration of ['20261121000100_first_space.sql', '20261121000200_room_style.sql', '20261121000300_couple_onboarding.sql', '20261126000200_six_digit_invitation_codes.sql', '20261127000100_onboarding_while_waiting.sql', '20261127000200_avatar_customization.sql', '20261127000300_task_backlog_details.sql', '20261127000400_expenses.sql', '20261127000500_live_room_presence.sql', '20261128000100_courier_role_avatar.sql', '20261128000200_courier_work.sql', '20261128000300_self_deletion.sql', '20261128000400_vehicle_odometer.sql', '20261128000500_partner_courier_logging.sql', '20261128000600_miss_you_signals.sql', '20261128000700_room_furniture.sql', '20261129000100_rinde_ruc.sql', '20261129000200_shared_goals.sql', '20261129000300_couple_chat.sql', '20261130000100_life_lists.sql', '20261130000200_personal_reminders.sql']) {
+  for (const migration of ['20261121000100_first_space.sql', '20261121000200_room_style.sql', '20261121000300_couple_onboarding.sql', '20261126000200_six_digit_invitation_codes.sql', '20261127000100_onboarding_while_waiting.sql', '20261127000200_avatar_customization.sql', '20261127000300_task_backlog_details.sql', '20261127000400_expenses.sql', '20261127000500_live_room_presence.sql', '20261128000100_courier_role_avatar.sql', '20261128000200_courier_work.sql', '20261128000300_self_deletion.sql', '20261128000400_vehicle_odometer.sql', '20261128000500_partner_courier_logging.sql', '20261128000600_miss_you_signals.sql', '20261128000700_room_furniture.sql', '20261129000100_rinde_ruc.sql', '20261129000200_shared_goals.sql', '20261129000300_couple_chat.sql', '20261130000100_life_lists.sql', '20261130000200_personal_reminders.sql', '20261130000300_activity_finance_avatar.sql']) {
     await db.exec(await readFile('supabase/migrations/' + migration, 'utf8'));
   }
   await db.exec(`
@@ -144,6 +144,26 @@ test('los gastos personales son privados y los compartidos validan al pagador', 
   await assert.rejects(as(c, insert, [c, home, a, '2026-11-27', '3.00', 'other', 'Ajeno']), /row-level security/);
   assert.deepEqual((await value(a, 'select household_member_ids()')).sort(), [a, b].sort());
   assert.equal(await value(a, 'update expenses set paid_by = $1 where id = $2 returning paid_by', [b, shared]), b);
+});
+
+test('ingresos y antojos urgentes respetan permisos y el avatar permite elegir largo y tono', async () => {
+  const home = await value(a, 'select id from spaces');
+  const income = await value(a, `insert into expenses(owner_id,space_id,paid_by,occurred_on,amount,category,description,entry_kind)
+    values ($1,$2,$3,'2026-11-30',80,'salary','Trabajo','income') returning id`, [a, home, b]);
+  assert.equal(await value(b, 'select entry_kind from expenses where id = $1', [income]), 'income');
+  assert.deepEqual(await as(c, 'select id from expenses where id = $1', [income]), []);
+  await assert.rejects(as(c, `insert into expenses(owner_id,space_id,paid_by,occurred_on,amount,category,description,entry_kind)
+    values ($1,$2,$3,'2026-11-30',10,'gift','Ajeno','income')`, [c, home, b]), /row-level security/);
+  await assert.rejects(as(a, `insert into expenses(owner_id,space_id,paid_by,occurred_on,amount,category,description,entry_kind)
+    values ($1,$2,$3,'2026-11-30',10,'food','Categoría incorrecta','income')`, [a, null, a]), /expenses_category_check/);
+  const craving = await value(b, `insert into cravings(space_id,created_by,title,kind,urgency)
+    values ($1,$2,'Chocolate','dessert','high') returning id`, [home, b]);
+  assert.equal(await value(a, 'select urgency from cravings where id = $1', [craving]), 'high');
+  assert.equal(await value(a, "select save_member_avatar('neutral','medium','brown','plum')"), 'saved');
+  assert.equal(await value(a, "select save_member_avatar('neutral','long','brown','coral')"), 'saved');
+  assert.equal(await value(a, "select save_member_avatar('neutral','short','brown','sage')"), 'saved');
+  await as(a, 'delete from expenses where id = $1', [income]);
+  await as(b, 'delete from cravings where id = $1', [craving]);
 });
 
 test('la presencia y movimiento en vivo sólo permiten integrantes vinculados', async () => {
@@ -424,6 +444,9 @@ test('una tarea privada queda aislada, la compartida persiste y el exmiembro pie
   assert.deepEqual(archive.goals.map(goal => goal.title), ['Viaje juntos']);
   assert.deepEqual(archive.messages.map(msg => msg.body), ['¿Nos vemos luego?', '¡Sí!']);
   assert.deepEqual(archive.expenses.map(expense => expense.description), ['Casa']);
+  assert.equal(archive.expenses[0].entry_kind, 'expense');
+  assert.deepEqual(archive.cravings.map(item => item.title), ['Pie de limón']);
+  assert.deepEqual(archive.wishlist.map(item => item.title), ['Silla']);
   assert.equal(archive.room.palette, 'night');
   assert.equal(archive.onboarding.relationship_since, '2024-01-12');
   assert.equal(archive.onboarding.introductions[0].long_goals, 'Viajar juntos');

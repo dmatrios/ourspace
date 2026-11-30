@@ -76,7 +76,7 @@ function readAppearance(value: unknown): AvatarAppearance | null {
   if (!value || typeof value !== 'object') return null;
   const appearance = value as Record<string, unknown>;
   if (!['neutral', 'masculine', 'feminine'].includes(String(appearance.silhouette))
-    || !['short', 'long', 'curly'].includes(String(appearance.hair_style))
+    || !['short', 'medium', 'long', 'curly'].includes(String(appearance.hair_style))
     || !['brown', 'black', 'blonde'].includes(String(appearance.hair_color))
     || !['sage', 'plum', 'ocean', 'coral', 'courier_red'].includes(String(appearance.outfit))) return null;
   return appearance as AvatarAppearance;
@@ -91,7 +91,7 @@ const silhouetteOptions: PixelSelectOption[] = [
   { value: 'masculine', label: 'Masculina' },
   { value: 'feminine', label: 'Femenina' },
 ];
-const hairStyleLabels: Record<AvatarHairStyle, string> = { short: 'Corto', long: 'Largo', curly: 'Rizado' };
+const hairStyleLabels: Record<AvatarHairStyle, string> = { short: 'Corto', medium: 'Medio', long: 'Largo', curly: 'Rizado' };
 const hairColorOptions: PixelSelectOption[] = [
   { value: 'brown', label: 'Castaño' },
   { value: 'black', label: 'Negro' },
@@ -104,6 +104,10 @@ function Hair({ style, color }: { style: AvatarHairStyle; color: string }) {
     <group>
       <Block position={[0, 0.72, 0]} size={[0.32, 0.09, 0.29]} color={color} />
       {style === 'short' && <Block position={[0, 0.65, -0.09]} size={[0.27, 0.13, 0.12]} color={color} />}
+      {style === 'medium' && <>
+        <Block position={[-0.13, 0.59, -0.01]} size={[0.09, 0.2, 0.2]} color={color} />
+        <Block position={[0.13, 0.59, -0.01]} size={[0.09, 0.2, 0.2]} color={color} />
+      </>}
       {style === 'long' && <>
         <Block position={[-0.13, 0.53, -0.01]} size={[0.09, 0.32, 0.2]} color={color} />
         <Block position={[0.13, 0.53, -0.01]} size={[0.09, 0.32, 0.2]} color={color} />
@@ -425,21 +429,22 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
           <fieldset className="avatar-options" disabled={savingAppearance}>
             <PixelSelect label="Silueta" name="avatar-silhouette" value={avatar.appearance.silhouette}
               options={silhouetteOptions} onValueChange={(value) => void changeAppearance('silhouette', value)} />
-            <PixelSelect label="Cabello" name="avatar-hair-style" value={avatar.appearance.hair_style}
+            <PixelSelect label="Largo y peinado" name="avatar-hair-style" value={avatar.appearance.hair_style}
               options={hairstyleOptions} onValueChange={(value) => void changeAppearance('hair_style', value)} />
             <PixelSelect label="Color de cabello" name="avatar-hair-color" value={avatar.appearance.hair_color}
               options={hairColorOptions} onValueChange={(value) => void changeAppearance('hair_color', value)} />
-            <PixelSelect label="Ropa" name="avatar-outfit" value={avatar.appearance.outfit}
-              options={outfitOptions} onValueChange={(value) => void changeAppearance('outfit', value)} />
+            <div className="avatar-tone-picker"><strong>Tono de ropa</strong><div role="group" aria-label="Tono de ropa">
+              {outfitOptions.map((option) => <button key={option.value} type="button" className="avatar-tone secondary"
+                aria-label={option.label} aria-pressed={avatar.appearance.outfit === option.value}
+                onClick={() => void changeAppearance('outfit', option.value)}>
+                <span style={{ background: outfitColors[option.value as AvatarOutfit] }} aria-hidden="true" />{option.label}
+              </button>)}
+            </div></div>
           </fieldset>
           <p className="avatar-progress">{avatar.progress.completed_tasks} tareas completadas · {avatar.progress.active_days} días activos</p>
           {avatar.progress.courier_enabled && <p className="avatar-progress">Skin de repartidor desbloqueada por tu rol de trabajo.</p>}
           <ul className="avatar-unlocks">
-            <li aria-label={avatar.progress.completed_tasks >= 3 ? 'Desbloqueado' : 'Bloqueado'}>{avatar.progress.completed_tasks >= 3 ? '✓' : '🔒'} Cabello largo · 3 tareas completadas</li>
             <li aria-label={avatar.progress.active_days >= 7 ? 'Desbloqueado' : 'Bloqueado'}>{avatar.progress.active_days >= 7 ? '✓' : '🔒'} Cabello rizado · 7 días activos</li>
-            <li aria-label={avatar.progress.active_days >= 3 ? 'Desbloqueado' : 'Bloqueado'}>{avatar.progress.active_days >= 3 ? '✓' : '🔒'} Ropa ciruela · 3 días activos</li>
-            <li aria-label={avatar.progress.completed_tasks >= 5 ? 'Desbloqueado' : 'Bloqueado'}>{avatar.progress.completed_tasks >= 5 ? '✓' : '🔒'} Ropa azul · 5 tareas completadas</li>
-            <li aria-label={avatar.progress.active_days >= 14 ? 'Desbloqueado' : 'Bloqueado'}>{avatar.progress.active_days >= 14 ? '✓' : '🔒'} Ropa coral · 14 días activos</li>
           </ul>
           {appearanceMessage && <p role="status">{appearanceMessage}</p>}
         </section></div>}

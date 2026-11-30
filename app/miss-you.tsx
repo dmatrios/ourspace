@@ -5,54 +5,77 @@ import { connect } from '../lib/supabase';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
 type Signal = { id: string; created_at: string; read_at: string | null };
+type Activity = { id: string; title: string; created_at: string };
 
 const dateTime = new Intl.DateTimeFormat('es-PE', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima',
 });
 
-export default function MissYou({ client, spaceId, visible }: { client: Client; spaceId: string; visible: boolean }) {
+export default function MissYou({ client, spaceId, userId }: { client: Client; spaceId: string; userId: string }) {
   const [signals, setSignals] = useState<Signal[]>([]);
+  const [activity, setActivity] = useState<Activity[]>([]);
+  const [seenActivity, setSeenActivity] = useState<string[]>([]);
   const [permission, setPermission] = useState<NotificationPermission | 'unavailable'>('unavailable');
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [incoming, setIncoming] = useState(false);
-  const seen = useRef<Set<string> | null>(null);
+  const seenSignals = useRef<Set<string> | null>(null);
+  const storageKey = `ourspace:activity:${userId}:${spaceId}`;
 
   const refresh = useCallback(async () => {
-    const { data, error } = await client.rpc('get_miss_you_inbox', { space_key: spaceId });
-    if (error) throw error;
-    const next = (data ?? []) as Signal[];
-    if (seen.current) {
+    const [inbox, cravings, wishes, expenses, tasks, goals] = await Promise.all([
+      client.rpc('get_miss_you_inbox', { space_key: spaceId }),
+      client.from('cravings').select('id,title,created_by,created_at').eq('space_id', spaceId).order('created_at', { ascending: false }).limit(8),
+      client.from('wish_items').select('id,title,created_by,created_at').eq('space_id', spaceId).order('created_at', { ascending: false }).limit(8),
+      client.from('expenses').select('id,description,entry_kind,owner_id,created_at').eq('space_id', spaceId).order('created_at', { ascending: false }).limit(8),
+      client.from('tasks').select('id,title,owner_id,created_at').eq('space_id', spaceId).order('created_at', { ascending: false }).limit(8),
+      client.from('shared_goals').select('id,title,created_by,created_at').eq('space_id', spaceId).order('created_at', { ascending: false }).limit(8),
+    ]);
+    if (inbox.error || cravings.error || wishes.error || expenses.error || tasks.error || goals.error) {
+      throw inbox.error ?? cravings.error ?? wishes.error ?? expenses.error ?? tasks.error ?? goals.error;
+    }
+    const next = (inbox.data ?? []) as Signal[];
+    if (seenSignals.current) {
       for (const item of next) {
-        if (!item.read_at && !seen.current.has(item.id)) {
+        if (!item.read_at && !seenSignals.current.has(item.id)) {
           setIncoming(true);
           if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
             try {
               new Notification('Te extraño ♥', {
-                body: 'Tu pareja te envió un cariño en Our Space.', icon: '/icon-192.png',
-                tag: `miss-you-${item.id}`,
+                body: 'Tu pareja te envió un cariño en Our Space.', icon: '/icon-192.png', tag: `miss-you-${item.id}`,
               });
             } catch { /* La bandeja dentro de la app conserva el aviso. */ }
           }
         }
       }
     }
-    seen.current = new Set(next.map((item) => item.id));
+    seenSignals.current = new Set(next.map((item) => item.id));
     setSignals(next);
-  }, [client, spaceId]);
+    const additions: Activity[] = [
+      ...(cravings.data ?? []).filter((item) => item.created_by !== userId).map((item) => ({ id: `craving:${item.id}`, title: `Antojo añadido: ${item.title}`, created_at: item.created_at })),
+      ...(wishes.data ?? []).filter((item) => item.created_by !== userId).map((item) => ({ id: `wish:${item.id}`, title: `Deseo añadido: ${item.title}`, created_at: item.created_at })),
+      ...(expenses.data ?? []).filter((item) => item.owner_id !== userId).map((item) => ({ id: `entry:${item.id}`, title: `${item.entry_kind === 'income' ? 'Ingreso' : 'Gasto'} añadido: ${item.description}`, created_at: item.created_at })),
+      ...(tasks.data ?? []).filter((item) => item.owner_id !== userId).map((item) => ({ id: `task:${item.id}`, title: `Tarea añadida: ${item.title}`, created_at: item.created_at })),
+      ...(goals.data ?? []).filter((item) => item.created_by !== userId).map((item) => ({ id: `goal:${item.id}`, title: `Meta añadida: ${item.title}`, created_at: item.created_at })),
+    ];
+    setActivity(additions.sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 12));
+  }, [client, spaceId, userId]);
 
   useEffect(() => {
+    let initial: unknown = [];
+    try { initial = JSON.parse(window.localStorage.getItem(storageKey) ?? '[]'); } catch { /* Reinicia los indicadores locales dañados. */ }
+    const load = window.setTimeout(() => setSeenActivity(Array.isArray(initial) ? initial : []), 0);
     const update = () => { void refresh().catch(() => setMessage('No se pudieron cargar los avisos.')); };
     const first = window.setTimeout(update, 0);
     const timer = window.setInterval(update, 5000);
     window.addEventListener('focus', update);
     if (typeof Notification !== 'undefined') {
-      const current = Notification.permission;
-      const permissionTimer = window.setTimeout(() => setPermission(current), 0);
-      return () => { window.clearTimeout(first); window.clearTimeout(permissionTimer); window.clearInterval(timer); window.removeEventListener('focus', update); };
+      const permissionTimer = window.setTimeout(() => setPermission(Notification.permission), 0);
+      return () => { window.clearTimeout(load); window.clearTimeout(first); window.clearTimeout(permissionTimer); window.clearInterval(timer); window.removeEventListener('focus', update); };
     }
-    return () => { window.clearTimeout(first); window.clearInterval(timer); window.removeEventListener('focus', update); };
-  }, [refresh]);
+    return () => { window.clearTimeout(load); window.clearTimeout(first); window.clearInterval(timer); window.removeEventListener('focus', update); };
+  }, [refresh, storageKey]);
 
   async function send() {
     setBusy(true); setMessage('');
@@ -60,8 +83,7 @@ export default function MissYou({ client, spaceId, visible }: { client: Client; 
       const { data, error } = await client.rpc('send_miss_you', { space_key: spaceId });
       if (error) throw error;
       setMessage(data === 'sent' ? 'Se lo enviamos a tu pareja ♥' : data === 'cooldown'
-        ? 'Ya se lo dijiste hace poco. Podrás enviar otro en 15 minutos.'
-        : 'Ahora no se puede enviar. Comprueba que siguen vinculados.');
+        ? 'Podrás enviar otro en 15 minutos.' : 'Comprueba que siguen vinculados.');
     } catch { setMessage('No se pudo enviar. Comprueba tu conexión.'); }
     finally { setBusy(false); }
   }
@@ -70,6 +92,15 @@ export default function MissYou({ client, spaceId, visible }: { client: Client; 
     const { data, error } = await client.rpc('read_miss_you', { signal_key: id });
     if (error || !data) { setMessage('No se pudo marcar el aviso como leído.'); return; }
     await refresh().catch(() => setMessage('No se pudieron actualizar los avisos.'));
+  }
+
+  function toggleInbox() {
+    if (!open) {
+      const next = [...new Set([...seenActivity, ...activity.map((item) => item.id)])].slice(-100);
+      setSeenActivity(next);
+      window.localStorage.setItem(storageKey, JSON.stringify(next));
+    }
+    setOpen(!open);
   }
 
   async function enableBrowserAlerts() {
@@ -82,25 +113,29 @@ export default function MissYou({ client, spaceId, visible }: { client: Client; 
     } catch { setMessage('No se pudo activar el aviso del navegador.'); }
   }
 
-  const unread = signals.filter((item) => !item.read_at);
-  return <>{incoming && <div className="reminder-popup" role="status"><span>♥ Tu pareja te extraña</span>
-    <button type="button" className="text-button" onClick={() => setIncoming(false)}>Cerrar</button></div>}
-  {visible && <section className="miss-you-card" aria-label="Cariños de pareja">
-    <div className="miss-you-copy">
-      <div><strong>Te extraño</strong><p>Envía un cariño a tu pareja.</p></div>
-    </div>
-    <div className="miss-you-actions">
-      <button type="button" className="miss-you-send" aria-label="Enviar un te extraño" title="Enviar un te extraño" disabled={busy} onClick={() => void send()}>♥</button>
+  const unread = signals.filter((item) => !item.read_at).length + activity.filter((item) => !seenActivity.includes(item.id)).length;
+  const recent = [
+    ...signals.map((item) => ({ ...item, kind: 'signal' as const })),
+    ...activity.map((item) => ({ ...item, kind: 'activity' as const, read_at: null })),
+  ].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 12);
+
+  return <div className="header-notifications">
+    <button type="button" className="miss-you-send" aria-label="Enviar un te extraño" title="Enviar un te extraño"
+      disabled={busy} onClick={() => void send()}>♥</button>
+    <button type="button" className="notification-trigger secondary" aria-label={`Notificaciones${unread ? `, ${unread} nuevas` : ''}`}
+      aria-expanded={open} aria-controls="notification-inbox" onClick={toggleInbox}>
+      <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" strokeLinejoin="miter"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
+      {unread > 0 && <b>{unread}</b>}</button>
+    {open && <section id="notification-inbox" className="notification-inbox" aria-label="Notificaciones recientes">
+      <div className="notification-heading"><strong>Notificaciones</strong><button type="button" className="text-button" onClick={() => setOpen(false)}>Cerrar</button></div>
+      {recent.length === 0 ? <p>Sin avisos recientes.</p> : <ul>{recent.map((item) => <li key={`${item.kind}:${item.id}`}>
+        <span>{item.kind === 'signal' ? '♥ Tu pareja te extraña' : item.title}<small>{dateTime.format(new Date(item.created_at))}</small></span>
+        {item.kind === 'signal' && !item.read_at && <button type="button" className="text-button" onClick={() => void markRead(item.id)}>Leído</button>}
+      </li>)}</ul>}
       {permission === 'default' && <button type="button" className="secondary" onClick={() => void enableBrowserAlerts()}>Activar avisos</button>}
-      <details className="miss-you-inbox">
-        <summary>Mensajes recibidos {unread.length > 0 && <span className="miss-you-count">{unread.length} nuevos</span>}</summary>
-        {signals.length === 0 ? <p>Cuando tu pareja te envíe un cariño, aparecerá aquí.</p>
-          : <ul>{signals.slice(0, 10).map((item) => <li key={item.id}>
-            <span>Tu pareja te extraña · {dateTime.format(new Date(item.created_at))}</span>
-            {!item.read_at && <button type="button" className="text-button" onClick={() => void markRead(item.id)}>Marcar leído</button>}
-          </li>)}</ul>}
-      </details>
-    </div>
+    </section>}
+    {incoming && <div className="reminder-popup" role="status"><span>♥ Tu pareja te extraña</span>
+      <button type="button" className="text-button" onClick={() => setIncoming(false)}>Cerrar</button></div>}
     {message && <p className="notice" role="status">{message}</p>}
-  </section>}</>;
+  </div>;
 }

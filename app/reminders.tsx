@@ -116,9 +116,9 @@ export default function Reminders({ client, userId, visible }: { client: Client;
       {!loaded ? <p>Cargando…</p> : items.length === 0 ? <div className="empty-state"><p>Aún no tienes recordatorios.</p>
         <button type="button" onClick={() => setScreen('new')}>Crear uno</button></div>
         : <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Recordatorio</th><th>Hora</th><th>Días</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-          {items.map((item) => <tr key={item.id}><td>{item.title}</td><td>{item.remind_at.slice(0, 5)}</td>
-            <td>{item.weekdays.length === 7 ? 'Todos' : item.weekdays.map((day) => week[day]).join(', ')}</td>
-            <td>{item.enabled ? 'Activo' : 'Pausado'}</td><td>
+          {items.map((item) => <tr key={item.id}><td data-label="Recordatorio">{item.title}</td><td data-label="Hora">{item.remind_at.slice(0, 5)}</td>
+            <td data-label="Días">{item.weekdays.length === 7 ? 'Todos' : item.weekdays.map((day) => week[day]).join(', ')}</td>
+            <td data-label="Estado">{item.enabled ? 'Activo' : 'Pausado'}</td><td data-label="Acciones">
               <button type="button" className="text-button" onClick={() => { setEditing(item); setSelectedDays(item.weekdays); setScreen('new'); }}>Editar</button>
               <button type="button" className="text-button" disabled={busy} onClick={() => void act(async () => {
                 const { error } = await client.from('personal_reminders').update({ enabled: !item.enabled }).eq('id', item.id);
