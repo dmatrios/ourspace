@@ -2,6 +2,7 @@
 
 import { AppCheckbox, AppInput, AppLabel, AppTable, AppTimeInput } from './ui-fields';
 import AppToast from './app-toast';
+import StatusBadge from './status-badge';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
@@ -121,7 +122,7 @@ export default function Reminders({ client, userId, visible, quickNew = false }:
         : <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Recordatorio</th><th>Hora</th><th>Días</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
           {items.map((item) => <tr key={item.id}><td data-label="Recordatorio">{item.title}</td><td data-label="Hora">{item.remind_at.slice(0, 5)}</td>
             <td data-label="Días">{item.weekdays.length === 7 ? 'Todos' : item.weekdays.map((day) => week[day]).join(', ')}</td>
-            <td data-label="Estado">{item.enabled ? 'Activo' : 'Pausado'}</td><td data-label="Acciones">
+            <td data-label="Estado"><StatusBadge tone={item.enabled ? 'done' : 'paused'}>{item.enabled ? 'Activo' : 'Pausado'}</StatusBadge></td><td data-label="Acciones">
               <button type="button" className="text-button" onClick={() => { setEditing(item); setSelectedDays(item.weekdays); setScreen('new'); }}>Editar</button>
               <button type="button" className="text-button" disabled={busy} onClick={() => void act(async () => {
                 const { error } = await client.from('personal_reminders').update({ enabled: !item.enabled }).eq('id', item.id);

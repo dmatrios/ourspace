@@ -4,6 +4,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Group } from 'three';
 import PixelSelect, { type PixelSelectOption } from './pixel-select';
+import StatusBadge from './status-badge';
 import type { AvatarAppearance, AvatarHairColor, AvatarHairStyle, AvatarOutfit, MemberAvatar } from './avatar';
 import { connect } from '../lib/supabase';
 import { roomPalettes, type RoomPalette } from '../lib/room-style';
@@ -445,9 +446,9 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
             selectedId={furniture.selectedId} onSelect={furniture.setSelectedId} openTasks={openTasks} />
         </Canvas>
       </div>
-      {paired && <div className="room-presence-status" role="status"><span>{liveStatus === 'error' ? '● Reconectando la casa en vivo…'
-          : liveStatus === 'connecting' ? '● Conectando la casa en vivo…'
-            : partner ? '● Los dos están en la casa.' : '○ Tu pareja no está en la casa ahora.'}</span>
+      {paired && <div className="room-presence-status" role="status"><StatusBadge tone={liveStatus === 'error' ? 'urgent' : liveStatus === 'connecting' ? 'progress' : partner ? 'done' : 'neutral'}>{liveStatus === 'error' ? 'Reconectando la casa en vivo…'
+          : liveStatus === 'connecting' ? 'Conectando la casa en vivo…'
+            : partner ? 'Los dos están en la casa.' : 'Tu pareja no está en la casa ahora.'}</StatusBadge>
         {liveStatus === 'error' && <button type="button" className="text-button" onClick={() => {
           setLiveStatus('connecting'); setConnectionAttempt((attempt) => attempt + 1);
         }}>Reconectar</button>}</div>}

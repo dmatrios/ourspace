@@ -2,6 +2,7 @@
 
 import { AppCheckbox, AppDateTimeInput, AppInput, AppLabel } from './ui-fields';
 import AppToast from './app-toast';
+import StatusBadge from './status-badge';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import PixelSelect from './pixel-select';
@@ -263,7 +264,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
           </div>}
           <h2>Tu jornada</h2>
           {openShift ? <div className="courier-shift-active">
-            <strong>{platforms.find((item) => item.id === openShift.platform_id)?.name ?? 'Plataforma'} · {openShift.status === 'paused' ? 'En pausa' : 'En curso'}</strong>
+            <strong>{platforms.find((item) => item.id === openShift.platform_id)?.name ?? 'Plataforma'} <StatusBadge tone={openShift.status === 'paused' ? 'paused' : 'progress'}>{openShift.status === 'paused' ? 'En pausa' : 'En curso'}</StatusBadge></strong>
             <p>Comenzó {dateTime.format(new Date(openShift.started_at))} · Efectivo inicial {money(openShift.opening_cash)}</p>
             <p>Tiempo efectivo: {(() => {
               const paused = pauses.filter((item) => item.shift_id === openShift.id).reduce((sum, item) => sum +
@@ -320,11 +321,11 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
               (new Date(item.ended_at ?? new Date()).getTime() - new Date(item.started_at).getTime()), 0);
             const workedHours = Math.max(0, (new Date(shift.ended_at ?? new Date()).getTime() - new Date(shift.started_at).getTime() - pausedMs) / 3600000);
             return <li key={shift.id}><strong>{platforms.find((item) => item.id === shift.platform_id)?.name ?? 'Plataforma'}</strong>
-              <p>{dateTime.format(new Date(shift.started_at))} · {shift.status === 'completed' ? 'Finalizada' : shift.status === 'paused' ? 'Pausada' : 'Activa'}
+              <p>{dateTime.format(new Date(shift.started_at))} · <StatusBadge tone={shift.status === 'completed' ? 'done' : shift.status === 'paused' ? 'paused' : 'progress'}>{shift.status === 'completed' ? 'Finalizada' : shift.status === 'paused' ? 'Pausada' : 'Activa'}</StatusBadge>
                 {' · '}{workedHours.toFixed(1)} h efectivas · {breaks.length} pausas
                 {shift.odometer_start != null && shift.odometer_end != null ? ` · ${(Number(shift.odometer_end) - Number(shift.odometer_start)).toFixed(1)} km` : ''}</p>
               {breaks.length > 0 && <details><summary>Ver pausas</summary><ul>{breaks.map((item) => <li key={item.id}>
-                {dateTime.format(new Date(item.started_at))} → {item.ended_at ? dateTime.format(new Date(item.ended_at)) : 'En curso'}
+                {dateTime.format(new Date(item.started_at))} → {item.ended_at ? dateTime.format(new Date(item.ended_at)) : <StatusBadge tone="progress">En curso</StatusBadge>}
                 {item.odometer_pause ? ` · Pausa ${item.odometer_pause} km` : ''}
                 {item.odometer_resume ? ` · Reanudó ${item.odometer_resume} km` : ''}</li>)}</ul></details>}
               {shift.status === 'completed' && <>

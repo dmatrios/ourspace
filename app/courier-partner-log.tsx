@@ -2,6 +2,7 @@
 
 import { AppInput, AppLabel } from './ui-fields';
 import AppToast from './app-toast';
+import StatusBadge from './status-badge';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
@@ -79,7 +80,7 @@ export default function CourierPartnerLog({ client }: { client: Client }) {
       <p>Tu pareja puede permitirte anotar cobros y gastos de su jornada desde los ajustes de Reparto.</p> : <>
       <p>{context.name} te permitió registrar movimientos mientras reparte. La jornada y los reportes siguen bajo su control.</p>
       {!context.shift ? <p>No hay una jornada en curso. Cuando {context.name} la inicie, podrás registrar movimientos aquí.</p> : <>
-        <p><strong>Jornada {context.shift.status === 'paused' ? 'en pausa' : 'en curso'}</strong> · {context.platforms.find((p) => p.id === context.shift?.platform_id)?.name ?? 'Plataforma'}</p>
+        <p><StatusBadge tone={context.shift.status === 'paused' ? 'paused' : 'progress'}>Jornada {context.shift.status === 'paused' ? 'en pausa' : 'en curso'}</StatusBadge> · {context.platforms.find((p) => p.id === context.shift?.platform_id)?.name ?? 'Plataforma'}</p>
         <div className="courier-tabs" role="group" aria-label="Tipo de movimiento">
           <button type="button" className={kind === 'receipt' ? '' : 'secondary'} aria-pressed={kind === 'receipt'} onClick={() => setKind('receipt')}>Cobro</button>
           <button type="button" className={kind === 'expense' ? '' : 'secondary'} aria-pressed={kind === 'expense'} onClick={() => setKind('expense')}>Gasto de trabajo</button>

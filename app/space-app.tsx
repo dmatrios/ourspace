@@ -2,6 +2,7 @@
 
 import { AppDateInput, AppInput, AppLabel, AppTextarea, AppTimeInput } from './ui-fields';
 import AppToast from './app-toast';
+import StatusBadge, { type StatusTone } from './status-badge';
 
 import type { Session } from '@supabase/supabase-js';
 import { Menu } from '@mantine/core';
@@ -71,6 +72,8 @@ const taskStatuses: { value: TaskStatus; label: string }[] = [
   { value: 'in_progress', label: 'En curso' },
   { value: 'done', label: 'Hecha' },
 ];
+const taskStatusTone: Record<TaskStatus, StatusTone> = { pending: 'pending', in_progress: 'progress', done: 'done' };
+const taskPriorityTone: Record<TaskPriority, StatusTone> = { high: 'urgent', medium: 'pending', low: 'neutral' };
 
 const taskVisibilityOptions: PixelSelectOption[] = [
   { value: 'personal', label: 'Solo yo' },
@@ -570,7 +573,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
               </nav>
               {tab === 'home' && <div className="house-progress">
                 <p role="status">{completed} de {homeTasks.length} tareas de la casa completadas</p>
-                {homeTasks.length > 0 && <progress aria-label="Progreso de tareas de la casa" value={completed} max={homeTasks.length} />}
+                {homeTasks.length > 0 && <progress aria-label="Progreso de tareas de la casa" value={completed} max={homeTasks.length} data-tone={completed === homeTasks.length ? 'done' : completed > 0 ? 'progress' : 'pending'} />}
                 {goals.length > 0 && <p>{overallGoalPercent(goals)}% de avance en metas compartidas</p>}
               </div>}
               <Room key={space.id} completed={completed} goalProgress={overallGoalPercent(goals)} goalCount={goals.length}
@@ -759,9 +762,9 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
             <section className="task-plan-section task-plan-details" aria-labelledby="task-details-heading">
               <div className="task-plan-heading"><span aria-hidden="true">2</span><h2 id="task-details-heading">Organización</h2></div>
               <div className="task-plan-fields">
-                <PixelSelect label="Importancia" name="priority" value={newTaskPriority} options={taskPriorityOptions}
+                <PixelSelect label="Importancia" name="priority" value={newTaskPriority} options={taskPriorityOptions} tone={taskPriorityTone[newTaskPriority]}
                   onValueChange={(value) => setNewTaskPriority(value as TaskPriority)} />
-                <PixelSelect label="Estado" name="status" value={newTaskStatus}
+                <PixelSelect label="Estado" name="status" value={newTaskStatus} tone={taskStatusTone[newTaskStatus]}
                   options={taskStatuses} onValueChange={(value) => setNewTaskStatus(value as TaskStatus)} />
                 <PixelSelect label="¿Quién la ve?" name="scope" onValueChange={setTaskScope}
                   options={canEditHome ? [taskVisibilityOptions[0], {
@@ -779,7 +782,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
             <div className="task-list-heading"><h2>{taskView === 'today' ? 'Para hoy' : taskView === 'tomorrow' ? 'Para mañana'
               : taskView === 'date' ? `Para ${selectedDateLabel}` : taskView === 'history' ? 'Historial de tareas' : 'Todas las tareas'}</h2>
               <span>{visibleTasks.length} {visibleTasks.length === 1 ? 'tarea' : 'tareas'}</span></div>
-            {taskView === 'backlog' && <p className="task-status-summary">{taskStatusCounts.pending} pendientes · {taskStatusCounts.in_progress} en curso · {taskStatusCounts.done} hechas</p>}
+            {taskView === 'backlog' && <p className="task-status-summary"><StatusBadge tone="pending">{taskStatusCounts.pending} pendientes</StatusBadge><StatusBadge tone="progress">{taskStatusCounts.in_progress} en curso</StatusBadge><StatusBadge tone="done">{taskStatusCounts.done} hechas</StatusBadge></p>}
             {visibleTasks.length === 0 ? <div className="empty-state"><p>{taskView === 'history' ? 'Aún no hay tareas hechas.' : taskView === 'backlog' ? 'Aún no hay tareas. Usa «+ Agendar» para crear la primera.' : 'No hay tareas para este día.'}</p></div> : (
               <ul className="tasks task-list">
                 {visibleTasks.map((task) => <li key={task.id} className={task.completed ? 'task-completed' : undefined}>
@@ -796,15 +799,15 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
                       {taskView === 'history' && task.completed_at ? ` · Hecha el ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima' }).format(new Date(task.completed_at))}` : ''}</span>
                   </button>
                   <span className="task-badges">
-                    <span className={`task-priority priority-${task.priority}`} aria-label={`Importancia ${taskPriorityOptions.find((item) => item.value === task.priority)?.label.toLowerCase()}`}>{taskPriorityOptions.find((item) => item.value === task.priority)?.label}</span>
-                    <span className={`task-state task-state-${task.status}`}>{taskStatuses.find((item) => item.value === task.status)?.label}</span>
+                    <StatusBadge tone={taskPriorityTone[task.priority]}>Prioridad {taskPriorityOptions.find((item) => item.value === task.priority)?.label.toLowerCase()}</StatusBadge>
+                    <StatusBadge tone={taskStatusTone[task.status]}>{taskStatuses.find((item) => item.value === task.status)?.label}</StatusBadge>
                   </span>
                   <Menu width={190} position="bottom-end" shadow="md" transitionProps={{ transition: 'pop', duration: 120 }}>
                     <Menu.Target><button type="button" className="task-menu-button secondary" aria-label={`Acciones de ${task.title}`}>···</button></Menu.Target>
                     <Menu.Dropdown className="task-action-dropdown">
                       <Menu.Label>Estado</Menu.Label>
                       {taskStatuses.map((status) => <Menu.Item key={status.value} disabled={busy || (task.space_id !== null && !canEditHome) || task.status === status.value}
-                        onClick={() => changeTaskStatus(task, status.value)}>{status.label}{task.status === status.value ? ' ✓' : ''}</Menu.Item>)}
+                        onClick={() => changeTaskStatus(task, status.value)}><StatusBadge tone={taskStatusTone[status.value]}>{status.label}</StatusBadge>{task.status === status.value ? ' ✓' : ''}</Menu.Item>)}
                       <Menu.Divider />
                       <Menu.Item onClick={() => { setSelectedTaskId(task.id); setEditingTaskPriority(task.priority); }}>Ver detalles</Menu.Item>
                     </Menu.Dropdown>
@@ -817,15 +820,15 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
             <button type="button" className="text-button" onClick={() => setSelectedTaskId(null)}>← Volver a la lista</button>
             <div className="task-detail-heading"><div><span className="dashboard-eyebrow">DETALLE DE TAREA</span>
               <h2 id="task-detail-title">{selectedTask.title}</h2></div>
-              <span className={`task-state task-state-${selectedTask.status}`}>{taskStatuses.find((item) => item.value === selectedTask.status)?.label}</span></div>
-            <p>{selectedTask.space_id ? 'En pareja' : 'Solo yo'} · {selectedTask.due_on ? `Para ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${selectedTask.due_on}T00:00:00Z`))}` : 'Sin fecha'}{selectedTask.due_time ? ` a las ${selectedTask.due_time.slice(0, 5)}` : ''} · Importancia {taskPriorityOptions.find((item) => item.value === selectedTask.priority)?.label.toLowerCase()}</p>
+              <StatusBadge tone={taskStatusTone[selectedTask.status]}>{taskStatuses.find((item) => item.value === selectedTask.status)?.label}</StatusBadge></div>
+            <p>{selectedTask.space_id ? 'En pareja' : 'Solo yo'} · {selectedTask.due_on ? `Para ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${selectedTask.due_on}T00:00:00Z`))}` : 'Sin fecha'}{selectedTask.due_time ? ` a las ${selectedTask.due_time.slice(0, 5)}` : ''} · <StatusBadge tone={taskPriorityTone[selectedTask.priority]}>Prioridad {taskPriorityOptions.find((item) => item.value === selectedTask.priority)?.label.toLowerCase()}</StatusBadge></p>
             <div className="task-status-actions" role="group" aria-label="Cambiar estado">
-              {taskStatuses.map((status) => <button key={status.value} type="button" className="secondary"
+              {taskStatuses.map((status) => <button key={status.value} type="button" className="secondary" data-tone={taskStatusTone[status.value]}
                 aria-pressed={selectedTask.status === status.value} disabled={busy || (selectedTask.space_id !== null && !canEditHome)}
                 onClick={() => changeTaskStatus(selectedTask, status.value)}>{status.label}</button>)}
             </div>
             <form key={selectedTask.id} className="task-edit-form" onSubmit={(event) => updateTaskDetails(event, selectedTask.id)}>
-              <PixelSelect label="Prioridad" name="priority" value={editingTaskPriority} options={taskPriorityOptions}
+              <PixelSelect label="Prioridad" name="priority" value={editingTaskPriority} options={taskPriorityOptions} tone={taskPriorityTone[editingTaskPriority]}
                 onValueChange={(value) => setEditingTaskPriority(value as TaskPriority)} />
               <AppLabel>Fecha límite<AppDateInput name="due_on" defaultValue={selectedTask.due_on ?? ''} /></AppLabel>
               <AppTimeInput label="Hora límite (opcional)" name="due_time" defaultValue={selectedTask.due_time?.slice(0, 5) ?? ''} clearable />

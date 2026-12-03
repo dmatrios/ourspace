@@ -1,6 +1,7 @@
 'use client';
 
 import { AppLabel, AppTextarea } from './ui-fields';
+import StatusBadge from './status-badge';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
@@ -86,9 +87,9 @@ export default function CoupleChat({ client, userId, spaceId, state, partnerName
   return <section className="panel couple-chat">
     <h1>Chat de los dos</h1>
     {!readable ? <p>Vincúlense para conversar aquí.</p> : <>
-      <p className="chat-status">{state === 'paired' ? live === 'live' ? '● En vivo'
-        : '○ Reconectando'
-        : 'Historial conservado'}</p>
+      <p className="chat-status"><StatusBadge tone={state !== 'paired' ? 'paused' : live === 'live' ? 'done' : live === 'connecting' ? 'progress' : 'pending'}>{state === 'paired' ? live === 'live' ? 'En vivo'
+        : 'Reconectando'
+        : 'Historial conservado'}</StatusBadge></p>
       {error && <p role="status" className="notice">{error}</p>}
       {!loaded ? <p role="status">Cargando conversación…</p> : <>
         {messages.length === limit && <button type="button" className="secondary" onClick={() => {

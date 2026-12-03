@@ -1,6 +1,7 @@
 'use client';
 
 import { Menu } from '@mantine/core';
+import StatusBadge from './status-badge';
 
 type Destination = 'home' | 'tasks' | 'taskNew' | 'calendar' | 'goals' | 'chat' | 'expenses' | 'courier' | 'cycle' | 'lists' | 'wishes' | 'reminders' | 'account';
 export type DashboardQuickAction = 'task' | 'expense' | 'income' | 'goal' | 'craving' | 'wish' | 'reminder';
@@ -31,6 +32,7 @@ export default function HomeDashboard({ name, state, todayTasks, todayCount, tom
         <span className="dashboard-eyebrow">OUR SPACE · TU INICIO</span>
         <h1 id="dashboard-title">{name ? `Hola, ${name}` : 'Bienvenido a tu espacio'}</h1>
         <p>{homeMessage}</p>
+        <StatusBadge tone={paired ? 'done' : state === 'waiting' || state === 'separated' ? 'pending' : 'neutral'}>{paired ? 'Vinculados' : state === 'waiting' ? 'Esperando vinculación' : state === 'separated' ? 'Decisión pendiente' : state === 'retained' ? 'Casa conservada' : 'Sin casa'}</StatusBadge>
       </div>
       <div className="dashboard-actions">
         <button type="button" onClick={() => onNavigate('home')}>{hasHome ? 'Entrar a la casa' : 'Preparar mi casa'}</button>
@@ -70,7 +72,7 @@ export default function HomeDashboard({ name, state, todayTasks, todayCount, tom
           <button type="button" className="text-button" onClick={onTasksToday}>Abrir tareas</button></div>
         {todayTasks.length ? <ul className="dashboard-today-list">{todayTasks.map((task) => <li key={task.id}>
           <span className={`dashboard-priority priority-${task.priority}`} aria-label={`Prioridad ${task.priority === 'high' ? 'alta' : task.priority === 'low' ? 'baja' : 'normal'}`} />
-          <span>{task.title}{task.status === 'in_progress' && <em className="dashboard-task-progress">En curso</em>}</span>
+          <span>{task.title}{task.status === 'in_progress' && <StatusBadge tone="progress" className="dashboard-task-progress">En curso</StatusBadge>}</span>
           <small>{task.shared ? 'Casa' : 'Personal'}</small>
         </li>)}</ul> : <p>Hoy no tienes tareas pendientes.</p>}
         {todayCount > todayTasks.length && <p>Y {todayCount - todayTasks.length} más en tu lista de hoy.</p>}
@@ -83,7 +85,7 @@ export default function HomeDashboard({ name, state, todayTasks, todayCount, tom
           <p className="dashboard-goal-total"><strong>{goalProgress}%</strong> de avance conjunto</p>
           <ul className="dashboard-goal-list">{goals.slice(0, 3).map((goal) => <li key={goal.id}>
             <div><strong>{goal.title}</strong><span>{goal.percent}%</span></div>
-            <progress value={goal.percent} max={100} aria-label={`Avance de ${goal.title}`} />
+            <progress value={goal.percent} max={100} data-tone={goal.percent === 100 ? 'done' : goal.percent > 0 ? 'progress' : 'pending'} aria-label={`Avance de ${goal.title}`} />
             <small>{goal.current.toLocaleString('es-PE')} de {goal.target.toLocaleString('es-PE')} {goal.unit}</small>
             {goal.description && <p>{goal.description}</p>}
           </li>)}</ul>

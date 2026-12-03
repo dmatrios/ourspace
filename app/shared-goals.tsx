@@ -2,6 +2,7 @@
 
 import { AppDateInput, AppInput, AppLabel, AppTextarea } from './ui-fields';
 import AppToast from './app-toast';
+import StatusBadge from './status-badge';
 
 import { useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
@@ -83,7 +84,7 @@ export default function SharedGoals({ client, userId, spaceId, canEdit, goals, o
       {screen === 'list' ? <>
       <div className="goal-overview">
         <strong>{overallGoalPercent(goals)}% de avance conjunto</strong>
-        <progress value={overallGoalPercent(goals)} max={100} aria-label="Avance conjunto de metas" />
+        <progress value={overallGoalPercent(goals)} max={100} data-tone={overallGoalPercent(goals) === 100 ? 'done' : overallGoalPercent(goals) > 0 ? 'progress' : 'pending'} aria-label="Avance conjunto de metas" />
         <span>{goals.filter((goal) => goalPercent(goal) === 100).length} de {goals.length} metas completadas</span>
       </div>
       <h2>Seguimiento</h2>
@@ -91,9 +92,9 @@ export default function SharedGoals({ client, userId, spaceId, canEdit, goals, o
         : <ul className="goal-list">{sorted.map((goal) => {
           const percent = goalPercent(goal);
           return <li key={goal.id}>
-            <div className="goal-heading"><h3>{goal.title}</h3><strong>{percent}%</strong></div>
+            <div className="goal-heading"><h3>{goal.title}</h3><StatusBadge tone={percent === 100 ? 'done' : percent > 0 ? 'progress' : 'pending'}>{percent === 100 ? 'Cumplida' : percent > 0 ? 'En progreso' : 'Pendiente'} · {percent}%</StatusBadge></div>
             {goal.description && <p>{goal.description}</p>}
-            <progress value={percent} max={100} aria-label={`Avance de ${goal.title}`} />
+            <progress value={percent} max={100} data-tone={percent === 100 ? 'done' : percent > 0 ? 'progress' : 'pending'} aria-label={`Avance de ${goal.title}`} />
             <p>{Number(goal.current_value).toLocaleString('es-PE')} de {Number(goal.target_value).toLocaleString('es-PE')} {goal.unit}
               {goal.due_on ? ` · Para ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${goal.due_on}T00:00:00Z`))}` : ''}</p>
             {percent === 100 ? <p className="goal-done">¡Meta cumplida! Su casa lo celebra.</p> : <button type="button" disabled={busy}

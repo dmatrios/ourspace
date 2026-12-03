@@ -2,6 +2,7 @@
 
 import { AppFileInput, AppInput, AppLabel, AppTable } from './ui-fields';
 import AppToast from './app-toast';
+import StatusBadge from './status-badge';
 
 import Image from 'next/image';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
@@ -110,7 +111,7 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
       <form className="life-form" onSubmit={addCraving}>
         <AppLabel>Comida o postre<AppInput name="title" maxLength={120} required placeholder="Ej. Pie de limón" /></AppLabel>
         <PixelSelect label="Tipo" name="kind" value={kind} options={[{ value: 'food', label: 'Comida' }, { value: 'dessert', label: 'Postre' }]} onValueChange={setKind} />
-        <PixelSelect label="Urgencia" name="urgency" value={urgency} options={[{ value: 'low', label: 'Cuando se pueda' }, { value: 'normal', label: 'Pronto' }, { value: 'high', label: '¡Se me antoja ya!' }]} onValueChange={setUrgency} />
+        <PixelSelect label="Urgencia" name="urgency" value={urgency} tone={urgency === 'high' ? 'urgent' : urgency === 'low' ? 'neutral' : 'pending'} options={[{ value: 'low', label: 'Cuando se pueda' }, { value: 'normal', label: 'Pronto' }, { value: 'high', label: '¡Se me antoja ya!' }]} onValueChange={setUrgency} />
         <details className="form-more"><summary>Agregar nota</summary><div>
           <AppLabel>Nota<AppInput name="note" maxLength={300} placeholder="¿Dónde quieren probarlo?" /></AppLabel>
         </div></details>
@@ -123,7 +124,7 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
         <button type="button" onClick={() => setScreen('new')}>Añadir el primero</button></div>
         : <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Antojo</th><th>Tipo</th><th>Urgencia</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
           {cravings.map((item) => <tr key={item.id}><td data-label="Antojo"><strong>{item.title}</strong><small>{item.note}</small></td>
-            <td data-label="Tipo">{item.kind === 'dessert' ? 'Postre' : 'Comida'}</td><td data-label="Urgencia"><span className={`urgency urgency-${item.urgency}`}>{item.urgency === 'high' ? 'Ahora' : item.urgency === 'low' ? 'Sin prisa' : 'Pronto'}</span></td><td data-label="Estado">{item.tried ? 'Probado' : 'Pendiente'}</td><td data-label="Acciones">
+            <td data-label="Tipo">{item.kind === 'dessert' ? 'Postre' : 'Comida'}</td><td data-label="Urgencia"><StatusBadge tone={item.urgency === 'high' ? 'urgent' : item.urgency === 'low' ? 'neutral' : 'pending'}>{item.urgency === 'high' ? 'Ahora' : item.urgency === 'low' ? 'Sin prisa' : 'Pronto'}</StatusBadge></td><td data-label="Estado"><StatusBadge tone={item.tried ? 'done' : 'pending'}>{item.tried ? 'Probado' : 'Pendiente'}</StatusBadge></td><td data-label="Acciones">
               <button type="button" className="text-button" disabled={busy} onClick={() => void act(async () => {
                 const { error } = await client.from('cravings').update({ tried: !item.tried }).eq('id', item.id); if (error) throw error;
               }, item.tried ? 'Vuelve a pendientes.' : 'Marcado como probado.')}>{item.tried ? 'Reabrir' : 'Probado'}</button>
@@ -151,7 +152,7 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
         : <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Foto</th><th>Deseo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
           {wishes.map((item) => <tr key={item.id}><td data-label="Foto">{photos[item.id] ? <Image src={photos[item.id]} width={76} height={76} unoptimized alt={`Foto de ${item.title}`} /> : '—'}</td>
             <td data-label="Deseo"><strong>{item.title}</strong>{item.product_url && <small><a className="product-link" href={item.product_url} target="_blank" rel="noopener noreferrer">Abrir producto ↗</a></small>}</td>
-            <td data-label="Estado">{item.bought ? 'Comprado' : 'Pendiente'}</td><td data-label="Acciones">
+            <td data-label="Estado"><StatusBadge tone={item.bought ? 'done' : 'pending'}>{item.bought ? 'Comprado' : 'Pendiente'}</StatusBadge></td><td data-label="Acciones">
               <button type="button" className="text-button" disabled={busy} onClick={() => void act(async () => {
                 const { error } = await client.from('wish_items').update({ bought: !item.bought }).eq('id', item.id); if (error) throw error;
               }, item.bought ? 'Vuelve a pendientes.' : 'Marcado como comprado.')}>{item.bought ? 'Reabrir' : 'Comprado'}</button>

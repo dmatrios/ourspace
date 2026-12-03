@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import AppToast from './app-toast';
+import StatusBadge from './status-badge';
 
 type CalendarTask = { id: string; title: string; due_on: string | null; due_time: string | null; requirements: string | null; completed: boolean };
 type TokenResponse = { access_token?: string; expires_in?: number; error?: string };
@@ -186,6 +187,7 @@ export default function GoogleCalendar({ userId, tasks }: { userId: string; task
   return (
     <section className="calendar-connect" aria-labelledby="calendar-connect-title">
       <h2 id="calendar-connect-title">Google Calendar</h2>
+      <StatusBadge tone={!clientId ? 'pending' : syncing || !ready ? 'progress' : token ? 'done' : 'paused'}>{!clientId ? 'Pendiente de configurar' : syncing ? 'Sincronizando' : !ready ? 'Conectando' : token ? 'Conectado' : 'Sin conectar'}</StatusBadge>
       <p>Cada persona conecta su propio calendario. Las tareas pendientes usan su hora límite o, si no tienen, las 9:00 a. m. (Lima), con aviso 30 minutos antes.</p>
       {!clientId ? <div className="calendar-actions"><p>La sincronización automática aún necesita el cliente OAuth de Google.</p>
         <button type="button" className="secondary" disabled={!tasks.some((task) => !task.completed && task.due_on)} onClick={downloadCalendar}>
