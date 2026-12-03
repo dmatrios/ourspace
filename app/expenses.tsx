@@ -1,6 +1,7 @@
 'use client';
 
 import { AppDateInput, AppInput, AppLabel, AppTable } from './ui-fields';
+import AppToast from './app-toast';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import PixelSelect, { type PixelSelectOption } from './pixel-select';
@@ -131,7 +132,7 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
 
   return <section className="panel expenses-panel">
     <h1>Gastos e ingresos</h1>
-    {message && <p role="status" className="notice">{message}</p>}
+    {message && <AppToast message={message} setMessage={setMessage} />}
     <nav className="section-tabs" aria-label="Pantallas de movimientos">
       <button type="button" className="secondary" aria-current={screen === 'list' ? 'page' : undefined} onClick={() => setScreen('list')}>Historial</button>
       <button type="button" className="secondary" aria-current={screen === 'new' ? 'page' : undefined} onClick={() => setScreen('new')}>+ Registrar</button>

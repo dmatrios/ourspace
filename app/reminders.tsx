@@ -1,6 +1,7 @@
 'use client';
 
 import { AppCheckbox, AppInput, AppLabel, AppTable, AppTimeInput } from './ui-fields';
+import AppToast from './app-toast';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
@@ -84,7 +85,7 @@ export default function Reminders({ client, userId, visible, quickNew = false }:
   }
 
   return <>
-    {alert && <div className="reminder-popup" role="status"><span>{alert}</span><button type="button" className="text-button" onClick={() => setAlert('')}>Cerrar</button></div>}
+    {alert && <AppToast message={alert} setMessage={setAlert} />}
     {visible && <section className="panel reminders-panel">
       <h1>Recordatorios</h1>
       <nav className="section-tabs" aria-label="Pantallas de recordatorios">
@@ -95,7 +96,7 @@ export default function Reminders({ client, userId, visible, quickNew = false }:
       {typeof Notification !== 'undefined' && Notification.permission === 'default' && <button type="button" className="secondary" onClick={() => {
         void Notification.requestPermission().then((result) => setMessage(result === 'granted' ? 'Avisos del navegador activados.' : 'Los avisos seguirán dentro de la app.'));
       }}>Activar avisos del navegador</button>}
-      {message && <p role="status" className="notice">{message}</p>}
+      {message && <AppToast message={message} setMessage={setMessage} />}
       {screen === 'list' && <button type="button" className="secondary" disabled={busy || items.some((item) => item.title === 'Duolingo')} onClick={() => void act(async () => {
         const { error } = await client.from('personal_reminders').insert({ owner_id: userId, title: 'Duolingo', remind_at: '20:00', weekdays: [0,1,2,3,4,5,6] });
         if (error) throw error;

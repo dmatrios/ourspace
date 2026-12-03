@@ -68,7 +68,18 @@ p { color: var(--muted); line-height: 1.55; }
 .welcome { max-width: 32rem; margin: 1rem auto; }
 .entry .welcome { align-content: center; width: 100%; margin: 0; border: 0; box-shadow: none; }
 .notice { border: 2px solid #bc9f64; background: #f1dfad; padding: .75rem; margin-bottom: .8rem; overflow-wrap: anywhere; }
-.notice[role=status], .notice[role=alert] { position: fixed; z-index: 50; top: max(.75rem, env(safe-area-inset-top)); right: .75rem; width: min(28rem, calc(100vw - 1.5rem)); margin: 0; box-shadow: 4px 4px 0 var(--shadow); }
+.app-toast { position: fixed; z-index: 80; right: max(.75rem, env(safe-area-inset-right)); bottom: max(.75rem, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: .7rem; width: min(28rem, calc(100vw - 1.5rem)); min-height: 3.7rem; padding: .65rem .7rem .65rem .85rem; border: 2px solid #bc9f64; background: #f1dfad; color: var(--ink); box-shadow: 4px 4px 0 var(--shadow); animation: app-toast-enter .2s ease-out; }
+.app-toast-message { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+.app-toast-timer { position: relative; display: grid; flex: none; place-items: center; width: 32px; height: 32px; color: var(--green); font-size: .75rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.app-toast-timer svg, .app-toast-timer > span { grid-area: 1 / 1; }
+.app-toast-timer circle { fill: none; stroke-width: 3; }
+.app-toast-track { stroke: #c9b57f; }
+.app-toast-progress { stroke: var(--green); stroke-linecap: square; stroke-dasharray: 75.4; transform: rotate(-90deg); transform-origin: center; animation: app-toast-countdown 5s linear forwards; }
+button.app-toast-close { flex: none; min-width: 32px; min-height: 32px; padding: 0; border: 0; background: transparent; box-shadow: none; color: var(--ink); font-size: 1.5rem; line-height: 1; }
+button.app-toast-close:hover:not(:disabled) { background: #e5cf96; }
+@keyframes app-toast-countdown { to { stroke-dashoffset: 75.4; } }
+@keyframes app-toast-enter { from { opacity: 0; transform: translateY(.5rem); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .app-toast { animation: none; } }
 .workspace-navigation { position: relative; display: flex; align-items: stretch; justify-content: flex-start; gap: .55rem; margin-bottom: 1rem; }
 .menu-toggle { display: flex; align-items: center; gap: .45rem; }
 .menu-toggle span:first-child { font-size: 1.3rem; line-height: 1; }
@@ -188,7 +199,6 @@ p { color: var(--muted); line-height: 1.55; }
 .reminder-form fieldset > div { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
 .reminder-form fieldset label { display: flex; align-items: center; gap: .3rem; }
 .reminder-form button { justify-self: start; }
-.reminder-popup { position: fixed; z-index: 60; top: max(.75rem, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(28rem, calc(100vw - 1.5rem)); display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .7rem; border: 2px solid var(--ink); background: var(--paper); box-shadow: 4px 4px 0 var(--shadow); }
 .house-progress { display: grid; gap: .45rem; font-variant-numeric: tabular-nums; }
 .house-progress progress { width: min(100%, 22rem); height: .75rem; accent-color: var(--green); }
 .room { overflow: hidden; border: 2px solid var(--wood); background: #bfc6a1; }
@@ -496,7 +506,6 @@ p { color: var(--muted); line-height: 1.55; }
 .notification-inbox ul { display: grid; gap: .4rem; margin: .7rem 0; padding: 0; list-style: none; }
 .notification-inbox li { display: flex; align-items: start; justify-content: space-between; gap: .5rem; padding: .55rem; border: 1px solid #d9c79a; background: #fffaf0; }
 .notification-inbox li small { display: block; margin-top: .2rem; color: var(--muted); }
-.notification-inbox .notice { top: 4rem; }
 .furniture-editor { display: grid; gap: .9rem; padding: 1rem; border: 2px solid var(--wood); background: #f6edcf; }
 .furniture-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
 .furniture-heading p { margin-top: .25rem; }

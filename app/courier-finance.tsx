@@ -1,6 +1,7 @@
 'use client';
 
 import { AppCheckbox, AppDateInput, AppDateTimeInput, AppInput, AppLabel } from './ui-fields';
+import AppToast from './app-toast';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import PixelSelect from './pixel-select';
@@ -243,7 +244,7 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
         className={section === name ? '' : 'secondary'} aria-pressed={section === name} onClick={() => { setSection(name); setFinanceScreen('register'); }}>
         {{ earnings: 'Ganancias', receipts: 'Cobros', expenses: 'Gastos', fuel: 'Combustible' }[name]}</button>)}
     </nav>
-    {message && <p role="status" className="notice">{message}</p>}
+    {message && <AppToast message={message} setMessage={setMessage} />}
     {!loaded ? <p>Cargando movimientos…</p> : section === 'earnings' ? <>
       <h2>Ganancias de plataforma</h2>
       {registerHistoryTabs}

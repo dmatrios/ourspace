@@ -1,6 +1,7 @@
 'use client';
 
 import { AppDateInput, AppLabel } from './ui-fields';
+import AppToast from './app-toast';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import PixelSelect from './pixel-select';
@@ -169,7 +170,7 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
   return <div className="courier-section">
     <h2>Reportes de reparto</h2>
     <p>Ganancia bruta informada menos desembolsos registrados. Los cobros de pedidos no son ingresos adicionales.</p>
-    {message && <p role="status" className="notice">{message}</p>}
+    {message && <AppToast message={message} setMessage={setMessage} />}
     <div className="courier-report-nav">
       <PixelSelect label="Período" name="period" value={period} options={[{ value: 'day', label: 'Día' },
         { value: 'week', label: 'Semana' }, { value: 'month', label: 'Mes' }]} onValueChange={(value) => setPeriod(value as typeof period)} />

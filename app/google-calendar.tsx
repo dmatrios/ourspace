@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import AppToast from './app-toast';
 
 type CalendarTask = { id: string; title: string; due_on: string | null; due_time: string | null; requirements: string | null; completed: boolean };
 type TokenResponse = { access_token?: string; expires_in?: number; error?: string };
@@ -199,7 +200,7 @@ export default function GoogleCalendar({ userId, tasks }: { userId: string; task
           <button type="button" className="secondary" disabled={syncing} onClick={revoke}>Revocar acceso</button>
         </>}
       </div>}
-      {message && <p role="status" className="notice">{message}</p>}
+      {message && <AppToast message={message} setMessage={setMessage} />}
     </section>
   );
 }

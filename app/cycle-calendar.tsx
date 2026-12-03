@@ -1,6 +1,7 @@
 'use client';
 
 import { AppDateInput, AppInput, AppLabel, AppTable, AppTextarea } from './ui-fields';
+import AppToast from './app-toast';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Calendar } from '@mantine/dates';
@@ -71,7 +72,7 @@ export default function CycleCalendar({ client, userId }: { client: Client; user
   return <section className="panel cycle-calendar">
     <h1>Mi calendario</h1>
     <p className="field-hint">Solo tú puedes ver estas fechas y notas.</p>
-    {message && <p role="status" className="notice">{message}</p>}
+    {message && <AppToast message={message} setMessage={setMessage} />}
     <nav className="section-tabs" aria-label="Pantallas del calendario privado">
       <button type="button" className="secondary" aria-current={screen === 'calendar' ? 'page' : undefined} onClick={() => setScreen('calendar')}>Calendario</button>
       <button type="button" className="secondary" aria-current={screen === 'new' ? 'page' : undefined} onClick={() => { setEditing(null); setScreen('new'); }}>+ Registrar</button>

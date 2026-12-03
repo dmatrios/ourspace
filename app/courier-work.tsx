@@ -1,6 +1,7 @@
 'use client';
 
 import { AppCheckbox, AppDateTimeInput, AppInput, AppLabel } from './ui-fields';
+import AppToast from './app-toast';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import PixelSelect from './pixel-select';
@@ -224,7 +225,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
   return <section className="panel courier-panel">
     <h1>Trabajo de reparto</h1>
     <p className="field-hint">Jornadas y movimientos privados.</p>
-    {message && <p role="status" className="notice">{message}</p>}
+    {message && <AppToast message={message} setMessage={setMessage} />}
     {!loaded ? <p role="status">Cargando trabajo…</p> : <>
       {!account?.enabled && paired && <nav className="section-tabs" aria-label="Reparto personal o ayuda a mi pareja">
         <button type="button" className="secondary" aria-current={section !== 'ayuda' ? 'page' : undefined} onClick={() => setSection('jornadas')}>Mi reparto</button>

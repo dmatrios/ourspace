@@ -1,6 +1,7 @@
 'use client';
 
 import { AppInput, AppLabel } from './ui-fields';
+import AppToast from './app-toast';
 
 import { useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
@@ -38,7 +39,7 @@ export default function AccountSettings({ client, email }: { client: Client; ema
   return <section className="panel courier-section">
     <h1>Mi cuenta</h1>
     <p>Sesión de {email}. Estos ajustes corresponden únicamente a tu cuenta.</p>
-    {message && <p role="status" className="notice">{message}</p>}
+    {message && <AppToast message={message} setMessage={setMessage} />}
     <h2>Cambiar contraseña</h2>
     <form className="courier-form" onSubmit={changePassword}>
       <AppLabel>Nueva contraseña<AppInput name="new_password" type="password" minLength={8} autoComplete="new-password" required /></AppLabel>

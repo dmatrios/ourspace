@@ -1,6 +1,7 @@
 'use client';
 
 import { AppDateInput, AppInput, AppLabel, AppTextarea, AppTimeInput } from './ui-fields';
+import AppToast from './app-toast';
 
 import type { Session } from '@supabase/supabase-js';
 import { Menu } from '@mantine/core';
@@ -192,7 +193,7 @@ export default function SpaceApp() {
         }}>Cerrar sesión</button>}
       </header>
       <main id="contenido" tabIndex={-1}>
-        {message && <p role="status" className="notice">{message}</p>}
+        {message && <AppToast message={message} setMessage={setMessage} />}
         {!client ? (
           <section className="panel welcome">
             <h1>Prepara tu espacio</h1>
@@ -539,7 +540,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
           </div>)}
         </nav>
       </div>
-      {message && <p role="status" className="notice">{message}</p>}
+      {message && <AppToast message={message} setMessage={setMessage} />}
       {readError && <p role="status" className="notice">No se pudieron actualizar los datos. Comprueba tu conexión.</p>}
       {avatarReadError && <p role="status" className="notice">No se pudo cargar la personalización del avatar. Comprueba si está aplicada la migración de avatares.</p>}
       <Reminders key={quickAction === 'reminder' ? 'quick-new' : 'normal'} client={client} userId={userId}

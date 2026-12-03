@@ -1,6 +1,7 @@
 'use client';
 
 import { AppFileInput, AppInput, AppLabel, AppTable } from './ui-fields';
+import AppToast from './app-toast';
 
 import Image from 'next/image';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
@@ -97,7 +98,7 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
       <button type="button" className="secondary" aria-current={view === 'cravings' ? 'page' : undefined} onClick={() => onViewChange('cravings')}>Antojos</button>
       <button type="button" className="secondary" aria-current={view === 'wishes' ? 'page' : undefined} onClick={() => onViewChange('wishes')}>Wishlist</button>
     </nav>
-    {message && <p role="status" className="notice">{message}</p>}
+    {message && <AppToast message={message} setMessage={setMessage} />}
     {!canEdit || !spaceId ? <p>Cuando tengan una casa compartida podrán guardar estas listas juntos.</p> : <>
     <nav className="section-tabs" aria-label={view === 'cravings' ? 'Pantallas de antojos' : 'Pantallas de wishlist'}>
       <button type="button" className="secondary" aria-current={screen === 'list' ? 'page' : undefined} onClick={() => setScreen('list')}>Lista</button>

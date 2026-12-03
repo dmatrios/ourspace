@@ -1,6 +1,7 @@
 'use client';
 
 import { AppInput, AppLabel } from './ui-fields';
+import AppToast from './app-toast';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
@@ -103,6 +104,6 @@ export default function CourierPartnerLog({ client }: { client: Client }) {
         </li>)}
       </ul></div>}
     </>}
-    {message && <p role="status" className="notice">{message}</p>}
+    {message && <AppToast message={message} setMessage={setMessage} />}
   </section>;
 }

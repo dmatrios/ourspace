@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import AppToast from './app-toast';
 import { connect } from '../lib/supabase';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
@@ -19,7 +20,7 @@ export default function MissYou({ client, spaceId, userId, onOpen }: { client: C
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
-  const [incoming, setIncoming] = useState(false);
+  const [incoming, setIncoming] = useState('');
   const seenSignals = useRef<Set<string> | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const storageKey = `ourspace:activity:${userId}:${spaceId}`;
@@ -40,7 +41,7 @@ export default function MissYou({ client, spaceId, userId, onOpen }: { client: C
     if (seenSignals.current) {
       for (const item of next) {
         if (!item.read_at && !seenSignals.current.has(item.id)) {
-          setIncoming(true);
+          setIncoming('♥ Tu pareja te extraña');
           if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
             try {
               new Notification('Te extraño ♥', {
@@ -161,8 +162,7 @@ export default function MissYou({ client, spaceId, userId, onOpen }: { client: C
       </li>)}</ul>}
       {permission === 'default' && <button type="button" className="secondary" onClick={() => void enableBrowserAlerts()}>Activar avisos</button>}
     </section>
-    {incoming && <div className="reminder-popup" role="status"><span>♥ Tu pareja te extraña</span>
-      <button type="button" className="text-button" onClick={() => setIncoming(false)}>Cerrar</button></div>}
-    {message && <p className="notice" role="status">{message}</p>}
+    {incoming && <AppToast message={incoming} setMessage={setIncoming} />}
+    {message && <AppToast message={message} setMessage={setMessage} />}
   </div>;
 }

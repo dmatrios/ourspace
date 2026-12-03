@@ -1,6 +1,7 @@
 'use client';
 
 import { AppDateInput, AppInput, AppLabel, AppTextarea } from './ui-fields';
+import AppToast from './app-toast';
 
 import { useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
@@ -72,7 +73,7 @@ export default function SharedGoals({ client, userId, spaceId, canEdit, goals, o
 
   return <section className="panel shared-goals">
     <h1>Metas de los dos</h1>
-    {message && <p role="status" className="notice">{message}</p>}
+    {message && <AppToast message={message} setMessage={setMessage} />}
     {readError && <p role="status" className="notice">No se pudieron cargar las metas. Revisa la conexión y la migración pendiente.</p>}
     {!canEdit ? <p>Vincúlense para empezar a seguir metas compartidas.</p> : <>
       <nav className="section-tabs" aria-label="Pantallas de metas">

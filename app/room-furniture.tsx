@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import AppToast from './app-toast';
 import { connect } from '../lib/supabase';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
@@ -153,7 +154,7 @@ export function useRoomFurniture(client: Client, spaceId: string) {
 }
 
 export function FurnitureControls({ state }: { state: ReturnType<typeof useRoomFurniture> }) {
-  const { layout, editing, setEditing, selectedId, setSelectedId, busy, message, save, place, add } = state;
+  const { layout, editing, setEditing, selectedId, setSelectedId, busy, message, setMessage, save, place, add } = state;
   const selected = layout.items.find((item) => item.id === selectedId);
   return <section className="furniture-editor" aria-labelledby="furniture-title">
     <div className="furniture-heading"><div><h2 id="furniture-title">Decora su casa</h2>
@@ -196,6 +197,6 @@ export function FurnitureControls({ state }: { state: ReturnType<typeof useRoomF
         </div>
       </div>}
     </>}
-    {message && <p role="status" className="notice">{message}</p>}
+    {message && <AppToast message={message} setMessage={setMessage} />}
   </section>;
 }
