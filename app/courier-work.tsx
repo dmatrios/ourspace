@@ -49,10 +49,13 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [pauses, setPauses] = useState<Pause[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [section, setSection] = useState<'jornadas' | 'historial' | 'finanzas' | 'reportes' | 'ajustes' | 'ayuda'>('jornadas');
   const [settingsScreen, setSettingsScreen] = useState<'profile' | 'ruc' | 'platforms' | 'vehicle'>('profile');
+  const [onboardingStep, setOnboardingStep] = useState<'welcome' | 'vehicle' | 'platform' | 'start'>('welcome');
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [financeEntry, setFinanceEntry] = useState<'earnings' | 'receipts' | 'expenses' | 'fuel'>('earnings');
   const [startPlatform, setStartPlatform] = useState('');
   const [earningMode, setEarningMode] = useState('daily');
@@ -78,11 +81,11 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
     setPlatforms(available.sort((a, b) => a.name.localeCompare(b.name))); setVehicle(transport.data);
     setVehicleName((current) => current || transport.data?.name || '');
     setShifts(history.sort((a, b) => b.started_at.localeCompare(a.started_at)));
-    setPauses(breaks.sort((a, b) => b.started_at.localeCompare(a.started_at))); setLoaded(true);
+    setPauses(breaks.sort((a, b) => b.started_at.localeCompare(a.started_at))); setLoaded(true); setLoadError(false);
   }, [client, userId]);
 
   useEffect(() => {
-    const update = () => { void refresh().catch(() => { setLoaded(true); setMessage('No se pudo cargar el trabajo. Revisa la conexión y las migraciones.'); }); };
+    const update = () => { void refresh().catch(() => { setLoaded(true); setLoadError(true); setMessage('No se pudo cargar el trabajo. Revisa la conexión y las migraciones.'); }); };
     const first = window.setTimeout(update, 0);
     const timer = window.setInterval(() => { if (!document.hidden) update(); }, 10000);
     window.addEventListener('focus', update);
@@ -151,6 +154,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
         : await client.from('courier_accounts').insert({ user_id: userId, enabled });
       if (error) throw error;
       await onRoleChange();
+      if (enabled && shifts.length === 0) setOnboardingStep(vehicle ? 'platform' : 'vehicle');
     }, enabled ? 'Rol de repartidor activado. La skin de reparto está disponible en la casa.' : 'Rol desactivado. Tus datos de trabajo se conservan.');
   }
 
@@ -180,7 +184,19 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
     void act(async () => {
       const { error } = await client.from('courier_platforms').insert({ user_id: userId, name: String(data.get('name')).trim() });
       if (error) throw error; form.reset();
+      if (shifts.length === 0) setOnboardingStep('start');
     }, 'Plataforma añadida.');
+  }
+
+  function saveVehicle(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const data = new FormData(event.currentTarget);
+    void act(async () => {
+      const { error } = await client.from('courier_vehicles').upsert({ user_id: userId,
+        name: vehicleName, odometer_km: String(data.get('odometer_km') ?? '') || null,
+      });
+      if (error) throw error;
+      if (shifts.length === 0) setOnboardingStep('platform');
+    }, 'Vehículo guardado.');
   }
 
   function startShift(event: FormEvent<HTMLFormElement>) {
@@ -222,6 +238,94 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
   const openShift = shifts.find((item) => item.status !== 'completed');
   const activePlatforms = platforms.filter((item) => item.active);
   function openFinance(entry: typeof financeEntry) { setFinanceEntry(entry); setSection('finanzas'); }
+
+  if (loaded && loadError) return <section className="panel courier-panel">
+    <h1>Trabajo de reparto</h1>
+    <p role="alert" className="notice">No se pudo cargar tu trabajo. Revisa la conexión y vuelve a intentarlo.</p>
+    <button type="button" onClick={() => void refresh().catch(() => setMessage('Sigue sin poder cargarse Reparto.'))}>Reintentar</button>
+    {message && <AppToast message={message} setMessage={setMessage} />}
+  </section>;
+
+  if (loaded && shifts.length === 0 && !onboardingDismissed && section !== 'ayuda') {
+    const step = account?.enabled ? onboardingStep : 'welcome';
+    const steps = [
+      { id: 'welcome', label: 'Bienvenida' },
+      { id: 'vehicle', label: 'Vehículo' },
+      { id: 'platform', label: 'Plataforma' },
+      { id: 'start', label: 'Primera jornada' },
+    ] as const;
+    const current = steps.findIndex((item) => item.id === step);
+    return <section className="panel courier-onboarding" aria-labelledby="courier-welcome-title">
+      <div className="courier-onboarding-hero">
+        <span className="dashboard-eyebrow">OUR SPACE · DELIVERY</span>
+        <h1 id="courier-welcome-title">Bienvenido a Reparto</h1>
+        <p>Prepara tu trabajo una vez. Después registra cada jornada en pocos toques.</p>
+      </div>
+      {message && <AppToast message={message} setMessage={setMessage} />}
+      <ol className="courier-onboarding-steps" aria-label="Pasos para empezar">
+        {steps.map((item, index) => <li key={item.id} data-current={index === current} data-complete={index < current} aria-current={index === current ? 'step' : undefined}>
+          <span>{index < current ? '✓' : index + 1}</span><strong>{item.label}</strong>
+        </li>)}
+      </ol>
+      <div className="courier-onboarding-stage">
+        {step === 'welcome' && <>
+          <h2>Tu espacio para el trabajo de delivery</h2>
+          <p>Vehículo, plataforma y primera jornada. Tus cobros y ganancias quedarán separados.</p>
+          <button type="button" disabled={busy} onClick={() => {
+            if (account?.enabled) setOnboardingStep(vehicle ? activePlatforms.length ? 'start' : 'platform' : 'vehicle');
+            else void setRole(true);
+          }}>{account?.enabled ? 'Continuar' : 'Activar mi reparto'}</button>
+        </>}
+        {step === 'vehicle' && <>
+          <h2>¿Cómo repartes?</h2>
+          <p>Elige tu vehículo. El odómetro es opcional.</p>
+          <form className="courier-form" onSubmit={saveVehicle}>
+            <PixelSelect label="Vehículo" name="name" value={vehicleName}
+              options={[...(vehicleName && !['Bicicleta', 'Moto', 'Carro'].includes(vehicleName)
+                ? [{ value: vehicleName, label: vehicleName }] : []),
+                { value: '', label: 'Elige vehículo' }, { value: 'Bicicleta', label: 'Bicicleta' },
+                { value: 'Moto', label: 'Moto' }, { value: 'Carro', label: 'Carro' }]}
+              onValueChange={setVehicleName} />
+            <AppLabel>Odómetro actual (km, opcional)<AppInput type="number" name="odometer_km" min="0" step="0.1" defaultValue={vehicle?.odometer_km ?? ''} /></AppLabel>
+            <button disabled={busy || !vehicleName}>Guardar y continuar</button>
+          </form>
+          {vehicle && <button type="button" className="secondary" onClick={() => setOnboardingStep('platform')}>Continuar con {vehicle.name}</button>}
+        </>}
+        {step === 'platform' && <>
+          <h2>¿Con qué app trabajas?</h2>
+          {activePlatforms.length > 0 && <>
+            <PixelSelect label="Plataforma" name="onboarding_platform" value={startPlatform || activePlatforms[0].id}
+              options={activePlatforms.map((item) => ({ value: item.id, label: item.name }))} onValueChange={setStartPlatform} />
+            <button type="button" onClick={() => setOnboardingStep('start')}>Usar esta plataforma</button>
+          </>}
+          <details className="form-more" open={activePlatforms.length === 0}><summary>{activePlatforms.length ? 'Agregar otra plataforma' : 'Agregar plataforma'}</summary>
+            <form className="courier-form" onSubmit={addPlatform}>
+              <AppLabel>Nombre<AppInput name="name" maxLength={80} placeholder="Ej. PedidosYa" required /></AppLabel>
+              <button disabled={busy}>Guardar plataforma</button>
+            </form>
+          </details>
+        </>}
+        {step === 'start' && <>
+          <h2>Ya puedes empezar</h2>
+          <p>{vehicle?.name ?? 'Vehículo'} · La hora de inicio se guarda automáticamente.</p>
+          {activePlatforms.length ? <form className="courier-form" onSubmit={startShift}>
+            <PixelSelect label="Plataforma" name="platform" value={startPlatform || activePlatforms[0].id}
+              options={activePlatforms.map((item) => ({ value: item.id, label: item.name }))} onValueChange={setStartPlatform} />
+            <details className="form-more"><summary>Odómetro y efectivo inicial (opcionales)</summary><div>
+              <AppLabel>Odómetro inicial (km)<AppInput type="number" name="odometer" min="0" step="0.1" defaultValue={vehicle?.odometer_km ?? ''} /></AppLabel>
+              <AppLabel>Efectivo inicial (PEN)<AppInput type="number" name="opening_cash" min="0" step="0.01" defaultValue="0" /></AppLabel>
+            </div></details>
+            <button disabled={busy}>Iniciar primera jornada</button>
+          </form> : <button type="button" onClick={() => setOnboardingStep('platform')}>Configurar plataforma</button>}
+        </>}
+        <div className="courier-onboarding-actions">
+          {current > 0 && <button type="button" className="text-button" onClick={() => setOnboardingStep(steps[current - 1].id)}>← Volver</button>}
+          <button type="button" className="text-button" onClick={() => setOnboardingDismissed(true)}>Ver panel de reparto</button>
+          {paired && <button type="button" className="text-button" onClick={() => setSection('ayuda')}>Ayudar a mi pareja</button>}
+        </div>
+      </div>
+    </section>;
+  }
 
   return <section className="panel courier-panel">
     <h1>Trabajo de reparto</h1>
@@ -460,10 +564,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
           </>}
           {settingsScreen === 'vehicle' && <>
           <h2>Vehículo</h2>
-          <form className="courier-form" onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget);
-            void act(async () => { const { error } = await client.from('courier_vehicles').upsert({ user_id: userId,
-              name: vehicleName, odometer_km: String(data.get('odometer_km') ?? '') || null,
-            }); if (error) throw error; }, 'Vehículo guardado.'); }}>
+          <form className="courier-form" onSubmit={saveVehicle}>
             <PixelSelect label="Tipo de vehículo" name="name" value={vehicleName}
               options={[...(vehicleName && !['Bicicleta', 'Moto', 'Carro'].includes(vehicleName)
                 ? [{ value: vehicleName, label: vehicleName }] : []),

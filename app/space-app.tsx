@@ -529,7 +529,6 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     navigate(destination[action], action);
   }
   function openToday() { setTaskView('today'); setNewTaskDue(limaDate(new Date())); navigate('tasks'); }
-  function openTomorrow() { setTaskView('tomorrow'); setNewTaskDue(followingDate(limaDate(new Date()))); navigate('tasks'); }
   return (
     <>
       <div className="workspace-navigation">
@@ -551,15 +550,15 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
       {tab === 'account' ? <AccountSettings client={client} email={email} />
         : tab === 'reminders' || tab === 'calendar' ? null
         : !loaded || readError ? (!readError && <p role="status">Cargando tu espacio…</p>) : tab === 'overview' ? (
-        <HomeDashboard name={myName} state={space?.state ?? null} todayTasks={todayTasks} todayCount={todayCount}
-          tomorrowCount={tomorrowCount} completedTasks={completed} totalTasks={homeTasks.length}
+        <HomeDashboard client={client} userId={userId} spaceId={space?.id ?? null} name={myName} state={space?.state ?? null} todayTasks={todayTasks} todayCount={todayCount}
+          tomorrowCount={tomorrowCount} scheduledCount={tasks.filter((task) => task.due_on && task.status !== 'done').length} completedTasks={completed} totalTasks={homeTasks.length}
           goalCount={goals.length} goalProgress={overallGoalPercent(goals)}
           goals={[...goals].sort((a, b) => Number(goalPercent(a) === 100) - Number(goalPercent(b) === 100)
             || (a.due_on ?? '9999-12-31').localeCompare(b.due_on ?? '9999-12-31')).map((goal) => ({
             id: goal.id, title: goal.title, description: goal.description, current: Number(goal.current_value),
             target: Number(goal.target_value), unit: goal.unit, percent: goalPercent(goal),
           }))}
-          onNavigate={navigate} onQuickAction={openQuickAction} onTasksToday={openToday} onTasksTomorrow={openTomorrow} />
+          onNavigate={navigate} onQuickAction={openQuickAction} onTasksToday={openToday} />
       ) : tab === 'home' || tab === 'avatar' || tab === 'decor' ? (
         <section className="house-screen">
           <h1>{tab === 'avatar' ? 'Mi avatar' : tab === 'decor' ? 'Decoración' : hasHome ? 'Nuestra casa' : 'Crea su espacio'}</h1>
