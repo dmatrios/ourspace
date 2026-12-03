@@ -42,6 +42,7 @@ export default function HomeDashboard({ name, state, todayTasks, todayCount, tom
       <h2 id="dashboard-shortcuts-title">Acciones rápidas</h2>
       <div className="dashboard-shortcut-buttons">
         <button type="button" className="dashboard-shortcut-trigger" onClick={() => onQuickAction('task')}>＋ Agendar tarea o reunión</button>
+        <button type="button" className="dashboard-shortcut-trigger" onClick={() => onNavigate('courier')}>＋ Registrar reparto</button>
         <Menu width={230} position="bottom-start" shadow="md" transitionProps={{ transition: 'pop', duration: 120 }}>
           <Menu.Target><button type="button" className="dashboard-shortcut-trigger secondary">Más registros <span aria-hidden="true">⌄</span></button></Menu.Target>
           <Menu.Dropdown className="pixel-action-dropdown">

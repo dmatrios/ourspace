@@ -235,6 +235,15 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
         <button type="button" disabled={busy} onClick={() => void setRole(true)}>Soy repartidor</button>
       </div>}
       {account?.enabled && <>
+        <div className="courier-quickbar" aria-label="Registro rápido de reparto">
+          <strong>Registrar rápido</strong>
+          <div className="courier-actions">
+            <button type="button" onClick={() => openFinance('receipts')}>+ Cobro</button>
+            <button type="button" className="secondary" onClick={() => openFinance('expenses')}>+ Gasto</button>
+            <button type="button" className="secondary" onClick={() => openFinance('fuel')}>+ Combustible</button>
+            <button type="button" className="secondary" onClick={() => openFinance('earnings')}>+ Ganancia</button>
+          </div>
+        </div>
         <nav className="courier-tabs" aria-label="Trabajo de reparto">
           {(['jornadas', 'historial', 'finanzas', 'reportes', 'ajustes', ...(paired ? ['ayuda'] as const : [])] as const).map((name) =>
             <button key={name} type="button" className={section === name ? '' : 'secondary'}
@@ -251,12 +260,6 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
               {vehicle ? 'Revisar vehículo y plataformas' : 'Configurar vehículo'}</button>
               <button type="button" className="secondary" onClick={() => openFinance('receipts')}>Ver cómo anotar un cobro</button></div>
           </div>}
-          <div className="courier-actions" aria-label="Registro rápido">
-            <button type="button" className="secondary" onClick={() => openFinance('receipts')}>+ Cobro</button>
-            <button type="button" className="secondary" onClick={() => openFinance('expenses')}>+ Gasto</button>
-            <button type="button" className="secondary" onClick={() => openFinance('fuel')}>+ Combustible</button>
-            <button type="button" className="secondary" onClick={() => openFinance('earnings')}>+ Ganancia</button>
-          </div>
           <h2>Tu jornada</h2>
           {openShift ? <div className="courier-shift-active">
             <strong>{platforms.find((item) => item.id === openShift.platform_id)?.name ?? 'Plataforma'} · {openShift.status === 'paused' ? 'En pausa' : 'En curso'}</strong>

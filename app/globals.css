@@ -120,18 +120,15 @@ p { color: var(--muted); line-height: 1.55; }
 .pixel-select-option { min-height: 42px; padding: .6rem .75rem; border-radius: 0; color: var(--ink); font-weight: 650; }
 .pixel-select-option + .pixel-select-option { border-top: 1px solid #d9c79a; }
 .pixel-select-option:hover, .pixel-select-option[data-combobox-selected] { background: var(--soft); color: var(--ink); }
-.app-time-field { display: grid; gap: .4rem; min-width: 0; }
-.app-time-input { display: flex; align-items: stretch; gap: .35rem; min-width: 0; }
-button.app-time-trigger { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 44px; padding: .55rem .7rem; border-color: #927e63; background: #fffdf0; color: var(--ink); box-shadow: none; font-variant-numeric: tabular-nums; text-align: left; }
-button.app-time-trigger:hover:not(:disabled) { background: var(--soft); }
-button.app-time-trigger svg { flex: none; }
-button.app-time-clear { flex: none; min-width: 44px; min-height: 44px; padding: 0; background: var(--soft); color: var(--ink); box-shadow: none; font-size: 1.4rem; }
-button.app-time-clear:hover:not(:disabled) { background: #d7deb9; }
-.app-time-panel { max-width: calc(100vw - 2rem); padding: .75rem; border: 2px solid var(--wood); border-radius: 0; background: var(--paper); box-shadow: 3px 3px 0 var(--shadow); }
-.app-time-numbers { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: .4rem; }
-.app-time-numbers > span { padding-bottom: .55rem; font-weight: 800; font-size: 1.35rem; }
-.app-time-numbers .mantine-NumberInput-input { min-height: 44px; border: 2px solid #927e63; border-radius: 0; background: #fffdf0; color: var(--ink); font-variant-numeric: tabular-nums; text-align: center; }
-button.app-time-apply { width: 100%; margin-top: .75rem; }
+.mantine-TimePicker-input { min-height: 44px; border: 2px solid #927e63; border-radius: 0; background: #fffdf0; color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 700; }
+.app-time-segment { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 700; }
+.app-time-dropdown { width: min(18rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); padding: .65rem; border: 2px solid var(--wood); border-radius: 0; background: var(--paper); box-shadow: 3px 3px 0 var(--shadow); }
+.app-time-wheels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.app-time-wheel { min-width: 0; border: 1px solid #d9c79a; background: #fffaf0; }
+.app-time-wheel-list { padding: .2rem; }
+.app-time-option { display: block; width: 100%; min-height: 42px; border-radius: 0; color: var(--ink); font-variant-numeric: tabular-nums; font-size: 1rem; font-weight: 700; }
+.app-time-option[data-active] { background: var(--green); color: #fff; }
+.app-time-option:hover:not([data-active]) { background: var(--soft); }
 .mantine-Checkbox-input { border: 2px solid #927e63; border-radius: 0; background: #fffdf0; }
 .mantine-Checkbox-input:checked { background: var(--green); border-color: var(--green); }
 .mantine-Table-table { background: #fffaf0; }
@@ -414,6 +411,10 @@ button.app-time-apply { width: 100%; margin-top: .75rem; }
 .courier-role-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem; border: 2px solid var(--wood); background: #f0e7c7; }
 .courier-role-card > div { display: grid; gap: .3rem; max-width: 38rem; }
 .courier-tabs, .courier-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.courier-quickbar { display: grid; gap: .65rem; padding: .85rem 1rem; border: 2px solid var(--wood); background: #f0e7c7; }
+.courier-quickbar .courier-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.courier-quickbar button { min-width: 0; min-height: 48px; padding-inline: .45rem; }
+@media (max-width: 700px) { .courier-quickbar .courier-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .courier-tabs button[aria-pressed=true] { background: var(--green); color: white; }
 .courier-section { display: grid; gap: 1rem; min-width: 0; }
 .courier-section h2 { padding-top: .35rem; }
