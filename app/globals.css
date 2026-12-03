@@ -127,7 +127,7 @@ button.app-time-trigger:hover:not(:disabled) { background: var(--soft); }
 button.app-time-trigger svg { flex: none; }
 button.app-time-clear { flex: none; min-width: 44px; min-height: 44px; padding: 0; background: var(--soft); color: var(--ink); box-shadow: none; font-size: 1.4rem; }
 button.app-time-clear:hover:not(:disabled) { background: #d7deb9; }
-.app-time-panel { max-width: 100%; margin-top: .35rem; padding: .75rem; border: 2px solid var(--wood); background: var(--paper); box-shadow: 3px 3px 0 var(--shadow); }
+.app-time-panel { max-width: calc(100vw - 2rem); padding: .75rem; border: 2px solid var(--wood); border-radius: 0; background: var(--paper); box-shadow: 3px 3px 0 var(--shadow); }
 .app-time-numbers { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: .4rem; }
 .app-time-numbers > span { padding-bottom: .55rem; font-weight: 800; font-size: 1.35rem; }
 .app-time-numbers .mantine-NumberInput-input { min-height: 44px; border: 2px solid #927e63; border-radius: 0; background: #fffdf0; color: var(--ink); font-variant-numeric: tabular-nums; text-align: center; }
@@ -202,11 +202,21 @@ button.app-time-apply { width: 100%; margin-top: .75rem; }
 .room-goals-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .65rem .75rem; border-top: 2px solid var(--wood); background: #f0e7c7; }
 .room-goals-status p { margin: 0; }
 .room-fallback { display: grid; min-height: 240px; padding: 1rem; place-items: center; text-align: center; }
-.task-form { display: grid; gap: 1rem; max-width: 42rem; padding: clamp(.85rem, 3vw, 1.25rem); border: 1px solid var(--wood); background: #f0e7c7; }
+.task-create-panel > h1, .task-create-nav { width: 100%; max-width: 52rem; margin-inline: auto; }
+.task-create-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+.task-create-nav button { min-height: 36px; }
+.task-form { display: grid; width: 100%; max-width: 52rem; margin-inline: auto; border: 2px solid var(--wood); background: #fffaf0; }
+.task-plan-section { display: grid; gap: .85rem; padding: clamp(1rem, 3vw, 1.5rem); }
+.task-plan-details { border-top: 1px solid #d9c79a; background: #f5efda; }
+.task-plan-heading { display: flex; align-items: center; gap: .65rem; }
+.task-plan-heading span { display: grid; width: 2rem; height: 2rem; flex: none; place-items: center; border: 2px solid var(--green); background: #e7e8c8; font-family: Silkscreen, ui-monospace, monospace; }
+.task-plan-heading h2 { margin: 0; font-size: 1.08rem; }
 .task-title { min-width: 0; }
-.task-plan-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: .8rem; }
-.task-plan-fields > * { min-width: 0; }
-.task-plan-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.task-plan-datetime { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: .8rem; }
+.task-plan-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: .8rem; }
+.task-plan-datetime > *, .task-plan-fields > * { min-width: 0; }
+.task-plan-actions { display: flex; justify-content: flex-end; padding: 1rem clamp(1rem, 3vw, 1.5rem); border-top: 1px solid #d9c79a; background: #f0e7c7; }
+.task-plan-actions button { min-width: 12rem; }
 .task-due-options { display: flex; flex-wrap: wrap; gap: .4rem; }
 .task-due-options button { min-height: 40px; padding: .35rem .7rem; box-shadow: none; }
 .task-due-options button[aria-pressed=true] { background: var(--green); color: #fff; }
@@ -339,6 +349,7 @@ button.app-time-apply { width: 100%; margin-top: .75rem; }
   .dashboard-main-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 800px) {
+  .task-plan-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .task-edit-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .task-edit-form .task-requirements { grid-column: 1 / -1; }
   .task-edit-form button { grid-column: 2; }
@@ -352,7 +363,7 @@ button.app-time-apply { width: 100%; margin-top: .75rem; }
   .workspace-menu-group > div { grid-template-columns: 1fr; }
   .section-tabs { flex-wrap: wrap; overflow-x: visible; }
   .dashboard-shortcut-buttons, .dashboard-shortcut-buttons > button { width: 100%; }
-  .task-plan-fields, .task-edit-form { grid-template-columns: 1fr; }
+  .task-plan-fields, .task-plan-datetime, .task-edit-form { grid-template-columns: 1fr; }
   .task-plan-actions > button { width: 100%; }
   .task-edit-form .task-requirements { grid-column: 1; }
   .task-edit-form > button { grid-column: 1; width: 100%; }

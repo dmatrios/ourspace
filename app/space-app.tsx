@@ -38,7 +38,7 @@ type WorkspaceTab = 'overview' | 'home' | 'story' | 'avatar' | 'decor' | 'tasks'
 const navigationGroups: { label: string; items: { tab: WorkspaceTab; label: string }[] }[] = [
   { label: 'Tu día', items: [
     { tab: 'overview', label: 'Inicio' }, { tab: 'tasks', label: 'Tareas' },
-    { tab: 'taskNew', label: 'Nueva tarea' }, { tab: 'calendar', label: 'Google Calendar' },
+    { tab: 'taskNew', label: 'Agendar' }, { tab: 'calendar', label: 'Google Calendar' },
     { tab: 'reminders', label: 'Recordatorios' },
     { tab: 'cycle', label: 'Mi calendario' },
   ] },
@@ -716,13 +716,17 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         <CoupleChat client={client} userId={userId} spaceId={space?.id ?? null} state={space?.state ?? null}
           partnerName={onboarding?.introductions.find((intro) => !intro.is_mine)?.display_name ?? 'Tu pareja'} />
       ) : tab === 'tasks' || tab === 'taskNew' ? (
-        <section className="panel">
+        <section className={tab === 'taskNew' ? 'panel task-create-panel' : 'panel'}>
+          {tab === 'taskNew' && <nav className="task-create-nav" aria-label="Volver o conectar calendario">
+            <button type="button" className="text-button" onClick={() => navigate('tasks')}>← Volver a tareas</button>
+            <button type="button" className="text-button" onClick={() => navigate('calendar')}>Google Calendar</button>
+          </nav>}
           <h1>{tab === 'taskNew' ? 'Agendar' : 'Tareas'}</h1>
-          <nav className="section-tabs" aria-label="Secciones de tareas">
-            <button type="button" className="secondary" aria-current={tab === 'tasks' ? 'page' : undefined} onClick={() => navigate('tasks')}>Lista</button>
-            <button type="button" className="secondary" aria-current={tab === 'taskNew' ? 'page' : undefined} onClick={() => navigate('taskNew')}>+ Agendar</button>
+          {tab === 'tasks' && <nav className="section-tabs" aria-label="Secciones de tareas">
+            <button type="button" className="secondary" aria-current="page" onClick={() => navigate('tasks')}>Lista</button>
+            <button type="button" className="secondary" onClick={() => navigate('taskNew')}>+ Agendar</button>
             <button type="button" className="secondary" onClick={() => navigate('calendar')}>Google Calendar</button>
-          </nav>
+          </nav>}
           {tab === 'tasks' && !selectedTask && <>
           <nav className="task-views" aria-label="Vistas de tareas">
             <button type="button" className="secondary" aria-pressed={taskView === 'today'} onClick={() => { setTaskView('today'); setNewTaskDue(today); }}>Hoy <span aria-hidden="true">{todayCount}</span></button>
@@ -737,31 +741,38 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
           </>}
           {tab === 'taskNew' &&
           <form className="task-form" onSubmit={addTask}>
-            <AppLabel className="task-title">¿Qué vas a hacer?<AppInput name="title" maxLength={160} required placeholder="Ej. Reunión con el equipo" /></AppLabel>
-            <div className="task-due-options" role="group" aria-label="Fecha de la tarea">
-              <button type="button" className="secondary" aria-pressed={newTaskDue === today} onClick={() => setNewTaskDue(today)}>Hoy</button>
-              <button type="button" className="secondary" aria-pressed={newTaskDue === tomorrow} onClick={() => setNewTaskDue(tomorrow)}>Mañana</button>
-              <button type="button" className="secondary" aria-pressed={!newTaskDue} onClick={() => setNewTaskDue('')}>Sin fecha</button>
-            </div>
-            <div className="task-plan-fields">
-              <AppLabel>Fecha<AppDateInput value={newTaskDue} onChange={(value) => setNewTaskDue(value ?? '')} /></AppLabel>
-              <AppTimeInput label="Hora (opcional)" value={newTaskTime} onChange={setNewTaskTime}
-                clearable disabled={!newTaskDue} />
-              <PixelSelect label="Importancia" name="priority" value={newTaskPriority} options={taskPriorityOptions}
-                onValueChange={(value) => setNewTaskPriority(value as TaskPriority)} />
-              <PixelSelect label="Estado" name="status" value={newTaskStatus}
-                options={taskStatuses} onValueChange={(value) => setNewTaskStatus(value as TaskStatus)} />
-              <PixelSelect label="¿Quién la ve?" name="scope" onValueChange={setTaskScope}
-                options={canEditHome ? [taskVisibilityOptions[0], {
-                  value: 'home', label: space.state === 'retained' ? 'Casa conservada' : 'En pareja',
-                }] : [taskVisibilityOptions[0]]}
-                value={canEditHome && taskScope === 'home' ? 'home' : 'personal'} />
-            </div>
-            <details className="task-more"><summary>Qué hace falta (opcional)</summary>
-              <AppTextarea name="requirements" maxLength={500} placeholder="Materiales, pasos o ayuda" rows={2} />
-            </details>
-            <div className="task-plan-actions"><button disabled={busy}>Guardar tarea</button>
-            </div>
+            <section className="task-plan-section" aria-labelledby="task-when-heading">
+              <div className="task-plan-heading"><span aria-hidden="true">1</span><h2 id="task-when-heading">Qué y cuándo</h2></div>
+              <AppLabel className="task-title">¿Qué vas a hacer?<AppInput name="title" maxLength={160} required placeholder="Ej. Reunión con el equipo" /></AppLabel>
+              <div className="task-due-options" role="group" aria-label="Fecha de la tarea">
+                <button type="button" className="secondary" aria-pressed={newTaskDue === today} onClick={() => setNewTaskDue(today)}>Hoy</button>
+                <button type="button" className="secondary" aria-pressed={newTaskDue === tomorrow} onClick={() => setNewTaskDue(tomorrow)}>Mañana</button>
+                <button type="button" className="secondary" aria-pressed={!newTaskDue} onClick={() => setNewTaskDue('')}>Sin fecha</button>
+              </div>
+              <div className="task-plan-datetime">
+                <AppLabel>Fecha<AppDateInput value={newTaskDue} onChange={(value) => setNewTaskDue(value ?? '')} /></AppLabel>
+                <AppTimeInput label="Hora (opcional)" value={newTaskTime} onChange={setNewTaskTime}
+                  clearable disabled={!newTaskDue} />
+              </div>
+            </section>
+            <section className="task-plan-section task-plan-details" aria-labelledby="task-details-heading">
+              <div className="task-plan-heading"><span aria-hidden="true">2</span><h2 id="task-details-heading">Organización</h2></div>
+              <div className="task-plan-fields">
+                <PixelSelect label="Importancia" name="priority" value={newTaskPriority} options={taskPriorityOptions}
+                  onValueChange={(value) => setNewTaskPriority(value as TaskPriority)} />
+                <PixelSelect label="Estado" name="status" value={newTaskStatus}
+                  options={taskStatuses} onValueChange={(value) => setNewTaskStatus(value as TaskStatus)} />
+                <PixelSelect label="¿Quién la ve?" name="scope" onValueChange={setTaskScope}
+                  options={canEditHome ? [taskVisibilityOptions[0], {
+                    value: 'home', label: space.state === 'retained' ? 'Casa conservada' : 'En pareja',
+                  }] : [taskVisibilityOptions[0]]}
+                  value={canEditHome && taskScope === 'home' ? 'home' : 'personal'} />
+              </div>
+              <details className="task-more"><summary>Qué hace falta (opcional)</summary>
+                <AppTextarea name="requirements" maxLength={500} placeholder="Materiales, pasos o ayuda" rows={2} />
+              </details>
+            </section>
+            <div className="task-plan-actions"><button disabled={busy}>Guardar tarea</button></div>
           </form>}
           {tab === 'tasks' && !selectedTask && <>
             <div className="task-list-heading"><h2>{taskView === 'today' ? 'Para hoy' : taskView === 'tomorrow' ? 'Para mañana'
