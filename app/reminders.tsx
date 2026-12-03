@@ -18,12 +18,14 @@ function limaNow() {
   return { date, weekday, minutes: Number(part('hour')) * 60 + Number(part('minute')) };
 }
 
-export default function Reminders({ client, userId, visible }: { client: Client; userId: string; visible: boolean }) {
+export default function Reminders({ client, userId, visible, quickNew = false }: {
+  client: Client; userId: string; visible: boolean; quickNew?: boolean;
+}) {
   const [items, setItems] = useState<Reminder[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [screen, setScreen] = useState<'list' | 'new'>('list');
+  const [screen, setScreen] = useState<'list' | 'new'>(quickNew ? 'new' : 'list');
   const [alert, setAlert] = useState('');
   const [selectedDays, setSelectedDays] = useState<number[]>([0,1,2,3,4,5,6]);
   const [editing, setEditing] = useState<Reminder | null>(null);

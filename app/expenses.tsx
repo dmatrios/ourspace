@@ -36,18 +36,19 @@ function todayInLima(): string {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-export default function Expenses({ client, userId, spaceId, canEditHome }: {
+export default function Expenses({ client, userId, spaceId, canEditHome, initialKind = null }: {
   client: Client; userId: string; spaceId: string | null; canEditHome: boolean;
+  initialKind?: 'expense' | 'income' | null;
 }) {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [members, setMembers] = useState<string[]>([userId]);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [screen, setScreen] = useState<'list' | 'new'>('list');
-  const [entryKind, setEntryKind] = useState<'expense' | 'income'>('expense');
+  const [screen, setScreen] = useState<'list' | 'new'>(initialKind ? 'new' : 'list');
+  const [entryKind, setEntryKind] = useState<'expense' | 'income'>(initialKind ?? 'expense');
   const [scope, setScope] = useState('personal');
-  const [category, setCategory] = useState('food');
+  const [category, setCategory] = useState(initialKind === 'income' ? 'salary' : 'food');
   const [paidBy, setPaidBy] = useState(userId);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editCategory, setEditCategory] = useState('food');

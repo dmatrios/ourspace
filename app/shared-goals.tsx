@@ -25,13 +25,13 @@ export function overallGoalPercent(goals: SharedGoal[]) {
   return goals.length ? Math.round(goals.reduce((sum, goal) => sum + goalPercent(goal), 0) / goals.length) : 0;
 }
 
-export default function SharedGoals({ client, userId, spaceId, canEdit, goals, onSaved, readError }: {
+export default function SharedGoals({ client, userId, spaceId, canEdit, goals, onSaved, readError, startNew = false }: {
   client: Client; userId: string; spaceId: string | null; canEdit: boolean; goals: SharedGoal[];
-  onSaved: () => Promise<void>; readError: boolean;
+  onSaved: () => Promise<void>; readError: boolean; startNew?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [screen, setScreen] = useState<'list' | 'new'>('list');
+  const [screen, setScreen] = useState<'list' | 'new'>(startNew ? 'new' : 'list');
   const [editing, setEditing] = useState<string | null>(null);
   const [newUnit, setNewUnit] = useState('veces');
   const [editUnit, setEditUnit] = useState('veces');

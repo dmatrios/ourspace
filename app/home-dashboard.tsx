@@ -1,40 +1,29 @@
 'use client';
 
-import { AppInput, AppLabel } from './ui-fields';
+import { Menu } from '@mantine/core';
 
-import { useState, type FormEvent } from 'react';
-
-type Destination = 'home' | 'tasks' | 'goals' | 'chat' | 'expenses' | 'courier' | 'cycle' | 'lists' | 'wishes' | 'reminders' | 'account';
+type Destination = 'home' | 'tasks' | 'taskNew' | 'calendar' | 'goals' | 'chat' | 'expenses' | 'courier' | 'cycle' | 'lists' | 'wishes' | 'reminders' | 'account';
+export type DashboardQuickAction = 'task' | 'expense' | 'income' | 'goal' | 'craving' | 'wish' | 'reminder';
 type TodayTask = { id: string; title: string; status: 'pending' | 'in_progress' | 'done';
   priority: 'high' | 'medium' | 'low'; shared: boolean };
 type GoalSummary = { id: string; title: string; description: string; current: number; target: number; unit: string; percent: number };
 
 export default function HomeDashboard({ name, state, todayTasks, todayCount, tomorrowCount, completedTasks,
-  totalTasks, goalCount, goalProgress, goals, onNavigate, onTasksToday, onTasksTomorrow, onAddTask, busy }: {
+  totalTasks, goalCount, goalProgress, goals, onNavigate, onQuickAction, onTasksToday, onTasksTomorrow }: {
   name: string; state: 'waiting' | 'paired' | 'separated' | 'retained' | null;
   todayTasks: TodayTask[]; todayCount: number; tomorrowCount: number;
   completedTasks: number; totalTasks: number; goalCount: number; goalProgress: number; goals: GoalSummary[];
-  onNavigate: (destination: Destination) => void; onTasksToday: () => void; onTasksTomorrow: () => void;
-  onAddTask: (title: string) => Promise<boolean>; busy: boolean;
+  onNavigate: (destination: Destination) => void; onQuickAction: (action: DashboardQuickAction) => void;
+  onTasksToday: () => void; onTasksTomorrow: () => void;
 }) {
-  const [taskTitle, setTaskTitle] = useState('');
-  const [adding, setAdding] = useState(false);
   const paired = state === 'paired';
   const hasHome = paired || state === 'retained' || state === 'separated';
+  const canShare = paired || state === 'retained';
   const homeMessage = state === 'separated' ? 'Hay una decisión pendiente sobre tu casa y su historial.'
     : paired ? 'Su casa y sus planes están en un mismo lugar.'
       : state === 'retained' ? 'Tu casa y sus recuerdos siguen aquí.'
         : state === 'waiting' ? 'Tu espacio está listo para invitar a tu pareja.'
           : 'Crea tu espacio o únete con el código que te compartieron.';
-
-  async function addTodayTask(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const title = taskTitle.trim();
-    if (!title || adding || busy) return;
-    setAdding(true);
-    try { if (await onAddTask(title)) setTaskTitle(''); }
-    finally { setAdding(false); }
-  }
 
   return <section className="panel dashboard" aria-labelledby="dashboard-title">
     <div className="dashboard-hero">
@@ -49,11 +38,23 @@ export default function HomeDashboard({ name, state, todayTasks, todayCount, tom
       </div>
     </div>
 
-    <form className="dashboard-quick-task" onSubmit={(event) => void addTodayTask(event)}>
-      <AppLabel>Apunta una tarea para hoy<AppInput value={taskTitle} maxLength={160} required
-        onChange={(event) => setTaskTitle(event.currentTarget.value)} placeholder="¿Qué tienes que hacer?" /></AppLabel>
-      <button disabled={busy || adding || !taskTitle.trim()}>{adding ? 'Guardando…' : 'Añadir'}</button>
-    </form>
+    <section className="dashboard-shortcuts" aria-labelledby="dashboard-shortcuts-title">
+      <h2 id="dashboard-shortcuts-title">Acciones rápidas</h2>
+      <div className="dashboard-shortcut-buttons">
+        <button type="button" className="dashboard-shortcut-trigger" onClick={() => onQuickAction('task')}>＋ Agendar tarea o reunión</button>
+        <Menu width={230} position="bottom-start" shadow="md" transitionProps={{ transition: 'pop', duration: 120 }}>
+          <Menu.Target><button type="button" className="dashboard-shortcut-trigger secondary">Más registros <span aria-hidden="true">⌄</span></button></Menu.Target>
+          <Menu.Dropdown className="pixel-action-dropdown">
+            <Menu.Item onClick={() => onQuickAction('expense')}>Gasto</Menu.Item>
+            <Menu.Item onClick={() => onQuickAction('income')}>Ingreso</Menu.Item>
+            <Menu.Item disabled={!canShare} onClick={() => onQuickAction('goal')}>Meta compartida</Menu.Item>
+            <Menu.Item disabled={!canShare} onClick={() => onQuickAction('craving')}>Antojo</Menu.Item>
+            <Menu.Item disabled={!canShare} onClick={() => onQuickAction('wish')}>Deseo de la wishlist</Menu.Item>
+            <Menu.Item onClick={() => onQuickAction('reminder')}>Recordatorio</Menu.Item>
+          </Menu.Dropdown>
+        </Menu>
+      </div>
+    </section>
 
     <div className="dashboard-stats" aria-label="Resumen de tu espacio">
       <button type="button" onClick={onTasksToday}><strong>{todayCount}</strong><span>{todayCount === 1 ? 'tarea para hoy' : 'tareas para hoy'}</span></button>
@@ -92,18 +93,5 @@ export default function HomeDashboard({ name, state, todayTasks, todayCount, tom
       </section>
     </div>
 
-    <section className="dashboard-tools" aria-labelledby="dashboard-tools-title">
-      <h2 id="dashboard-tools-title">Más para ustedes</h2>
-      <div>
-        <button type="button" className="secondary" onClick={() => onNavigate('chat')}><strong>Chat</strong><span>{paired ? 'Conversen aquí' : 'Al vincularse'}</span></button>
-        <button type="button" className="secondary" onClick={() => onNavigate('expenses')}><strong>Gastos</strong><span>Personales y en pareja</span></button>
-        <button type="button" className="secondary" onClick={() => onNavigate('courier')}><strong>Reparto</strong><span>Jornadas y ganancias</span></button>
-        <button type="button" className="secondary" onClick={() => onNavigate('cycle')}><strong>Mi calendario</strong><span>Fechas privadas</span></button>
-        <button type="button" className="secondary" onClick={() => onNavigate('lists')}><strong>Antojos</strong><span>Comida y postres</span></button>
-        <button type="button" className="secondary" onClick={() => onNavigate('wishes')}><strong>Wishlist</strong><span>Cosas que desean</span></button>
-        <button type="button" className="secondary" onClick={() => onNavigate('reminders')}><strong>Recordatorios</strong><span>Hábitos y avisos</span></button>
-        <button type="button" className="secondary" onClick={() => onNavigate('account')}><strong>Mi cuenta</strong><span>Acceso y preferencias</span></button>
-      </div>
-    </section>
   </section>;
 }

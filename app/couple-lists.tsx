@@ -11,9 +11,9 @@ type Client = NonNullable<ReturnType<typeof connect>>;
 type Craving = { id: string; title: string; kind: 'food' | 'dessert'; urgency: 'low' | 'normal' | 'high'; note: string; tried: boolean; created_at: string };
 type Wish = { id: string; title: string; product_url: string | null; photo_path: string | null; bought: boolean; created_at: string };
 
-export default function CoupleLists({ client, userId, spaceId, canEdit, view, onViewChange }: {
+export default function CoupleLists({ client, userId, spaceId, canEdit, view, onViewChange, startNew = false }: {
   client: Client; userId: string; spaceId: string | null; canEdit: boolean;
-  view: 'cravings' | 'wishes'; onViewChange: (view: 'cravings' | 'wishes') => void;
+  view: 'cravings' | 'wishes'; onViewChange: (view: 'cravings' | 'wishes') => void; startNew?: boolean;
 }) {
   const [cravings, setCravings] = useState<Craving[]>([]);
   const [wishes, setWishes] = useState<Wish[]>([]);
@@ -23,7 +23,7 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState('');
-  const [screen, setScreen] = useState<'list' | 'new'>('list');
+  const [screen, setScreen] = useState<'list' | 'new'>(startNew ? 'new' : 'list');
   const refresh = useCallback(async () => {
     if (!spaceId) { setLoaded(true); return; }
     const [a, b] = await Promise.all([

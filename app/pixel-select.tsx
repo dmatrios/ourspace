@@ -14,7 +14,9 @@ export default function PixelSelect({ label, name, value, options, onValueChange
 }) {
   return <div className={`pixel-select-field ${className}`}>
     <Select label={label} data={options} value={value || null} onChange={(next) => { if (next !== null) onValueChange(next); }}
-      allowDeselect={false} searchable={options.length > 8} nothingFoundMessage="Sin resultados" comboboxProps={{ withinPortal: true }} />
+      allowDeselect={false} searchable={options.length > 8} nothingFoundMessage="Sin resultados"
+      maxDropdownHeight={220} classNames={{ dropdown: 'pixel-select-dropdown', option: 'pixel-select-option' }}
+      comboboxProps={{ withinPortal: true, position: 'bottom-start', middlewares: { flip: true, shift: true } }} />
     <input type="hidden" name={name} value={value} />
   </div>;
 }

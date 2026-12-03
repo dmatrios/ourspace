@@ -10,7 +10,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import CoupleOnboarding, { type CoupleOnboardingData } from './couple-onboarding';
 import CoupleChat from './couple-chat';
-import HomeDashboard from './home-dashboard';
+import HomeDashboard, { type DashboardQuickAction } from './home-dashboard';
 import GoogleCalendar from './google-calendar';
 import { defaultAvatar, type AvatarAppearance, type MemberAvatar } from './avatar';
 import InvitationActions from './invitation-actions';
@@ -285,6 +285,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   const [pending, setPending] = useState<string | null>(null);
   const [invite, setInvite] = useState('');
   const [tab, setTab] = useState<WorkspaceTab>('overview');
+  const [quickAction, setQuickAction] = useState<DashboardQuickAction | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [loaded, setLoaded] = useState(false);
@@ -297,19 +298,17 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   const [selectedDate, setSelectedDate] = useState(() => limaDate(new Date()));
   const [newTaskDue, setNewTaskDue] = useState(() => limaDate(new Date()));
   const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority>('medium');
+  const [newTaskStatus, setNewTaskStatus] = useState<TaskStatus>('pending');
   const [newTaskTime, setNewTaskTime] = useState('');
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [editingTaskPriority, setEditingTaskPriority] = useState<TaskPriority>('medium');
-  const [quickTaskTitle, setQuickTaskTitle] = useState('');
-  const [quickTaskScope, setQuickTaskScope] = useState<'personal' | 'home'>('personal');
-  const [quickTaskTime, setQuickTaskTime] = useState('');
-  const [quickTaskPriority, setQuickTaskPriority] = useState<TaskPriority>('medium');
   const generation = useRef(0);
 
   useEffect(() => {
     const restoreScreen = () => {
       const requested = new URLSearchParams(window.location.search).get('view');
       setTab(navigation.find((item) => item.tab === requested)?.tab ?? 'overview');
+      setQuickAction(null);
       setMenuOpen(false);
     };
     restoreScreen();
@@ -423,19 +422,20 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     const data = new FormData(form);
     const title = String(data.get('title')).trim();
     if (!title) { setMessage('Escribe un título para la tarea.'); return; }
-    const dueOn = String(data.get('due_on') ?? '');
+    const dueOn = newTaskDue;
     const requirements = String(data.get('requirements') ?? '').trim();
     void act(async () => {
       const { error } = await client.from('tasks').insert({
-        title, owner_id: userId, space_id: data.get('scope') === 'home' ? space?.id : null,
-        priority: data.get('priority'), due_on: dueOn || null,
+        title, owner_id: userId, space_id: taskScope === 'home' ? space?.id : null,
+        priority: newTaskPriority, status: newTaskStatus, due_on: dueOn || null,
         due_time: dueOn ? newTaskTime || null : null, requirements: requirements || null,
       });
       if (error) throw error;
-      form.querySelector<HTMLInputElement>('input[name="title"]')!.value = '';
-      const details = form.querySelector<HTMLTextAreaElement>('textarea[name="requirements"]');
-      if (details) details.value = '';
-      form.querySelector<HTMLInputElement>('input[name="title"]')?.focus();
+      setNewTaskTime(''); setNewTaskPriority('medium'); setNewTaskStatus('pending');
+      setTaskView(!dueOn ? 'backlog' : dueOn === today ? 'today' : dueOn === tomorrow ? 'tomorrow' : 'date');
+      if (dueOn && dueOn !== today && dueOn !== tomorrow) setSelectedDate(dueOn);
+      navigate('tasks');
+      setMessage('Tarea guardada.');
     });
   }
 
@@ -490,10 +490,8 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   };
   const myName = onboarding?.introductions.find((intro) => intro.is_mine)?.display_name ?? '';
   const selectedTask = tasks.find((task) => task.id === selectedTaskId);
-  const quickTaskDue = taskView === 'today' ? today : taskView === 'tomorrow' ? tomorrow
-    : taskView === 'date' ? selectedDate : null;
-  const quickTaskWhen = taskView === 'today' ? 'hoy' : taskView === 'tomorrow' ? 'mañana'
-    : quickTaskDue ? new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${quickTaskDue}T00:00:00Z`)) : 'sin fecha';
+  const selectedDateLabel = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' })
+    .format(new Date(`${selectedDate}T00:00:00Z`));
   function changeTaskStatus(task: Task, status: TaskStatus) {
     if (task.status === status) return;
     void act(async () => {
@@ -502,25 +500,9 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
       setMessage(`Tarea marcada como ${taskStatuses.find((item) => item.value === status)?.label.toLowerCase()}.`);
     });
   }
-  function addQuickTask(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const title = quickTaskTitle.trim();
-    if (!title || busy) return;
-    void act(async () => {
-      const { error } = await client.from('tasks').insert({
-        title, owner_id: userId, space_id: quickTaskScope === 'home' && canEditHome ? space?.id : null,
-        priority: quickTaskPriority, due_on: quickTaskDue,
-        due_time: quickTaskDue ? quickTaskTime || null : null, requirements: null,
-      });
-      if (error) throw error;
-      setQuickTaskTitle('');
-      setQuickTaskTime('');
-      setQuickTaskPriority('medium');
-      setMessage('Tarea añadida.');
-    });
-  }
-  function navigate(destination: WorkspaceTab) {
+  function navigate(destination: WorkspaceTab, action: DashboardQuickAction | null = null) {
     if (destination === 'tasks' || destination === 'taskNew') setSelectedTaskId(null);
+    setQuickAction(action);
     const url = new URL(window.location.href);
     if (destination === 'overview') url.searchParams.delete('view');
     else url.searchParams.set('view', destination);
@@ -531,24 +513,19 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     setTab(destination); setMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
+  function openQuickAction(action: DashboardQuickAction) {
+    const destination: Record<DashboardQuickAction, WorkspaceTab> = {
+      task: 'taskNew', expense: 'expenses', income: 'expenses', goal: 'goals',
+      craving: 'lists', wish: 'wishes', reminder: 'reminders',
+    };
+    if (action === 'task') {
+      setNewTaskDue(limaDate(new Date())); setNewTaskTime('');
+      setNewTaskPriority('medium'); setNewTaskStatus('pending');
+    }
+    navigate(destination[action], action);
+  }
   function openToday() { setTaskView('today'); setNewTaskDue(limaDate(new Date())); navigate('tasks'); }
   function openTomorrow() { setTaskView('tomorrow'); setNewTaskDue(followingDate(limaDate(new Date()))); navigate('tasks'); }
-  async function addTodayTask(title: string): Promise<boolean> {
-    setBusy(true); setMessage('');
-    try {
-      const { error } = await client.from('tasks').insert({
-        title, owner_id: userId, space_id: null, priority: 'medium', due_on: limaDate(new Date()), requirements: null,
-      });
-      if (error) throw error;
-      await refresh();
-      return true;
-    } catch {
-      setMessage('No se pudo guardar la tarea. Inténtalo de nuevo.');
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
   return (
     <>
       <div className="workspace-navigation">
@@ -565,7 +542,8 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
       {message && <p role="status" className="notice">{message}</p>}
       {readError && <p role="status" className="notice">No se pudieron actualizar los datos. Comprueba tu conexión.</p>}
       {avatarReadError && <p role="status" className="notice">No se pudo cargar la personalización del avatar. Comprueba si está aplicada la migración de avatares.</p>}
-      <Reminders client={client} userId={userId} visible={tab === 'reminders'} />
+      <Reminders key={quickAction === 'reminder' ? 'quick-new' : 'normal'} client={client} userId={userId}
+        visible={tab === 'reminders'} quickNew={quickAction === 'reminder'} />
       {tab === 'account' ? <AccountSettings client={client} email={email} />
         : tab === 'reminders' || tab === 'calendar' ? null
         : !loaded || readError ? (!readError && <p role="status">Cargando tu espacio…</p>) : tab === 'overview' ? (
@@ -577,8 +555,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
             id: goal.id, title: goal.title, description: goal.description, current: Number(goal.current_value),
             target: Number(goal.target_value), unit: goal.unit, percent: goalPercent(goal),
           }))}
-          onNavigate={navigate} onTasksToday={openToday} onTasksTomorrow={openTomorrow}
-          onAddTask={addTodayTask} busy={busy} />
+          onNavigate={navigate} onQuickAction={openQuickAction} onTasksToday={openToday} onTasksTomorrow={openTomorrow} />
       ) : tab === 'home' || tab === 'avatar' || tab === 'decor' ? (
         <section className="house-screen">
           <h1>{tab === 'avatar' ? 'Mi avatar' : tab === 'decor' ? 'Decoración' : hasHome ? 'Nuestra casa' : 'Crea su espacio'}</h1>
@@ -733,16 +710,17 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         </section>
       ) : tab === 'goals' ? (
         <SharedGoals client={client} userId={userId} spaceId={space?.id ?? null} canEdit={canEditHome}
+          startNew={quickAction === 'goal'}
           goals={goals} readError={goalReadError} onSaved={refresh} />
       ) : tab === 'chat' ? (
         <CoupleChat client={client} userId={userId} spaceId={space?.id ?? null} state={space?.state ?? null}
           partnerName={onboarding?.introductions.find((intro) => !intro.is_mine)?.display_name ?? 'Tu pareja'} />
       ) : tab === 'tasks' || tab === 'taskNew' ? (
         <section className="panel">
-          <h1>{tab === 'taskNew' ? 'Nueva tarea' : 'Tareas'}</h1>
+          <h1>{tab === 'taskNew' ? 'Agendar' : 'Tareas'}</h1>
           <nav className="section-tabs" aria-label="Secciones de tareas">
             <button type="button" className="secondary" aria-current={tab === 'tasks' ? 'page' : undefined} onClick={() => navigate('tasks')}>Lista</button>
-            <button type="button" className="secondary" aria-current={tab === 'taskNew' ? 'page' : undefined} onClick={() => navigate('taskNew')}>+ Nueva</button>
+            <button type="button" className="secondary" aria-current={tab === 'taskNew' ? 'page' : undefined} onClick={() => navigate('taskNew')}>+ Agendar</button>
             <button type="button" className="secondary" onClick={() => navigate('calendar')}>Google Calendar</button>
           </nav>
           {tab === 'tasks' && !selectedTask && <>
@@ -759,59 +737,38 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
           </>}
           {tab === 'taskNew' &&
           <form className="task-form" onSubmit={addTask}>
-            <AppLabel className="task-title">Nueva tarea<AppInput name="title" maxLength={160} required placeholder="¿Qué hay que hacer?" /></AppLabel>
-            <PixelSelect label="Visibilidad" name="scope" onValueChange={setTaskScope}
-              options={canEditHome ? [taskVisibilityOptions[0], {
-                value: 'home', label: space.state === 'retained' ? 'Casa conservada' : 'Compartida',
-              }] : [taskVisibilityOptions[0]]}
-              value={canEditHome && taskScope === 'home' ? 'home' : 'personal'} />
+            <AppLabel className="task-title">¿Qué vas a hacer?<AppInput name="title" maxLength={160} required placeholder="Ej. Reunión con el equipo" /></AppLabel>
             <div className="task-due-options" role="group" aria-label="Fecha de la tarea">
               <button type="button" className="secondary" aria-pressed={newTaskDue === today} onClick={() => setNewTaskDue(today)}>Hoy</button>
               <button type="button" className="secondary" aria-pressed={newTaskDue === tomorrow} onClick={() => setNewTaskDue(tomorrow)}>Mañana</button>
               <button type="button" className="secondary" aria-pressed={!newTaskDue} onClick={() => setNewTaskDue('')}>Sin fecha</button>
             </div>
-            <details className="task-more"><summary>Hora, prioridad y detalles</summary><div>
-              <PixelSelect label="Prioridad" name="priority" value={newTaskPriority} options={taskPriorityOptions}
-                onValueChange={(value) => setNewTaskPriority(value as TaskPriority)} />
-              <AppLabel>Otra fecha<AppDateInput name="due_on" value={newTaskDue} onChange={(value) => setNewTaskDue(value ?? '')} /></AppLabel>
-              <AppTimeInput label="Hora límite (opcional)" value={newTaskTime} onChange={setNewTaskTime}
+            <div className="task-plan-fields">
+              <AppLabel>Fecha<AppDateInput value={newTaskDue} onChange={(value) => setNewTaskDue(value ?? '')} /></AppLabel>
+              <AppTimeInput label="Hora (opcional)" value={newTaskTime} onChange={setNewTaskTime}
                 clearable disabled={!newTaskDue} />
-              <AppLabel className="task-requirements">Qué hace falta<AppTextarea name="requirements" maxLength={500}
-                placeholder="Materiales, pasos o ayuda" rows={2} /></AppLabel>
-            </div></details>
-            <button disabled={busy}>Añadir</button>
+              <PixelSelect label="Importancia" name="priority" value={newTaskPriority} options={taskPriorityOptions}
+                onValueChange={(value) => setNewTaskPriority(value as TaskPriority)} />
+              <PixelSelect label="Estado" name="status" value={newTaskStatus}
+                options={taskStatuses} onValueChange={(value) => setNewTaskStatus(value as TaskStatus)} />
+              <PixelSelect label="¿Quién la ve?" name="scope" onValueChange={setTaskScope}
+                options={canEditHome ? [taskVisibilityOptions[0], {
+                  value: 'home', label: space.state === 'retained' ? 'Casa conservada' : 'En pareja',
+                }] : [taskVisibilityOptions[0]]}
+                value={canEditHome && taskScope === 'home' ? 'home' : 'personal'} />
+            </div>
+            <details className="task-more"><summary>Qué hace falta (opcional)</summary>
+              <AppTextarea name="requirements" maxLength={500} placeholder="Materiales, pasos o ayuda" rows={2} />
+            </details>
+            <div className="task-plan-actions"><button disabled={busy}>Guardar tarea</button>
+            </div>
           </form>}
           {tab === 'tasks' && !selectedTask && <>
-            {taskView !== 'history' && <section className="task-capture" aria-labelledby="task-capture-title">
-              <h2 id="task-capture-title">Anota una tarea</h2>
-              <form onSubmit={addQuickTask}>
-                <AppInput aria-label="Nombre de la tarea" value={quickTaskTitle} maxLength={160}
-                  placeholder="¿Qué tienes que hacer?" onChange={(event) => setQuickTaskTitle(event.currentTarget.value)} />
-                <details className="task-capture-more"><summary>Hora límite e importancia (opcional)</summary>
-                  <div>
-                    {quickTaskDue && <AppTimeInput label="Hora límite" value={quickTaskTime} onChange={setQuickTaskTime} clearable />}
-                    <PixelSelect label="Importancia" name="priority" value={quickTaskPriority} options={taskPriorityOptions}
-                      onValueChange={(value) => setQuickTaskPriority(value as TaskPriority)} />
-                  </div>
-                </details>
-                <div className="task-capture-options">
-                  <span>Para {quickTaskWhen}</span>
-                  {canEditHome && <div role="group" aria-label="Visibilidad de la tarea">
-                    <button type="button" className="secondary" aria-pressed={quickTaskScope === 'personal'}
-                      onClick={() => setQuickTaskScope('personal')}>Solo yo</button>
-                    <button type="button" className="secondary" aria-pressed={quickTaskScope === 'home'}
-                      onClick={() => setQuickTaskScope('home')}>En pareja</button>
-                  </div>}
-                  <button type="submit" disabled={busy || !quickTaskTitle.trim()}>Añadir tarea</button>
-                </div>
-              </form>
-              <button type="button" className="text-button" onClick={() => navigate('taskNew')}>Añadir fecha, prioridad o detalles</button>
-            </section>}
             <div className="task-list-heading"><h2>{taskView === 'today' ? 'Para hoy' : taskView === 'tomorrow' ? 'Para mañana'
-              : taskView === 'date' ? `Para ${quickTaskWhen}` : taskView === 'history' ? 'Historial de tareas' : 'Todas las tareas'}</h2>
+              : taskView === 'date' ? `Para ${selectedDateLabel}` : taskView === 'history' ? 'Historial de tareas' : 'Todas las tareas'}</h2>
               <span>{visibleTasks.length} {visibleTasks.length === 1 ? 'tarea' : 'tareas'}</span></div>
             {taskView === 'backlog' && <p className="task-status-summary">{taskStatusCounts.pending} pendientes · {taskStatusCounts.in_progress} en curso · {taskStatusCounts.done} hechas</p>}
-            {visibleTasks.length === 0 ? <div className="empty-state"><p>{taskView === 'history' ? 'Aún no hay tareas hechas.' : taskView === 'backlog' ? 'Aún no hay tareas. Anota la primera arriba.' : 'No hay tareas para este día.'}</p></div> : (
+            {visibleTasks.length === 0 ? <div className="empty-state"><p>{taskView === 'history' ? 'Aún no hay tareas hechas.' : taskView === 'backlog' ? 'Aún no hay tareas. Usa «+ Agendar» para crear la primera.' : 'No hay tareas para este día.'}</p></div> : (
               <ul className="tasks task-list">
                 {visibleTasks.map((task) => <li key={task.id} className={task.completed ? 'task-completed' : undefined}>
                   <button type="button" className="task-complete-button" disabled={busy || (task.space_id !== null && !canEditHome)}
@@ -876,11 +833,13 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
           </section>}
         </section>
       ) : tab === 'expenses' ? (
-        <Expenses client={client} userId={userId} spaceId={space?.id ?? null} canEditHome={canEditHome} />
+        <Expenses client={client} userId={userId} spaceId={space?.id ?? null} canEditHome={canEditHome}
+          initialKind={quickAction === 'expense' || quickAction === 'income' ? quickAction : null} />
       ) : tab === 'cycle' ? (
         <CycleCalendar client={client} userId={userId} />
       ) : tab === 'lists' || tab === 'wishes' ? (
         <CoupleLists client={client} userId={userId} spaceId={space?.id ?? null} canEdit={canEditHome}
+          startNew={quickAction === 'craving' || quickAction === 'wish'}
           view={tab === 'wishes' ? 'wishes' : 'cravings'} onViewChange={(view) => navigate(view === 'wishes' ? 'wishes' : 'lists')} />
       ) : (
         <CourierWork client={client} userId={userId} paired={space?.state === 'paired'} onRoleChange={refreshAvatar} />
