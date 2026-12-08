@@ -12,12 +12,15 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import CoupleOnboarding, { type CoupleOnboardingData } from './couple-onboarding';
 import CoupleChat from './couple-chat';
-import HomeDashboard, { type DashboardQuickAction } from './home-dashboard';
+import type { DashboardQuickAction } from './home-dashboard';
+import LavenderHome from './lavender-home';
+import { CoupleHub, MoreHub } from './lavender-hubs';
+import { LavenderBrand, LavenderIcon, LavenderTabBar, type MainTab } from './lavender-ui';
 import GoogleCalendar from './google-calendar';
 import { defaultAvatar, type AvatarAppearance, type MemberAvatar } from './avatar';
 import InvitationActions from './invitation-actions';
 import MissYou from './miss-you';
-import SharedGoals, { goalPercent, overallGoalPercent, type SharedGoal } from './shared-goals';
+import SharedGoals, { overallGoalPercent, type SharedGoal } from './shared-goals';
 import PixelSelect, { type PixelSelectOption } from './pixel-select';
 import { connect } from '../lib/supabase';
 import { defaultRoomStyle, roomPalettes, type RoomPalette, type RoomStyle } from '../lib/room-style';
@@ -35,11 +38,11 @@ type Space = { id: string; owner_id: string; state: 'waiting' | 'paired' | 'sepa
 type TaskPriority = 'high' | 'medium' | 'low';
 type TaskStatus = 'pending' | 'in_progress' | 'done';
 type TaskView = 'backlog' | 'today' | 'tomorrow' | 'date' | 'history';
-type WorkspaceTab = 'overview' | 'home' | 'story' | 'avatar' | 'decor' | 'tasks' | 'taskNew' | 'calendar'
+type WorkspaceTab = MainTab | 'home' | 'story' | 'avatar' | 'decor' | 'tasks' | 'taskNew' | 'calendar'
   | 'goals' | 'chat' | 'expenses' | 'courier' | 'cycle' | 'lists' | 'wishes' | 'reminders' | 'account';
 const navigationGroups: { label: string; items: { tab: WorkspaceTab; label: string }[] }[] = [
   { label: 'Tu día', items: [
-    { tab: 'overview', label: 'Inicio' }, { tab: 'tasks', label: 'Tareas' },
+    { tab: 'overview', label: 'Inicio' }, { tab: 'movements', label: 'Movimientos' }, { tab: 'couple', label: 'Pareja' }, { tab: 'more', label: 'Más' }, { tab: 'tasks', label: 'Tareas' },
     { tab: 'taskNew', label: 'Agendar' }, { tab: 'calendar', label: 'Google Calendar' },
     { tab: 'reminders', label: 'Recordatorios' },
     { tab: 'cycle', label: 'Mi calendario' },
@@ -189,7 +192,7 @@ export default function SpaceApp() {
     <div className="shell">
       <a href="#contenido" className="skip-link">Ir al contenido</a>
       <header className="topbar">
-        <div className="brand"><Image src="/icon-192.png" width={34} height={34} alt="" /> Our Space</div>
+        <div className="brand"><LavenderBrand /></div>
         {session && client && <button className="secondary" onClick={async () => {
           const { error } = await client.auth.signOut();
           if (error) setMessage('No se pudo cerrar la sesión. Inténtalo de nuevo.');
@@ -289,6 +292,9 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   const [pending, setPending] = useState<string | null>(null);
   const [invite, setInvite] = useState('');
   const [tab, setTab] = useState<WorkspaceTab>('overview');
+  const [mainTab, setMainTab] = useState<MainTab>('overview');
+  const [movementScope, setMovementScope] = useState<'personal' | 'shared' | 'work'>('personal');
+  const [taskScopeFilter, setTaskScopeFilter] = useState<'all' | 'shared'>('all');
   const [quickAction, setQuickAction] = useState<DashboardQuickAction | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [message, setMessage] = useState('');
@@ -311,7 +317,15 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   useEffect(() => {
     const restoreScreen = () => {
       const requested = new URLSearchParams(window.location.search).get('view');
-      setTab(navigation.find((item) => item.tab === requested)?.tab ?? 'overview');
+      const restored = navigation.find((item) => item.tab === requested)?.tab ?? 'overview';
+      const scope = new URLSearchParams(window.location.search).get('scope');
+      const origin = new URLSearchParams(window.location.search).get('from');
+      setTab(restored);
+      setMainTab(origin === 'couple' ? 'couple' : restored === 'overview' || restored === 'movements' || restored === 'couple' || restored === 'more' ? restored
+        : ['home', 'story', 'avatar', 'decor', 'goals', 'chat', 'lists', 'wishes'].includes(restored) ? 'couple'
+          : restored === 'expenses' || restored === 'courier' ? 'movements' : 'more');
+      setMovementScope(scope === 'shared' || scope === 'work' ? scope : 'personal');
+      setTaskScopeFilter(scope === 'shared' ? 'shared' : 'all');
       setQuickAction(null);
       setMenuOpen(false);
     };
@@ -473,6 +487,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   const today = limaDate(new Date());
   const tomorrow = followingDate(today);
   const visibleTasks = orderedTasks.filter((task) => {
+    if (taskScopeFilter === 'shared' && task.space_id !== space?.id) return false;
     if (taskView === 'history') return task.completed;
     if (taskView === 'backlog') return true;
     if (taskView === 'today') return (task.due_on === today)
@@ -492,7 +507,6 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     in_progress: tasks.filter((task) => task.status === 'in_progress').length,
     done: tasks.filter((task) => task.status === 'done').length,
   };
-  const myName = onboarding?.introductions.find((intro) => intro.is_mine)?.display_name ?? '';
   const selectedTask = tasks.find((task) => task.id === selectedTaskId);
   const selectedDateLabel = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' })
     .format(new Date(`${selectedDate}T00:00:00Z`));
@@ -504,12 +518,19 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
       setMessage(`Tarea marcada como ${taskStatuses.find((item) => item.value === status)?.label.toLowerCase()}.`);
     });
   }
-  function navigate(destination: WorkspaceTab, action: DashboardQuickAction | null = null) {
+  function navigate(destination: WorkspaceTab, action: DashboardQuickAction | null = null, scope?: 'shared' | 'personal' | 'work') {
     if (destination === 'tasks' || destination === 'taskNew') setSelectedTaskId(null);
+    if (destination === 'tasks') setTaskScopeFilter(scope === 'shared' ? 'shared' : 'all');
+    if (destination === 'movements') setMovementScope(scope === 'shared' || scope === 'work' ? scope : 'personal');
+    if (destination === 'overview' || destination === 'movements' || destination === 'couple' || destination === 'more') setMainTab(destination);
     setQuickAction(action);
     const url = new URL(window.location.href);
     if (destination === 'overview') url.searchParams.delete('view');
     else url.searchParams.set('view', destination);
+    if (scope) url.searchParams.set('scope', scope);
+    else url.searchParams.delete('scope');
+    if (scope === 'shared' && (destination === 'tasks' || destination === 'movements') && mainTab === 'couple') url.searchParams.set('from', 'couple');
+    else url.searchParams.delete('from');
     const next = `${url.pathname}${url.search}${url.hash}`;
     if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       window.history.pushState(null, '', next);
@@ -519,7 +540,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   }
   function openQuickAction(action: DashboardQuickAction) {
     const destination: Record<DashboardQuickAction, WorkspaceTab> = {
-      task: 'taskNew', expense: 'expenses', income: 'expenses', goal: 'goals',
+      task: 'taskNew', expense: 'movements', income: 'movements', goal: 'goals',
       craving: 'lists', wish: 'wishes', reminder: 'reminders',
     };
     if (action === 'task') {
@@ -528,10 +549,25 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     }
     navigate(destination[action], action);
   }
-  function openToday() { setTaskView('today'); setNewTaskDue(limaDate(new Date())); navigate('tasks'); }
+  function openHubDestination(destination: string) {
+    if (destination === 'coupleTasks') { setMainTab('couple'); setTaskScope('home'); setTaskView('backlog'); navigate('tasks', null, 'shared'); return; }
+    if (destination === 'coupleMovements') { navigate('movements', null, 'shared'); setMainTab('couple'); return; }
+    navigate(destination as WorkspaceTab);
+  }
+  function chooseMovementScope(scope: 'personal' | 'shared' | 'work') {
+    setMovementScope(scope);
+    setQuickAction(null);
+    setMainTab('movements');
+    const url = new URL(window.location.href);
+    url.searchParams.set('view', 'movements');
+    if (scope === 'personal') url.searchParams.delete('scope'); else url.searchParams.set('scope', scope);
+    url.searchParams.delete('from');
+    window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
+  }
   return (
     <>
-      <div className="workspace-navigation">
+      <div className="workspace-navigation lav-workspace-header">
+        {tab !== mainTab && <button type="button" className="secondary lav-back" onClick={() => navigate(mainTab)}><LavenderIcon name="back" size={18} /> Volver</button>}
         <button type="button" className="secondary menu-toggle" aria-expanded={menuOpen} aria-controls="workspace-menu"
           onClick={() => setMenuOpen(!menuOpen)}><span aria-hidden="true">☰</span> Menú <span className="current-view">· {navigation.find((item) => item.tab === tab)?.label}</span></button>
         {space?.state === 'paired' && <MissYou client={client} spaceId={space.id} userId={userId} onOpen={() => setMenuOpen(false)} />}
@@ -550,15 +586,31 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
       {tab === 'account' ? <AccountSettings client={client} email={email} />
         : tab === 'reminders' || tab === 'calendar' ? null
         : !loaded || readError ? (!readError && <p role="status">Cargando tu espacio…</p>) : tab === 'overview' ? (
-        <HomeDashboard client={client} userId={userId} spaceId={space?.id ?? null} name={myName} state={space?.state ?? null} todayTasks={todayTasks} todayCount={todayCount}
-          tomorrowCount={tomorrowCount} scheduledCount={tasks.filter((task) => task.due_on && task.status !== 'done').length} completedTasks={completed} totalTasks={homeTasks.length}
-          goalCount={goals.length} goalProgress={overallGoalPercent(goals)}
-          goals={[...goals].sort((a, b) => Number(goalPercent(a) === 100) - Number(goalPercent(b) === 100)
-            || (a.due_on ?? '9999-12-31').localeCompare(b.due_on ?? '9999-12-31')).map((goal) => ({
-            id: goal.id, title: goal.title, description: goal.description, current: Number(goal.current_value),
-            target: Number(goal.target_value), unit: goal.unit, percent: goalPercent(goal),
-          }))}
-          onNavigate={navigate} onQuickAction={openQuickAction} onTasksToday={openToday} />
+        <LavenderHome client={client} userId={userId} tasks={todayTasks} taskCount={todayCount} busy={busy}
+          onNavigate={(destination) => navigate(destination as WorkspaceTab)} onTask={(id) => {
+            const task = tasks.find((item) => item.id === id);
+            if (task) changeTaskStatus(task, 'done');
+          }} />
+      ) : tab === 'couple' ? (
+        <CoupleHub state={space?.state ?? null} goalCount={goals.length} onNavigate={openHubDestination}
+          onMissYou={() => {
+            if (space?.state !== 'paired') { setMessage('Vincúlense para enviarse un cariño.'); return; }
+            void client.rpc('send_miss_you', { space_key: space.id }).then(({ data, error }) => {
+              setMessage(error ? 'No se pudo enviar. Comprueba tu conexión.' : data === 'sent' ? 'Se lo enviamos a tu pareja ♥' : data === 'cooldown' ? 'Podrás enviar otro en 15 minutos.' : 'Comprueba que siguen vinculados.');
+            });
+          }} />
+      ) : tab === 'more' ? (
+        <MoreHub onNavigate={openHubDestination} />
+      ) : tab === 'movements' ? (
+        <div className="lav-movements"><h1>Movimientos</h1><nav className="lav-scope-tabs" aria-label="Ámbito de movimientos">
+          {([{ value: 'personal', label: 'Personal' }, { value: 'shared', label: 'Pareja' }, { value: 'work', label: 'Reparto' }] as const).map((item) =>
+            <button key={item.value} type="button" aria-current={movementScope === item.value ? 'page' : undefined}
+              onClick={() => chooseMovementScope(item.value)}>{item.label}</button>)}
+        </nav>{movementScope === 'work' ? <CourierWork client={client} userId={userId} paired={space?.state === 'paired'} onRoleChange={refreshAvatar} />
+          : movementScope === 'shared' && !canEditHome ? <div className="lav-inline-status">Vincúlense o resuelvan el estado de su casa para registrar movimientos compartidos.</div>
+          : <Expenses key={`${movementScope}:${quickAction ?? 'list'}`} client={client} userId={userId} spaceId={space?.id ?? null} canEditHome={canEditHome}
+            initialKind={quickAction === 'expense' || quickAction === 'income' ? quickAction : null}
+            viewScope={movementScope} initialScope={movementScope} />}</div>
       ) : tab === 'home' || tab === 'avatar' || tab === 'decor' ? (
         <section className="house-screen">
           <h1>{tab === 'avatar' ? 'Mi avatar' : tab === 'decor' ? 'Decoración' : hasHome ? 'Nuestra casa' : 'Crea su espacio'}</h1>
@@ -725,6 +777,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
             <button type="button" className="text-button" onClick={() => navigate('calendar')}>Google Calendar</button>
           </nav>}
           <h1>{tab === 'taskNew' ? 'Agendar' : 'Tareas'}</h1>
+          {tab === 'tasks' && taskScopeFilter === 'shared' && <div className="lav-inline-status">Tareas compartidas <button type="button" className="text-button" onClick={() => navigate('tasks')}>Ver todas</button></div>}
           {tab === 'tasks' && <nav className="section-tabs" aria-label="Secciones de tareas">
             <button type="button" className="secondary" aria-current="page" onClick={() => navigate('tasks')}>Lista</button>
             <button type="button" className="secondary" onClick={() => navigate('taskNew')}>+ Agendar</button>
@@ -866,6 +919,13 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         </nav>
         <GoogleCalendar userId={userId} tasks={tasks} />
       </section>
+      {loaded && !readError && <div className="lav-bottom-dock">
+        {(tab === 'overview' || tab === 'movements') && <div className="lav-quick-actions">
+          <button type="button" onClick={() => openQuickAction('expense')}>− Gasto</button>
+          <button type="button" onClick={() => openQuickAction('income')}>+ Ingreso</button>
+        </div>}
+        <LavenderTabBar active={mainTab} onNavigate={(destination) => navigate(destination)} />
+      </div>}
     </>
   );
 }

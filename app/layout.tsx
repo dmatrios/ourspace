@@ -6,13 +6,13 @@ import { ColorSchemeScript, mantineHtmlProps } from '@mantine/core';
 import UiProvider from './ui-provider';
 
 export const metadata: Metadata = {
-  title: 'Our Space',
-  description: 'Su casa y sus tareas compartidas.',
+  title: 'OurSpace',
+  description: 'Tu dinero, tus planes y su espacio compartido.',
   icons: { icon: '/icon-192.png', apple: '/icon-192.png' },
-  appleWebApp: { capable: true, title: 'Our Space' },
+  appleWebApp: { capable: true, title: 'OurSpace' },
 };
 
-export const viewport: Viewport = { themeColor: '#e9e2c7' };
+export const viewport: Viewport = { themeColor: '#f7f6fb' };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return <html lang="es" {...mantineHtmlProps}><head><ColorSchemeScript defaultColorScheme="light" /></head><body><UiProvider>{children}</UiProvider></body></html>;
