@@ -2,6 +2,7 @@
 
 import { AppDateInput, AppInput, AppLabel } from './ui-fields';
 import AppToast from './app-toast';
+import CourierCloseImport from './courier-close-import';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import PixelSelect from './pixel-select';
@@ -18,6 +19,8 @@ type Confirmation = { id: string; platform_id: string; earned_on: string; estima
   confirmed_amount: string; difference: string; origin: 'manual' | 'screenshot'; explanation: string;
   status: 'verified' | 'explained' | 'needs_review'; revision: number };
 type ConfirmationHistory = { id: number; confirmation_id: string; before_value: Confirmation | null; after_value: Confirmation; changed_at: string };
+type WeeklyBalance = { id: string; platform_id: string; week_start: string; amount: string;
+  sunday_adjustment_visible: boolean; status: 'pending' | 'verified'; updated_at: string };
 type Expense = { id: string; category_id: string; shift_id: string | null; occurred_at: string; amount: string; payment_method: string | null };
 type Fuel = { id: string; shift_id: string | null; occurred_at: string; amount: string; liters: string | null;
   odometer_km: string | null; full_tank: boolean; payment_method: string | null };
@@ -100,6 +103,7 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
   const [categories, setCategories] = useState<Category[]>([]);
   const [confirmations, setConfirmations] = useState<Confirmation[]>([]);
   const [confirmationHistory, setConfirmationHistory] = useState<ConfirmationHistory[]>([]);
+  const [weeklyBalances, setWeeklyBalances] = useState<WeeklyBalance[]>([]);
   const [closePlatformId, setClosePlatformId] = useState('');
   const [closeAmounts, setCloseAmounts] = useState<Record<string, string>>({});
   const [closeExplanations, setCloseExplanations] = useState<Record<string, string>>({});
@@ -108,7 +112,7 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
   const [message, setMessage] = useState('');
 
   const refresh = useCallback(async () => {
-    const [e, x, f, r, s, p, c, confirmationsList, confirmationHistoryList] = await Promise.all([
+    const [e, x, f, r, s, p, c, confirmationsList, confirmationHistoryList, balancesList] = await Promise.all([
       allRows<Earning>(client, 'courier_earnings', 'id,platform_id,shift_id,earned_on,reported_amount,tips,bonuses,tips_included,bonuses_included,orders'),
       allRows<Expense>(client, 'courier_expenses', 'id,category_id,shift_id,occurred_at,amount,payment_method'),
       allRows<Fuel>(client, 'courier_fuel', 'id,shift_id,occurred_at,amount,liters,odometer_km,full_tank,payment_method'),
@@ -118,9 +122,11 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
       allRows<Category>(client, 'courier_categories', 'id,name,kind'),
       allRows<Confirmation>(client, 'courier_daily_confirmations', 'id,platform_id,earned_on,estimated_amount,previous_amount,confirmed_amount,difference,origin,explanation,status,revision'),
       allRows<ConfirmationHistory>(client, 'courier_daily_confirmation_history', 'id,confirmation_id,before_value,after_value,changed_at'),
+      allRows<WeeklyBalance>(client, 'courier_weekly_balance_snapshots', 'id,platform_id,week_start,amount,sunday_adjustment_visible,status,updated_at'),
     ]);
     setEarnings(e); setExpenses(x); setFuel(f); setReceipts(r); setShifts(s); setPauses(p); setCategories(c);
     setConfirmations(confirmationsList); setConfirmationHistory(confirmationHistoryList);
+    setWeeklyBalances(balancesList);
     setLoaded(true); setMessage('');
   }, [client]);
 
@@ -249,6 +255,28 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
         {platforms.length === 0 ? <p>Añade una plataforma para revisar tus ganancias.</p> : <>
           <PixelSelect label="Plataforma" name="weekly_close_platform" value={closePlatformId || platforms[0].id}
             options={platforms.map((platform) => ({ value: platform.id, label: platform.name }))} onValueChange={setClosePlatformId} />
+          {(() => {
+            const selectedPlatform = platforms.find((platform) => platform.id === (closePlatformId || platforms[0].id)) ?? platforms[0];
+            const balanceSnapshot = weeklyBalances.find((item) => item.platform_id === selectedPlatform.id && item.week_start === range.start);
+            return <div className="courier-weekly-balance" data-status={balanceSnapshot?.status ?? 'pending'}>
+              <div><strong>Balance al cierre · {selectedPlatform.name}</strong>
+                <p>{balanceSnapshot ? `${money(cents(balanceSnapshot.amount))} · ${balanceSnapshot.status === 'verified' ? 'Cierre verificado' : 'Pendiente: falta ver el ajuste del domingo'}`
+                  : 'Pendiente de revisar el balance al final de la semana.'}</p></div>
+              {balanceSnapshot?.status === 'pending' && <button type="button" className="secondary" disabled={savingConfirmation !== null}
+                onClick={async () => {
+                  setSavingConfirmation('balance'); setMessage('');
+                  const { error } = await client.rpc('courier_verify_weekly_balance_snapshot', {
+                    p_platform_id: selectedPlatform.id, p_week_start: range.start,
+                  });
+                  if (error) setMessage('No se pudo verificar el balance. Vuelve a intentarlo.');
+                  else { setMessage('Balance verificado.'); await refresh(); }
+                  setSavingConfirmation(null);
+                }}>Ya aparece; verificar</button>}
+            </div>;
+          })()}
+          <CourierCloseImport client={client}
+            platform={platforms.find((platform) => platform.id === (closePlatformId || platforms[0].id)) ?? platforms[0]}
+            weekStart={range.start} onSaved={refresh} />
           <div className="courier-week-close-days">{Array.from({ length: 7 }, (_, index) => {
             const day = dayAfter(range.start, index);
             const canConfirm = day <= localDay();
