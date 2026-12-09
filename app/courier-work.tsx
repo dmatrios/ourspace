@@ -78,7 +78,9 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
       client.from('courier_vehicles').select('name,odometer_km').eq('user_id', userId).maybeSingle(),
       allRows<Shift>(client, 'courier_shifts', 'id,platform_id,status,started_at,ended_at,odometer_start,odometer_end,opening_cash,cash_counted'),
       allRows<Pause>(client, 'courier_pauses', 'id,shift_id,started_at,ended_at,odometer_pause,odometer_resume'),
-      allRows<ShiftPlan>(client, 'courier_shift_plans', 'id,platform_id,scheduled_start_at,scheduled_end_at,status,started_shift_id'),
+      allRows<ShiftPlan>(client, 'courier_shift_plans', 'id,platform_id,scheduled_start_at,scheduled_end_at,status,started_shift_id')
+        .then((data) => ({ data, error: null as unknown }))
+        .catch((error: unknown) => ({ data: [] as ShiftPlan[], error })),
     ]);
     const error = profile.error ?? transport.error;
     if (error) throw error;
@@ -86,7 +88,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
     setPlatforms(available.sort((a, b) => a.name.localeCompare(b.name))); setVehicle(transport.data);
     setVehicleName((current) => current || transport.data?.name || '');
     setShifts(history.sort((a, b) => b.started_at.localeCompare(a.started_at)));
-    setShiftPlans((planned.data ?? []).sort((a, b) => a.scheduled_start_at.localeCompare(b.scheduled_start_at)));
+    setShiftPlans(planned.data.sort((a, b) => a.scheduled_start_at.localeCompare(b.scheduled_start_at)));
     setPlansUnavailable(Boolean(planned.error));
     setPauses(breaks.sort((a, b) => b.started_at.localeCompare(a.started_at))); setLoaded(true); setLoadError(false);
   }, [client, userId]);
