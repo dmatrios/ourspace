@@ -9,6 +9,7 @@ export default function AppToast({ message, setMessage }: {
   setMessage: Dispatch<SetStateAction<string>>;
 }) {
   const [secondsLeft, setSecondsLeft] = useState(duration / 1000);
+  const isError = /^(no se pudo|no pudimos|no fue posible|error\b|falló|no se guardó)/i.test(message.trim());
 
   useEffect(() => {
     const deadline = performance.now() + duration;
@@ -19,7 +20,8 @@ export default function AppToast({ message, setMessage }: {
     return () => { window.clearInterval(interval); window.clearTimeout(timeout); };
   }, [message, setMessage]);
 
-  return <div key={message} className="app-toast" role="status">
+  return <div key={message} className="app-toast" data-tone={isError ? 'error' : 'info'}
+    role={isError ? 'alert' : 'status'} aria-live={isError ? 'assertive' : 'polite'} aria-atomic="true">
     <span className="app-toast-message">{message}</span>
     <span className="app-toast-timer" aria-hidden="true">
       <svg viewBox="0 0 32 32" width="32" height="32">

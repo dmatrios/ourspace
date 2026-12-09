@@ -1082,9 +1082,12 @@ button:not([class*='mantine-']), .button-link {
   box-shadow: 0 12px 32px color-mix(in srgb, var(--os-ink, var(--ink)) 16%, transparent);
 }
 .app-toast-progress { stroke-linecap: round; }
+.app-toast[data-tone='error'] { border-inline-start-width: 4px; border-inline-start-color: var(--os-focus); }
 .notification-inbox { border-width: 1px; border-style: solid; border-radius: 18px; }
 .notification-inbox li { border-width: 1px; border-style: solid; border-radius: 14px; }
-.status-badge { border-radius: 999px; }
+.status-badge { border-radius: 999px; animation: status-badge-appear .18s ease-out; }
+@keyframes status-badge-appear { from { opacity: 0; transform: translateY(.15rem); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) {
   button:not([class*='mantine-']), .button-link { transition: none; }
+  .app-toast, .app-toast-progress, .notification-inbox, .status-badge { animation: none; transition: none; }
 }
