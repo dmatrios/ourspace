@@ -4,6 +4,25 @@ import { Checkbox, FileInput, Input, Table, Textarea, TextInput, type CheckboxPr
 import { DateInput, DateTimePicker, TimePicker, type DateInputProps } from '@mantine/dates';
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 
+type AppFieldProps = {
+  label: ReactNode;
+  htmlFor?: string;
+  description?: ReactNode;
+  error?: ReactNode;
+  children: ReactNode;
+  className?: string;
+};
+
+export function AppField({ label, htmlFor, description, error, children, className }: AppFieldProps) {
+  return <div className={['app-field', className].filter(Boolean).join(' ')} data-invalid={Boolean(error)}>
+    {htmlFor ? <label className="app-field-label" htmlFor={htmlFor}>{label}</label>
+      : <span className="app-field-label">{label}</span>}
+    {description && <span className="app-field-description">{description}</span>}
+    {children}
+    {error && <span className="app-field-error" role="alert">{error}</span>}
+  </div>;
+}
+
 export function AppLabel({ children, ...props }: ComponentProps<'label'>) {
   return <Input.Label {...props}>{children}</Input.Label>;
 }

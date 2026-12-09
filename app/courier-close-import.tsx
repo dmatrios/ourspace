@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { connect } from '../lib/supabase';
-import { AppInput, AppLabel } from './ui-fields';
+import { AppField, AppInput } from './ui-fields';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
 type ImportKind = 'activity' | 'balance';
@@ -137,23 +137,26 @@ export default function CourierCloseImport({ client, platform, weekStart, onSave
       <button type="button" aria-pressed={kind === 'balance'} onClick={() => { setKind('balance'); setEntries([]); setBalance(''); setHash(''); setRecognizedText(''); }}>
         Balance</button>
     </div>
-    <AppLabel>Captura de {kind === 'activity' ? 'Actividad' : 'Balance'} de {platform.name}
-      <AppInput type="file" accept="image/*" capture="environment" onChange={(event) => void readFile(event.target.files?.[0])} />
-    </AppLabel>
+    <AppField label={`Captura de ${kind === 'activity' ? 'Actividad' : 'Balance'} de ${platform.name}`} htmlFor="close-import-image"
+      description="Elige una imagen clara de esta semana. También puedes tomarla ahora con la cámara.">
+      <AppInput id="close-import-image" type="file" accept="image/*" capture="environment" onChange={(event) => void readFile(event.target.files?.[0])} />
+    </AppField>
     {reading && <p role="status">Leyendo captura en el dispositivo… {progress}%</p>}
     {kind === 'activity' && entries.length > 0 && <div className="courier-close-import-days">
       {entries.map((entry, index) => <div className="courier-close-import-day" key={entry.day}>
-        <AppLabel>{new Intl.DateTimeFormat('es-PE', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' })
-          .format(new Date(`${entry.day}T12:00:00Z`))} (PEN)
-          <AppInput type="number" min="0" step="0.01" value={entry.amount} placeholder="Revisar o ingresar importe"
+        <AppField label={`${new Intl.DateTimeFormat('es-PE', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' })
+          .format(new Date(`${entry.day}T12:00:00Z`))} (PEN)`} htmlFor={`close-import-day-${entry.day}`}>
+          <AppInput id={`close-import-day-${entry.day}`} type="number" min="0" step="0.01" value={entry.amount} placeholder="Revisar o ingresar importe"
             onChange={(event) => setEntries((current) => current.map((item, position) => position === index ? { ...item, amount: event.target.value } : item))} />
-        </AppLabel>
+        </AppField>
         {entry.source && <small>Leído: “{entry.source}” · certeza general {Math.round(entry.confidence ?? 0)}%</small>}
       </div>)}
     </div>}
     {kind === 'balance' && hash && <>
-      <AppLabel>Balance leído (PEN)<AppInput type="number" min="0" step="0.01" value={balance}
-        placeholder="Revisar o ingresar importe" onChange={(event) => setBalance(event.target.value)} /></AppLabel>
+      <AppField label="Balance leído (PEN)" htmlFor="close-import-balance">
+        <AppInput id="close-import-balance" type="number" min="0" step="0.01" value={balance}
+          placeholder="Revisar o ingresar importe" onChange={(event) => setBalance(event.target.value)} />
+      </AppField>
       <label className="courier-close-import-check"><input type="checkbox" checked={sundayVisible}
         onChange={(event) => setSundayVisible(event.target.checked)} /> El ajuste del domingo ya aparece en este balance</label>
     </>}

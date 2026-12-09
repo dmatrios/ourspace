@@ -13,6 +13,14 @@
   font-family: system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
+:root {
+  --os-field-gap: .4rem;
+  --os-field-label-weight: 650;
+  --os-control-height: 44px;
+  --os-control-border-width: 1px;
+  --os-control-radius: 13px;
+  --os-control-padding: .55rem .7rem;
+}
 body {
   margin: 0;
   background-image: radial-gradient(#d1c8a6 1px, transparent 1px);
@@ -114,6 +122,12 @@ button.app-toast-close { flex: none; min-width: 32px; min-height: 32px; padding:
 .courier-weekly-balance { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .courier-weekly-balance[data-status='verified'] { border-color: var(--os-success, var(--green)); }
 @media (max-width: 36rem) { .courier-weekly-balance { grid-template-columns: 1fr; } }
+.app-field { display: grid; gap: var(--os-field-gap); min-width: 0; color: var(--os-ink); }
+.app-field-label { color: var(--os-ink); font-weight: var(--os-field-label-weight); line-height: 1.3; }
+.app-field-description { color: var(--os-muted); font-size: .9rem; line-height: 1.45; }
+.app-field-error { color: var(--os-focus); font-size: .9rem; }
+.app-field[data-invalid='true'] .mantine-Input-input,
+.app-field[data-invalid='true'] .mantine-Select-input { border-color: var(--os-focus); }
 
 @keyframes movement-choice-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes movement-choice-enter { from { opacity: 0; transform: translateY(.45rem) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
@@ -720,10 +734,11 @@ button:not([class*="mantine-"]) { border-radius: 16px; box-shadow: none; }
 }
 
 /* Controles compartidos del tema. Las paletas se definen arriba en --os-*. */
-label, .mantine-InputWrapper-label { color: var(--os-ink); }
+label, .mantine-InputWrapper-label { color: var(--os-ink); font-weight: var(--os-field-label-weight); }
 input:not([type=checkbox]):not([type=hidden]), textarea, .mantine-Input-input, .mantine-Select-input,
 .mantine-DateInput-input, .mantine-DateTimePicker-input, .mantine-TimePicker-input, .mantine-FileInput-input {
-  border-width: 1px; border-color: var(--os-border); border-radius: 13px; background: var(--os-surface); color: var(--os-ink);
+  min-height: var(--os-control-height); padding: var(--os-control-padding); border-width: var(--os-control-border-width);
+  border-color: var(--os-border); border-radius: var(--os-control-radius); background: var(--os-surface); color: var(--os-ink);
 }
 .mantine-Input-input:focus, .mantine-Select-input:focus { border-color: var(--os-accent); outline-color: var(--os-focus); }
 .mantine-Select-dropdown, .mantine-DateInput-dropdown, .mantine-DateTimePicker-dropdown,
