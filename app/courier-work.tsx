@@ -26,6 +26,13 @@ type Pause = { id: string; shift_id: string; started_at: string; ended_at: strin
 type ShiftMovement = { id: string; kind: 'Cobro' | 'Gasto' | 'Combustible'; amount: string;
   occurred_at: string; description: string; payment_method: string | null };
 type UnlinkedReceipt = { id: string; amount: string; occurred_at: string; description: string; payment_method: string };
+type CourierSection = 'jornadas' | 'agenda' | 'historial' | 'finanzas' | 'reportes' | 'ajustes' | 'ayuda';
+const courierSections: { value: CourierSection; label: string }[] = [
+  { value: 'jornadas', label: 'Jornada actual' }, { value: 'agenda', label: 'Calendario' },
+  { value: 'historial', label: 'Historial' }, { value: 'finanzas', label: 'Cobros y gastos' },
+  { value: 'reportes', label: 'Reportes' }, { value: 'ajustes', label: 'Ajustes' },
+  { value: 'ayuda', label: 'Ayudar a mi pareja' },
+];
 type ShiftSummary = { gross: number; receipts: number; cashReceipts: number; cashSpent: number;
   expenses: number; fuel: number; earningCount: number; dailyEarning: boolean;
   movements: ShiftMovement[]; unlinked: UnlinkedReceipt[] };
@@ -59,7 +66,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
   const [retrying, setRetrying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [section, setSection] = useState<'jornadas' | 'agenda' | 'historial' | 'finanzas' | 'reportes' | 'ajustes' | 'ayuda'>(initialSection);
+  const [section, setSection] = useState<CourierSection>(initialSection);
   const [settingsScreen, setSettingsScreen] = useState<'profile' | 'ruc' | 'platforms' | 'vehicle'>('profile');
   const [onboardingStep, setOnboardingStep] = useState<'welcome' | 'vehicle' | 'platform' | 'start'>('welcome');
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
@@ -368,12 +375,14 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
             <button type="button" className="secondary" onClick={() => openFinance('earnings')}>+ Ganancia</button>
           </div>
         </div>
+        <div className="courier-mobile-section"><AppSelect label="Ver en Reparto" name="courier_section"
+          value={section} options={courierSections.filter((item) => paired || item.value !== 'ayuda')}
+          onValueChange={(value) => setSection(value as CourierSection)} /></div>
         <nav className="courier-tabs" aria-label="Trabajo de reparto">
-          {(['jornadas', 'agenda', 'historial', 'finanzas', 'reportes', 'ajustes', ...(paired ? ['ayuda'] as const : [])] as const).map((name) =>
-            <button key={name} type="button" className={section === name ? '' : 'secondary'}
-              aria-pressed={section === name} onClick={() => setSection(name)}>
-              {{ jornadas: 'Jornada actual', agenda: 'Calendario', historial: 'Historial', finanzas: 'Cobros y gastos', reportes: 'Reportes',
-                ajustes: 'Ajustes', ayuda: 'Ayudar a mi pareja' }[name]}
+          {courierSections.filter((item) => paired || item.value !== 'ayuda').map(({ value, label }) =>
+            <button key={value} type="button" className={section === value ? '' : 'secondary'}
+              aria-pressed={section === value} onClick={() => setSection(value)}>
+              {label}
             </button>)}
         </nav>
         {section === 'agenda' && <CourierShiftCalendar client={client} userId={userId} platforms={platforms}
@@ -415,7 +424,11 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
                     cents(platforms.find((item) => item.id === openShift.platform_id)!.cash_limit)) / 100)}</p>}
               </>}
             </div>}
-            <div className="courier-actions">
+            <section className="courier-shift-control" aria-labelledby="shift-transition-title">
+              <div className="courier-shift-control-copy">
+                <h3 id="shift-transition-title">{openShift.status === 'paused' ? 'Continuar trabajando' : 'Tomar una pausa'}</h3>
+                <p>{openShift.status === 'paused' ? 'Registra el odómetro para reanudar el tiempo efectivo.' : 'Registra el odómetro para pausar el tiempo efectivo.'}</p>
+              </div>
               <AppLabel>Odómetro al {openShift.status === 'paused' ? 'reanudar' : 'pausar'} {openShift.odometer_start != null ? '(obligatorio)' : '(sin odómetro inicial)'}
                 <AppInput type="number" min="0" step="0.1" value={pauseOdometer} disabled={openShift.odometer_start == null}
                   onChange={(event) => setPauseOdometer(event.target.value)} /></AppLabel>
@@ -423,17 +436,18 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
                 const { error } = await client.rpc('courier_transition_shift', { p_shift_id: openShift.id,
                   p_action: openShift.status === 'paused' ? 'resume' : 'pause',
                   p_odometer: pauseOdometer || null }); if (error) throw error; setPauseOdometer('');
-              }, openShift.status === 'paused' ? 'Jornada reanudada.' : 'Pausa iniciada.')}>{openShift.status === 'paused' ? 'Reanudar' : 'Pausar'}</button>
-            </div>
+              }, openShift.status === 'paused' ? 'Jornada reanudada.' : 'Pausa iniciada.')}>{openShift.status === 'paused' ? 'Reanudar jornada' : 'Pausar jornada'}</button>
+            </section>
             <form className="courier-form" onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget);
               void act(async () => { const { error } = await client.rpc('courier_transition_shift', {
                 p_shift_id: openShift.id, p_action: 'finish', p_odometer: String(data.get('odometer_end') ?? '') || null,
               }); if (error) throw error; setSummaryId(openShift.id); setCloseFlowId(openShift.id); setSummary(null); setSummaryReload((count) => count + 1);
                 setSection('historial');
               }, 'Jornada terminada. Registra la ganancia y cuenta el efectivo.'); }}>
+              <div className="courier-shift-finish-copy"><h3>Terminar por hoy</h3><p>La jornada se cerrará y podrás revisar tu resumen.</p></div>
               <AppLabel>Odómetro final (km)<AppInput type="number" name="odometer_end" min="0" step="0.1"
                 required={openShift.odometer_start != null && openShift.status !== 'paused'} disabled={openShift.odometer_start == null} /></AppLabel>
-              <button disabled={busy}>Finalizar jornada</button>
+              <button className="courier-finish-button" disabled={busy}>Finalizar jornada</button>
             </form>
           </div> : <form id="courier-start-form" className="courier-form" onSubmit={startShift}>
             {startPlanId ? <p className="courier-start-plan-label">Turno agendado · {platforms.find((item) => item.id === startPlatform)?.name ?? 'Plataforma'}</p>
