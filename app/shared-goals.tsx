@@ -72,7 +72,7 @@ export default function SharedGoals({ client, userId, spaceId, canEdit, goals, o
     }, success);
   }
 
-  return <section className="panel shared-goals">
+  return <section className="panel shared-goals lav-child">
     <h1>Metas de los dos</h1>
     {message && <AppToast message={message} setMessage={setMessage} />}
     {readError && <p role="status" className="notice">No se pudieron cargar las metas. Revisa la conexión y la migración pendiente.</p>}

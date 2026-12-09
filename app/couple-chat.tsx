@@ -84,7 +84,7 @@ export default function CoupleChat({ client, userId, spaceId, state, partnerName
     finally { setBusy(false); }
   }
 
-  return <section className="panel couple-chat">
+  return <section className="panel couple-chat lav-child">
     <h1>Chat de los dos</h1>
     {!readable ? <p>Vincúlense para conversar aquí.</p> : <>
       <p className="chat-status"><StatusBadge tone={state !== 'paired' ? 'paused' : live === 'live' ? 'done' : live === 'connecting' ? 'progress' : 'pending'}>{state === 'paired' ? live === 'live' ? 'En vivo'

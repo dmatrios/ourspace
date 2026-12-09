@@ -817,4 +817,61 @@ button.secondary:hover:not(:disabled) { background: var(--os-accent-soft); }
 .lav-appearance-options [data-palette='ocean'] { --palette-accent: #167da8; --palette-pale: #e8f6fc; }
 .lav-appearance-options [data-palette='rose'] { --palette-accent: #ac4c83; --palette-pale: #faeaf2; }
 .lav-appearance-check { color: var(--os-accent); font-size: 1.25rem; font-weight: 800; }
+.lav-child { display: grid; gap: 1rem; min-width: 0; max-width: 40rem; width: 100%; margin: 0 auto; padding: clamp(1rem, 4vw, 1.5rem); border: 1px solid var(--os-border); border-radius: 26px; background: var(--os-surface); color: var(--os-ink); box-shadow: 0 10px 28px color-mix(in srgb, var(--os-ink) 7%, transparent); }
+.lav-child h1, .lav-child h2, .lav-child h3 { color: var(--os-ink); font-family: system-ui, sans-serif; letter-spacing: -.035em; }
+.lav-child h1 { font-size: clamp(1.45rem, 5vw, 2rem); font-weight: 800; }
+.lav-child h2 { font-size: 1.2rem; font-weight: 750; }
+.lav-child p, .lav-child .field-hint { color: var(--os-muted); }
+.lav-child .section-tabs, .lav-child .task-views, .lav-child .task-status-actions { display: flex; flex-wrap: wrap; gap: .4rem; padding: .25rem; border: 1px solid var(--os-border); border-radius: 18px; background: var(--os-accent-pale); }
+.lav-child .section-tabs button, .lav-child .task-views button, .lav-child .task-status-actions button { min-height: 2.55rem; border: 0; border-radius: 14px; background: transparent; color: var(--os-muted); box-shadow: none; }
+.lav-child .section-tabs button[aria-current=page], .lav-child .task-views button[aria-pressed=true], .lav-child .task-status-actions button[aria-pressed=true] { background: var(--os-accent); color: var(--os-on-accent); }
+.lav-child .goal-overview, .lav-child .goal-list li, .lav-child .empty-state, .lav-child .task-form, .lav-child .task-plan-section,
+.lav-child .task-plan-details, .lav-child .task-list li, .lav-child .task-detail, .lav-child .chat-compose,
+.lav-child .invite-card, .lav-child .couple-list-card, .lav-child .wish-card { border-color: var(--os-border); border-radius: 18px; background: var(--os-accent-pale); color: var(--os-ink); }
+.lav-child .goal-overview, .lav-child .goal-list li, .lav-child .task-list li, .lav-child .task-detail, .lav-child .chat-compose { padding: 1rem; }
+.lav-child .goal-list, .lav-child .tasks, .lav-child .chat-messages { display: grid; gap: .7rem; margin: 0; padding: 0; list-style: none; }
+.lav-child .goal-list li { display: grid; gap: .65rem; }
+.lav-child .goal-list progress, .lav-child .goal-overview progress, .lav-child progress { accent-color: var(--os-accent); }
+.lav-child .goal-heading, .lav-child .task-list-heading, .lav-child .task-detail-heading { color: var(--os-ink); }
+.lav-child .task-list li { grid-template-columns: auto minmax(0, 1fr) auto; gap: .6rem; }
+.lav-child .task-open { min-width: 0; color: var(--os-ink); }
+.lav-child .task-open span, .lav-child .task-badges { color: var(--os-muted); }
+.lav-child .task-complete-button { border-color: var(--os-accent) !important; color: var(--os-accent) !important; background: var(--os-surface) !important; }
+.lav-child .task-menu-button { border-color: var(--os-border); color: var(--os-ink); background: var(--os-surface); }
+.lav-child .task-form, .lav-child .task-edit-form, .lav-child .goal-form, .lav-child .life-form, .lav-child .chat-compose { gap: .8rem; }
+.lav-child .task-plan-details { border-top: 1px solid var(--os-border); }
+.lav-child .task-plan-heading span { border-color: var(--os-accent); border-radius: 50%; background: var(--os-accent-soft); color: var(--os-ink); font-family: system-ui, sans-serif; }
+.lav-child .task-plan-actions { border-color: var(--os-border); background: transparent; }
+.lav-child .task-plan-actions button, .lav-child form > button[type=submit], .lav-child .goal-list li > button:not(.text-button), .lav-child .chat-compose button { border: 0; border-radius: 14px; background: var(--os-accent); color: var(--os-on-accent); box-shadow: none; }
+.lav-child .task-delete, .lav-child .text-button { color: var(--os-focus); }
+.lav-child .goal-list li > button.text-button { width: fit-content; }
+.lav-child .data-table, .lav-child .mantine-Table-table { border: 0; border-radius: 16px; background: var(--os-surface); color: var(--os-ink); }
+.lav-child .data-table th, .lav-child .mantine-Table-th { border-color: var(--os-border); background: var(--os-accent-pale); color: var(--os-ink); }
+.lav-child .data-table td, .lav-child .mantine-Table-td { border-color: var(--os-border); color: var(--os-ink); }
+.lav-child .data-table td small { color: var(--os-muted); }
+.lav-child .table-scroll { overflow: hidden; border: 1px solid var(--os-border); border-radius: 16px; }
+.lav-child .chat-status { margin: 0; }
+.lav-child .chat-messages { max-height: min(58vh, 34rem); overflow-y: auto; padding: .4rem; }
+.lav-child .chat-messages li { max-width: 88%; padding: .75rem .9rem; border: 1px solid var(--os-border); border-radius: 18px; background: var(--os-accent-pale); color: var(--os-ink); }
+.lav-child .chat-messages .chat-mine { justify-self: end; border-color: var(--os-accent); background: var(--os-accent); color: var(--os-on-accent); }
+.lav-child .chat-messages .chat-mine p, .lav-child .chat-messages .chat-mine time { color: var(--os-on-accent); }
+.lav-child .chat-messages li > div { display: flex; justify-content: space-between; gap: .7rem; font-size: .8rem; }
+.lav-child .chat-compose { display: grid; }
+.lav-child .chat-compose > div { display: flex; justify-content: space-between; align-items: center; gap: .6rem; }
+.lav-child .task-action-dropdown, .task-action-dropdown, .pixel-action-dropdown { border-color: var(--os-border); border-radius: 15px; background: var(--os-surface); box-shadow: 0 10px 24px color-mix(in srgb, var(--os-ink) 12%, transparent); }
+.lav-child .form-more, .lav-child .task-more, .lav-child .expense-more { border-color: var(--os-border); border-radius: 14px; background: var(--os-surface); color: var(--os-ink); }
+.lav-child .form-more summary, .lav-child .task-more summary { color: var(--os-focus); }
+.story-screen .lav-child, .story-screen > .panel, .story-screen .couple-onboarding { max-width: 40rem; margin-inline: auto; border: 1px solid var(--os-border); border-radius: 26px; background: var(--os-surface); color: var(--os-ink); box-shadow: 0 10px 28px color-mix(in srgb, var(--os-ink) 7%, transparent); }
+.story-screen .couple-onboarding { width: 100%; padding: clamp(1rem, 4vw, 1.5rem); }
+.lav-child .introductions { display: grid; gap: .7rem; margin: 0; padding: 0; list-style: none; }
+.lav-child .introductions li { padding: 1rem; border: 1px solid var(--os-border); border-radius: 18px; background: var(--os-accent-pale); }
+.lav-child .introductions dl { display: grid; gap: .35rem; }
+.lav-child .introductions dt { color: var(--os-muted); font-weight: 650; }
+.lav-child .introductions dd { margin: 0 0 .5rem; color: var(--os-ink); }
+.lav-child .product-link { border-color: var(--os-border); border-radius: 10px; background: var(--os-accent-pale); color: var(--os-focus); }
+.lav-child .onboarding-heading p, .lav-child .onboarding-actions { color: var(--os-muted); }
+.lav-child .onboarding-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.lav-child .onboarding-edit, .lav-child .onboarding-actions .secondary { border-color: var(--os-border); border-radius: 12px; background: var(--os-accent-pale); color: var(--os-focus); box-shadow: none; }
+.lav-child .chat-messages .chat-partner { justify-self: start; }
+.lav-child .status-badge, .lav-child [data-tone] { --status-bg: var(--os-accent-pale); --status-border: var(--os-border); --status-ink: var(--os-focus); }
 @media (max-width: 42rem) { .lav-expenses .expense-form, .lav-expenses .expense-more > div { grid-template-columns: 1fr; } .lav-expense-row { grid-template-columns: 2rem minmax(0, 1fr); } .lav-expense-amount { grid-column: 2; } }

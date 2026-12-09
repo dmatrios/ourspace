@@ -93,7 +93,7 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
     }, 'Deseo añadido a la lista.', () => setScreen('list'));
   }
 
-  return <section className="panel couple-lists">
+  return <section className="panel couple-lists lav-child">
     <h1>{view === 'cravings' ? 'Antojos' : 'Wishlist'}</h1>
     <nav className="section-tabs" aria-label="Listas de los dos">
       <button type="button" className="secondary" aria-current={view === 'cravings' ? 'page' : undefined} onClick={() => onViewChange('cravings')}>Antojos</button>

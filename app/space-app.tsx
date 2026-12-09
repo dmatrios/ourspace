@@ -755,7 +755,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
             <button type="button" onClick={() => navigate('home')}>Ir a Casa</button></div>}
         </section>
       ) : tab === 'story' ? (
-        <section className="story-screen">
+        <section className="story-screen lav-child">
           {onboardingError && <p role="status" className="notice">No se pudo cargar su historia. Revisa la conexión.</p>}
           {space && onboarding ? <CoupleOnboarding key={space.id} data={onboarding} paired={space.state === 'paired'}
             canEdit={canEditCoupleProfile} onSave={async (values) => {
@@ -775,7 +775,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         <CoupleChat client={client} userId={userId} spaceId={space?.id ?? null} state={space?.state ?? null}
           partnerName={onboarding?.introductions.find((intro) => !intro.is_mine)?.display_name ?? 'Tu pareja'} />
       ) : tab === 'tasks' || tab === 'taskNew' ? (
-        <section className={tab === 'taskNew' ? 'panel task-create-panel' : 'panel'}>
+        <section className={tab === 'taskNew' ? 'panel task-create-panel lav-child' : 'panel lav-child'}>
           {tab === 'taskNew' && <nav className="task-create-nav" aria-label="Volver o conectar calendario">
             <button type="button" className="text-button" onClick={() => navigate('tasks')}>← Volver a tareas</button>
             <button type="button" className="text-button" onClick={() => navigate('calendar')}>Google Calendar</button>
