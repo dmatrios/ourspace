@@ -130,7 +130,7 @@ export default function HomeDashboard({ client, userId, spaceId, name, state, to
         <button type="button" className="dashboard-shortcut-trigger" onClick={() => onNavigate('courier')}>＋ Registrar reparto</button>
         <Menu width={230} position="bottom-start" shadow="md" transitionProps={{ transition: 'pop', duration: 120 }}>
           <Menu.Target><button type="button" className="dashboard-shortcut-trigger secondary">Más registros <span aria-hidden="true">⌄</span></button></Menu.Target>
-          <Menu.Dropdown className="pixel-action-dropdown">
+          <Menu.Dropdown className="app-action-dropdown">
             <Menu.Item onClick={() => onQuickAction('expense')}>Gasto</Menu.Item>
             <Menu.Item onClick={() => onQuickAction('income')}>Ingreso</Menu.Item>
             <Menu.Item disabled={!canShare} onClick={() => onQuickAction('goal')}>Meta compartida</Menu.Item>

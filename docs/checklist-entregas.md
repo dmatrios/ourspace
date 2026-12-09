@@ -14,7 +14,7 @@ Hay **12 entregas de trabajo** más el inventario inicial; los dos grupos de la 
 | 6 | Registros rápidos asociados a la jornada real | ✅ Completada y desplegada: selector Personal/Pareja/Reparto; preselecciona sólo una jornada real activa o pausada, permite gastos de Reparto sin turno y mantiene ingresos de plataforma separados de los cobros. |
 | 7 | Cierre semanal manual e historial de ajustes | ✅ Implementado, migración aplicada, verificado y desplegado. Falta recorrer el flujo en una cuenta con registros. |
 | 8 | Importar capturas con OCR local y confirmación manual | ✅ Implementado, migración aplicada, RLS/permisos verificados y desplegado. Falta revisión con capturas reales. |
-| 9 | Retirar estilos pixelados de pantallas, formularios, calendario y avisos; respetar el tema activo | ✅ Superficies, formularios y avisos modernizados con tokens del tema; despliegue correcto y Preview móvil revisado |
+| 9 | Retirar estilos pixelados de pantallas, formularios, calendario y avisos; respetar el tema activo | ✅ Superficies, formularios, avisos, portada y menús actualizados con tokens; casa pixel art preservada; despliegue correcto y Preview móvil revisado |
 | 10 | Microinteracciones accesibles y avisos de estado consistentes | ✅ Avisos accesibles, transiciones breves y respeto por movimiento reducido; desplegado en `main` |
 | 11 · Extra | Sistema personalizable de campos, etiquetas, controles y tokens visuales | ✅ Campos, etiquetas, selectores, fechas, horas y casillas reutilizables con estilo conectado a tokens; aplicado a finanzas, reparto, tareas, pareja y ajustes. Apariencia permite elegir temas y editar la paleta, incluidos éxito, atención y alerta con contraste automático |
 
