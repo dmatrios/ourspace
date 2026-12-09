@@ -1,6 +1,6 @@
 'use client';
 
-import { AppInput, AppLabel, AppTimeInput, AppSelect } from './ui-fields';
+import { AppCheckbox, AppInput, AppLabel, AppTimeInput, AppSelect } from './ui-fields';
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { connect } from '../lib/supabase';
@@ -306,8 +306,7 @@ export default function CourierShiftCalendar({ client, userId, platforms, plans,
         <AppLabel>Fecha<AppInput type="date" value={selectedDate} onChange={(event) => setSelectedDate(event.currentTarget.value)} required /></AppLabel>
         <AppTimeInput label="Hora de inicio" value={startTime} onChange={setStartTime} required />
         <AppTimeInput label="Hora prevista de fin" value={endTime} onChange={setEndTime} required />
-        <AppLabel className="courier-check"><input type="checkbox" checked={googleSyncEnabled} onChange={(event) => setGoogleSyncEnabled(event.currentTarget.checked)} />
-          Sincronizar con Google Calendar</AppLabel>
+        <AppLabel className="courier-check"><AppCheckbox checked={googleSyncEnabled} onChange={(event) => setGoogleSyncEnabled(event.currentTarget.checked)} /> Sincronizar con Google Calendar</AppLabel>
         {googleSyncEnabled && <AppSelect label="Avisarme con anticipación" name="google_reminder_minutes" value={String(reminderMinutes)}
           options={[{ value: '0', label: 'Sin aviso' }, { value: '5', label: '5 minutos antes' }, { value: '10', label: '10 minutos antes' },
             { value: '15', label: '15 minutos antes' }, { value: '30', label: '30 minutos antes' }, { value: '60', label: '1 hora antes' },

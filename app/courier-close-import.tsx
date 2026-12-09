@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { connect } from '../lib/supabase';
-import { AppField, AppInput } from './ui-fields';
+import { AppCheckbox, AppField, AppInput, AppLabel } from './ui-fields';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
 type ImportKind = 'activity' | 'balance';
@@ -157,8 +157,7 @@ export default function CourierCloseImport({ client, platform, weekStart, onSave
         <AppInput id="close-import-balance" type="number" min="0" step="0.01" value={balance}
           placeholder="Revisar o ingresar importe" onChange={(event) => setBalance(event.target.value)} />
       </AppField>
-      <label className="courier-close-import-check"><input type="checkbox" checked={sundayVisible}
-        onChange={(event) => setSundayVisible(event.target.checked)} /> El ajuste del domingo ya aparece en este balance</label>
+      <AppLabel className="courier-close-import-check"><AppCheckbox checked={sundayVisible} onChange={(event) => setSundayVisible(event.currentTarget.checked)} /> El ajuste del domingo ya aparece en este balance</AppLabel>
     </>}
     {message && <p className="courier-close-import-message" role="status">{message}</p>}
     {recognizedText && <details><summary>Ver texto detectado</summary><pre>{recognizedText}</pre></details>}
