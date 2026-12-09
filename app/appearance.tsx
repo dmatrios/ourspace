@@ -33,6 +33,9 @@ export default function Appearance() {
         <AppField label="Texto"><AppInput type="color" value={customPalette.ink} onChange={(event) => updateColor('ink', event.currentTarget.value)} /></AppField>
         <AppField label="Bordes"><AppInput type="color" value={customPalette.border} onChange={(event) => updateColor('border', event.currentTarget.value)} /></AppField>
         <AppField label="Acento"><AppInput type="color" value={customPalette.accent} onChange={(event) => updateColor('accent', event.currentTarget.value)} /></AppField>
+        <AppField label="Éxito"><AppInput type="color" value={customPalette.success} onChange={(event) => updateColor('success', event.currentTarget.value)} /></AppField>
+        <AppField label="Atención"><AppInput type="color" value={customPalette.warning} onChange={(event) => updateColor('warning', event.currentTarget.value)} /></AppField>
+        <AppField label="Alerta"><AppInput type="color" value={customPalette.danger} onChange={(event) => updateColor('danger', event.currentTarget.value)} /></AppField>
       </div>
       <div className="lav-custom-palette-actions">
         <button type="button" className="secondary" onClick={() => setCustomPalette(defaultCustomPalette)}>Restablecer mi paleta</button>

@@ -6,16 +6,23 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import 'dayjs/locale/es';
 
 export type AppTheme = 'lavender' | 'ocean' | 'rose' | 'custom';
-export type CustomPalette = { canvas: string; surface: string; ink: string; border: string; accent: string };
+export type CustomPalette = { canvas: string; surface: string; ink: string; border: string; accent: string; success: string; warning: string; danger: string };
 const themeStorageKey = 'ourspace-appearance';
 const customPaletteStorageKey = 'ourspace-custom-palette';
 const availableThemes: AppTheme[] = ['lavender', 'ocean', 'rose', 'custom'];
 export const defaultCustomPalette: CustomPalette = {
   canvas: '#f7f6fb', surface: '#ffffff', ink: '#0d123b', border: '#dcd8fa', accent: '#5d55e7',
+  success: '#287a54', warning: '#a8660b', danger: '#b9435b',
 };
-const paletteKeys: (keyof CustomPalette)[] = ['canvas', 'surface', 'ink', 'border', 'accent'];
-const validPalette = (value: unknown): value is CustomPalette => Boolean(value && typeof value === 'object'
-  && paletteKeys.every((key) => /^#[0-9a-f]{6}$/i.test(String((value as Record<string, unknown>)[key] ?? ''))));
+const paletteKeys: (keyof CustomPalette)[] = ['canvas', 'surface', 'ink', 'border', 'accent', 'success', 'warning', 'danger'];
+const corePaletteKeys: (keyof CustomPalette)[] = ['canvas', 'surface', 'ink', 'border', 'accent'];
+const isHexColor = (value: unknown) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+function normalizePalette(value: unknown): CustomPalette | null {
+  if (!value || typeof value !== 'object') return null;
+  const saved = value as Record<string, unknown>;
+  if (!corePaletteKeys.every((key) => isHexColor(saved[key]))) return null;
+  return Object.fromEntries(paletteKeys.map((key) => [key, isHexColor(saved[key]) ? saved[key] : defaultCustomPalette[key]])) as CustomPalette;
+}
 function textOnAccent(hex: string) {
   const channels = [1, 3, 5].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255)
     .map((channel) => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4);
@@ -51,7 +58,7 @@ export default function UiProvider({ children }: { children: React.ReactNode }) 
     const timer = window.setTimeout(() => {
       if (availableThemes.includes(saved as AppTheme)) setAppTheme(saved as AppTheme);
       if (savedPalette) {
-        try { const parsed: unknown = JSON.parse(savedPalette); if (validPalette(parsed)) setCustomPaletteState(parsed); }
+        try { const parsed: unknown = JSON.parse(savedPalette); const normalized = normalizePalette(parsed); if (normalized) setCustomPaletteState(normalized); }
         catch { window.localStorage.removeItem(customPaletteStorageKey); }
       }
     }, 0);
@@ -67,6 +74,12 @@ export default function UiProvider({ children }: { children: React.ReactNode }) 
       root.style.setProperty('--os-custom-border', customPalette.border);
       root.style.setProperty('--os-custom-accent', customPalette.accent);
       root.style.setProperty('--os-custom-on-accent', textOnAccent(customPalette.accent));
+      root.style.setProperty('--os-custom-success', customPalette.success);
+      root.style.setProperty('--os-custom-warning', customPalette.warning);
+      root.style.setProperty('--os-custom-danger', customPalette.danger);
+      root.style.setProperty('--os-custom-on-success', textOnAccent(customPalette.success));
+      root.style.setProperty('--os-custom-on-warning', textOnAccent(customPalette.warning));
+      root.style.setProperty('--os-custom-on-danger', textOnAccent(customPalette.danger));
     }
   }, [appTheme, customPalette]);
   const changeTheme = (next: AppTheme) => {
