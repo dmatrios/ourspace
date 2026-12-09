@@ -1,4 +1,6 @@
 'use client';
+import { LoadingState, LoadError } from './load-state';
+import { confirmAction } from './confirm-action';
 
 import { AppCheckbox, AppDateTimeInput, AppInput, AppLabel, AppSelect } from './ui-fields';
 
@@ -54,6 +56,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
   const [pauses, setPauses] = useState<Pause[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [section, setSection] = useState<'jornadas' | 'agenda' | 'historial' | 'finanzas' | 'reportes' | 'ajustes' | 'ayuda'>(initialSection);
@@ -95,9 +98,9 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
   }, [client, userId]);
 
   useEffect(() => {
-    const update = () => { void refresh().catch(() => { setLoaded(true); setLoadError(true); setMessage('No se pudo cargar el trabajo. Revisa la conexión y las migraciones.'); }); };
+    const update = () => { void refresh().catch(() => { setLoadError(true); setMessage('No se pudo cargar el trabajo. Revisa tu conexión e inténtalo nuevamente.'); }); };
     const first = window.setTimeout(update, 0);
-    const timer = window.setInterval(() => { if (!document.hidden) update(); }, 10000);
+    const timer = window.setInterval(() => { if (!document.hidden) update(); }, 60000);
     window.addEventListener('focus', update);
     return () => { window.clearTimeout(first); window.clearInterval(timer); window.removeEventListener('focus', update); };
   }, [refresh]);
@@ -259,13 +262,6 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
   }
   function openFinance(entry: typeof financeEntry) { setFinanceEntry(entry); setSection('finanzas'); }
 
-  if (loaded && loadError) return <section className="panel courier-panel">
-    <h1>Trabajo de reparto</h1>
-    <p role="alert" className="notice">No se pudo cargar tu trabajo. Revisa la conexión y vuelve a intentarlo.</p>
-    <button type="button" onClick={() => void refresh().catch(() => setMessage('Sigue sin poder cargarse Reparto.'))}>Reintentar</button>
-    {message && <AppToast message={message} setMessage={setMessage} />}
-  </section>;
-
   if (loaded && shifts.length === 0 && !onboardingDismissed && section !== 'ayuda' && section !== 'finanzas') {
     const step = account?.enabled ? onboardingStep : 'welcome';
     const steps = [
@@ -281,7 +277,8 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
         <h1 id="courier-welcome-title">Bienvenido a Reparto</h1>
         <p>Prepara tu trabajo una vez. Después registra cada jornada en pocos toques.</p>
       </div>
-      {message && <AppToast message={message} setMessage={setMessage} />}
+      {loadError && <LoadError busy={retrying} onRetry={() => { setRetrying(true); void refresh().catch(() => setLoadError(true)).finally(() => setRetrying(false)); }} />}
+    {message && <AppToast message={message} setMessage={setMessage} />}
       <ol className="courier-onboarding-steps" aria-label="Pasos para empezar">
         {steps.map((item, index) => <li key={item.id} data-current={index === current} data-complete={index < current} aria-current={index === current ? 'step' : undefined}>
           <span>{index < current ? '✓' : index + 1}</span><strong>{item.label}</strong>
@@ -350,8 +347,9 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
   return <section className="panel courier-panel">
     <h1>Trabajo de reparto</h1>
     <p className="field-hint">Jornadas y movimientos privados.</p>
+    {loadError && <LoadError busy={retrying} onRetry={() => { setRetrying(true); void refresh().catch(() => setLoadError(true)).finally(() => setRetrying(false)); }} />}
     {message && <AppToast message={message} setMessage={setMessage} />}
-    {!loaded ? <p role="status">Cargando trabajo…</p> : <>
+    {!loaded ? (!loadError && <LoadingState />) : <>
       {!account?.enabled && paired && <nav className="section-tabs" aria-label="Reparto personal o ayuda a mi pareja">
         <button type="button" className="secondary" aria-current={section !== 'ayuda' ? 'page' : undefined} onClick={() => setSection('jornadas')}>Mi reparto</button>
         <button type="button" className="secondary" aria-current={section === 'ayuda' ? 'page' : undefined} onClick={() => setSection('ayuda')}>Ayudar a mi pareja</button>
@@ -409,7 +407,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
             })()}</p>
             <button type="button" className="secondary" onClick={() => { setSummaryId(openShift.id); setSummary(null); setSummaryReload((count) => count + 1); }}>Ver caja actual</button>
             {summaryId === openShift.id && <div>
-              {!summary ? <p>Cargando caja…</p> : <>
+              {!summary ? <LoadingState /> : <>
                 <p>Caja esperada {money((cents(openShift.opening_cash) + summary.cashReceipts - summary.cashSpent) / 100)}</p>
                 <p>Cobros en efectivo {money(summary.cashReceipts / 100)} · Pagos en efectivo {money(summary.cashSpent / 100)}</p>
                 {platforms.find((item) => item.id === openShift.platform_id)?.cash_limit != null && <p>
@@ -470,7 +468,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
                   setSummary(null); setSummaryReload((count) => count + 1); }}>Ver cierre</button>
                 {summaryId === shift.id && <div className="courier-shift-active">
                   <strong>Resumen de cierre</strong>
-                  {!summary ? <p>Cargando movimientos…</p> : <>
+                  {!summary ? <LoadingState /> : <>
                     <p>Ganancia informada {money(summary.gross / 100)} · Cobros de clientes {money(summary.receipts / 100)} (se muestran aparte)</p>
                     <p>Gastos {money(summary.expenses / 100)} · Combustible {money(summary.fuel / 100)}</p>
                     <p>Caja esperada {money((cents(shift.opening_cash) + summary.cashReceipts - summary.cashSpent) / 100)}
@@ -514,8 +512,8 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
                   <button disabled={busy}>Guardar arqueo</button>
                 </form>
                 <details><summary>Corregir horario</summary>
-                  <form className="courier-form" onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget);
-                    if (!window.confirm('¿Confirmas la corrección de esta jornada?')) return;
+                  <form className="courier-form" onSubmit={async (event) => { event.preventDefault(); const data = new FormData(event.currentTarget);
+                    if (!await confirmAction('¿Confirmas la corrección de esta jornada?')) return;
                     void act(async () => { const { error } = await client.rpc('courier_correct_shift_time', {
                       p_shift_id: shift.id, p_started_at: new Date(`${data.get('started_at')}:00-05:00`).toISOString(),
                       p_ended_at: new Date(`${data.get('ended_at')}:00-05:00`).toISOString(),
@@ -588,8 +586,8 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
               <AppLabel className="courier-check"><AppCheckbox name="active" defaultChecked={item.active} /> Activa</AppLabel>
               <button disabled={busy}>Guardar</button>
             </form>
-            <button type="button" className="text-button" disabled={busy} onClick={() => {
-              if (!window.confirm(`¿Eliminar ${item.name}? Si tiene historial, desconéctala en su lugar.`)) return;
+            <button type="button" className="text-button" disabled={busy} onClick={async () => {
+              if (!await confirmAction(`¿Eliminar ${item.name}? Si tiene historial, desconéctala en su lugar.`)) return;
               void act(async () => { const { error } = await client.from('courier_platforms').delete().eq('id', item.id);
                 if (error?.code === '23503') throw new Error('La plataforma tiene historial. Desactívala para conservar sus jornadas y cobros.');
                 if (error) throw error;

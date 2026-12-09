@@ -1,4 +1,6 @@
 'use client';
+import { LoadingState, LoadError } from './load-state';
+import { confirmAction } from './confirm-action';
 
 import { AppDateInput, AppInput, AppLabel, AppTable, AppTextarea } from './ui-fields';
 import AppToast from './app-toast';
@@ -24,6 +26,8 @@ export default function CycleCalendar({ client, userId }: { client: Client; user
   const [month, setMonth] = useState(() => today().slice(0, 7));
   const [editing, setEditing] = useState<Entry | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [screen, setScreen] = useState<'calendar' | 'new' | 'history'>('calendar');
@@ -31,10 +35,10 @@ export default function CycleCalendar({ client, userId }: { client: Client; user
     const { data, error } = await client.from('cycle_entries').select('id,period_start,period_end,cycle_length,notes')
       .order('period_start', { ascending: false }).limit(36);
     if (error) throw error;
-    setEntries(data ?? []); setLoaded(true);
+    setEntries(data ?? []); setLoaded(true); setLoadError(false);
   }, [client]);
   useEffect(() => {
-    const timer = window.setTimeout(() => { void refresh().catch(() => { setLoaded(true); setMessage('No se pudo abrir el calendario privado. Comprueba la conexión o la migración.'); }); }, 0);
+    const timer = window.setTimeout(() => { void refresh().catch(() => { setLoadError(true); setMessage('No se pudo abrir el calendario privado. Comprueba tu conexión e inténtalo nuevamente.'); }); }, 0);
     return () => window.clearTimeout(timer);
   }, [refresh]);
 
@@ -57,7 +61,7 @@ export default function CycleCalendar({ client, userId }: { client: Client; user
   }
 
   async function remove(entry: Entry) {
-    if (!window.confirm('¿Eliminar este registro privado?')) return;
+    if (!await confirmAction('¿Eliminar este registro privado?')) return;
     setBusy(true);
     const { error } = await client.from('cycle_entries').delete().eq('id', entry.id);
     if (error) setMessage('No se pudo eliminar el registro.');
@@ -72,6 +76,7 @@ export default function CycleCalendar({ client, userId }: { client: Client; user
   return <section className="panel cycle-calendar">
     <h1>Mi calendario</h1>
     <p className="field-hint">Solo tú puedes ver estas fechas y notas.</p>
+    {loadError && <LoadError busy={retrying} onRetry={() => { setRetrying(true); void refresh().catch(() => setLoadError(true)).finally(() => setRetrying(false)); }} />}
     {message && <AppToast message={message} setMessage={setMessage} />}
     <nav className="section-tabs" aria-label="Pantallas del calendario privado">
       <button type="button" className="secondary" aria-current={screen === 'calendar' ? 'page' : undefined} onClick={() => setScreen('calendar')}>Calendario</button>
@@ -104,7 +109,7 @@ export default function CycleCalendar({ client, userId }: { client: Client; user
     </>}
     {screen === 'history' && <>
     <h2>Mis registros</h2>
-    {!loaded ? <p>Cargando…</p> : entries.length === 0 ? <div className="empty-state"><p>Aún no tienes fechas registradas.</p>
+    {!loaded ? (!loadError && <LoadingState />) : entries.length === 0 ? <div className="empty-state"><p>Aún no tienes fechas registradas.</p>
       <button type="button" onClick={() => setScreen('new')}>Registrar el inicio</button></div>
       : <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Inicio</th><th>Fin</th><th>Ciclo</th><th>Notas</th><th>Acciones</th></tr></thead><tbody>
         {entries.map((entry) => <tr key={entry.id}><td data-label="Inicio">{dateText.format(asDate(entry.period_start))}</td>

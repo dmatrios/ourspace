@@ -1,4 +1,6 @@
 'use client';
+import { LoadingState, LoadError } from './load-state';
+import { confirmAction } from './confirm-action';
 
 import { AppCheckbox, AppDateInput, AppDateTimeInput, AppInput, AppLabel, AppSelect } from './ui-fields';
 
@@ -134,8 +136,8 @@ function CategoryRemoval({ item, categories, busy, onRemove }: {
     <AppSelect label="Reasignar registros a" name={`category-replace-${item.id}`} value={replacement}
       options={[{ value: '', label: 'No reasignar' }, ...alternatives.map((candidate) => ({ value: candidate.id, label: candidate.name }))]}
       onValueChange={setReplacement} />
-    <button type="button" className="danger" disabled={busy} onClick={() => {
-      if (window.confirm(`¿Eliminar la categoría ${item.name}?`)) onRemove(replacement || null);
+    <button type="button" className="danger" disabled={busy} onClick={async () => {
+      if (await confirmAction(`¿Eliminar la categoría ${item.name}?`)) onRemove(replacement || null);
     }}>Eliminar categoría</button>
   </details>;
 }
@@ -152,7 +154,10 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
   const [recurring, setRecurring] = useState<Recurring[]>([]);
   const [history, setHistory] = useState<History[]>([]);
   const [busy, setBusy] = useState(false);
+  const operationRunning = useRef(false);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [message, setMessage] = useState('');
   const [receiptDraft] = useState(() => readCourierDraft(userId, 'receipt'));
   const [expenseDraft] = useState(() => readCourierDraft(userId, 'expense'));
@@ -192,22 +197,24 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
     setExpenses(expensesList.sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)));
     setFuel(fuelList.sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)));
     setRecurring(recurringList.sort((a, b) => a.anchor_date.localeCompare(b.anchor_date)));
-    setHistory(historyList.sort((a, b) => b.changed_at.localeCompare(a.changed_at))); setLoaded(true);
+    setHistory(historyList.sort((a, b) => b.changed_at.localeCompare(a.changed_at))); setLoaded(true); setLoadError(false);
   }, [client]);
 
   useEffect(() => {
-    const update = () => { void refresh().catch(() => { setLoaded(true); setMessage('No se pudieron cargar los movimientos.'); }); };
+    const update = () => { void refresh().catch(() => { setLoadError(true); setMessage('No se pudieron cargar los movimientos.'); }); };
     const first = window.setTimeout(update, 0);
-    const timer = window.setInterval(() => { if (!document.hidden) update(); }, 10000);
+    const timer = window.setInterval(() => { if (!document.hidden) update(); }, 60000);
     window.addEventListener('focus', update);
     return () => { window.clearTimeout(first); window.clearInterval(timer); window.removeEventListener('focus', update); };
   }, [refresh]);
 
   async function act(operation: () => Promise<void>, success: string) {
+    if (operationRunning.current) return;
+    operationRunning.current = true;
     setBusy(true); setMessage('');
     try { await operation(); await Promise.all([refresh(), onSaved()]); setMessage(success); }
     catch (error) { setMessage(error instanceof Error ? error.message : 'No se pudo guardar. Comprueba los datos.'); }
-    finally { setBusy(false); }
+    finally { operationRunning.current = false; setBusy(false); }
   }
 
   function addEarning(event: FormEvent<HTMLFormElement>) {
@@ -245,8 +252,9 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
         className={section === name ? '' : 'secondary'} aria-pressed={section === name} onClick={() => { setSection(name); setFinanceScreen('register'); }}>
         {{ earnings: 'Ganancias', receipts: 'Cobros', expenses: 'Gastos', fuel: 'Combustible' }[name]}</button>)}
     </nav>
+    {loadError && <LoadError busy={retrying} onRetry={() => { setRetrying(true); void refresh().catch(() => setLoadError(true)).finally(() => setRetrying(false)); }} />}
     {message && <AppToast message={message} setMessage={setMessage} />}
-    {!loaded ? <p>Cargando movimientos…</p> : section === 'earnings' ? <>
+    {!loaded ? (!loadError && <LoadingState />) : section === 'earnings' ? <>
       <h2>Ganancias de plataforma</h2>
       {registerHistoryTabs}
       {financeScreen === 'register' && <>
@@ -435,8 +443,8 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
       {recurring.length > 0 && <ul className="courier-list">{recurring.map((item) => { const due = nextDue(item, expenses);
         return <li key={item.id}><strong>{item.description} · {asMoney(item.amount)}</strong>
           <p>{item.cadence === 'weekly' ? 'Semanal' : 'Mensual'} · Próxima fecha {due} · {item.active ? 'Activa' : 'Archivada'}</p>
-          {item.active && <button type="button" disabled={busy} onClick={() => {
-            if (!window.confirm(`¿Registrar el pago de ${item.description} por ${asMoney(item.amount)}?`)) return;
+          {item.active && <button type="button" disabled={busy} onClick={async () => {
+            if (!await confirmAction(`¿Registrar el pago de ${item.description} por ${asMoney(item.amount)}?`)) return;
             void act(async () => { const { error } = await client.from('courier_expenses').insert({ user_id: userId,
               category_id: item.category_id, recurring_id: item.id, due_date: due, occurred_at: paidDate(due),
               description: item.description, amount: item.amount,
@@ -464,7 +472,7 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
             paid_with_ruc: data.get('paid_with_ruc') === 'on', notes: String(data.get('notes') ?? ''),
           }).eq('id', item.id); if (error) throw error;
         }, 'Gasto actualizado.')} />
-        <button className="text-button" disabled={busy} onClick={() => { if (!window.confirm('¿Eliminar este gasto?')) return;
+        <button className="text-button" disabled={busy} onClick={async () => { if (!await confirmAction('¿Eliminar este gasto?')) return;
           void act(async () => { const { error } = await client.from('courier_expenses').delete().eq('id', item.id); if (error) throw error; }, 'Gasto eliminado.'); }}>Eliminar</button>
       </li>)}</ul>}
       </>}

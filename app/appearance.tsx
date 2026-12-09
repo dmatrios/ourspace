@@ -2,6 +2,7 @@
 
 import { defaultCustomPalette, useAppTheme, type AppTheme } from './ui-provider';
 import { AppField, AppInput } from './ui-fields';
+import { contrast } from '../lib/palette';
 
 const choices: { id: AppTheme; name: string; description: string }[] = [
   { id: 'lavender', name: 'Lavanda', description: 'El estilo original de OurSpace' },
@@ -12,6 +13,12 @@ const choices: { id: AppTheme; name: string; description: string }[] = [
 export default function Appearance() {
   const { theme, setTheme, customPalette, setCustomPalette } = useAppTheme();
   const updateColor = (key: keyof typeof customPalette, value: string) => setCustomPalette({ ...customPalette, [key]: value });
+  const warnings = [
+    contrast(customPalette.ink, customPalette.canvas) < 4.5 && 'El texto necesita más contraste con el fondo.',
+    contrast(customPalette.ink, customPalette.surface) < 4.5 && 'El texto necesita más contraste con las tarjetas.',
+    contrast(customPalette.accent, customPalette.surface) < 3 && 'El acento necesita más contraste para identificar controles y foco.',
+    contrast(customPalette.border, customPalette.surface) < 3 && 'Los bordes podrían ser difíciles de distinguir.',
+  ].filter(Boolean);
   return <section className="lav-appearance">
     <div className="lav-page-heading"><h1>Apariencia</h1><p>Elige los colores de tu espacio. Puedes cambiarlos cuando quieras.</p></div>
     <div className="lav-appearance-options" role="group" aria-label="Colores de la aplicación">
@@ -37,6 +44,7 @@ export default function Appearance() {
         <AppField label="Atención"><AppInput type="color" value={customPalette.warning} onChange={(event) => updateColor('warning', event.currentTarget.value)} /></AppField>
         <AppField label="Alerta"><AppInput type="color" value={customPalette.danger} onChange={(event) => updateColor('danger', event.currentTarget.value)} /></AppField>
       </div>
+      {warnings.length > 0 && <div className="notice" role="status"><strong>Revisa la legibilidad de tu paleta</strong><ul>{warnings.map((warning) => <li key={String(warning)}>{warning}</li>)}</ul></div>}
       <div className="lav-custom-palette-actions">
         <button type="button" className="secondary" onClick={() => setCustomPalette(defaultCustomPalette)}>Restablecer mi paleta</button>
       </div>

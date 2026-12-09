@@ -1,0 +1,211 @@
+import { readFile, readdir } from "node:fs/promises";
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { PGlite } from "@electric-sql/pglite";
+const db = new PGlite();
+const a = "00000000-0000-4000-8000-000000000011",
+  b = "00000000-0000-4000-8000-000000000012";
+let platform;
+before(async () => {
+  await db.exec(
+    "\r\n    create role anon;\r\n    create role authenticated;\r\n    create schema auth;\r\n    create table auth.users(id uuid primary key, email text);\r\n    create function auth.uid() returns uuid language sql stable as\r\n      $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;\r\n    grant usage on schema auth to authenticated;\r\n    create schema realtime;\r\n    create table realtime.messages(extension text not null);\r\n    alter table realtime.messages enable row level security;\r\n    grant usage on schema realtime to authenticated;\r\n    grant select, insert on realtime.messages to authenticated;\r\n    create function realtime.topic() returns text language sql stable as\r\n      $$ select current_setting('realtime.topic', true) $$;\r\n    create schema storage;\r\n    create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);\r\n    create table storage.objects(name text, bucket_id text);\r\n    alter table storage.objects enable row level security;\r\n    grant usage on schema storage to authenticated;\r\n    grant select, insert, delete on storage.objects to authenticated;\r\n    create function storage.foldername(path text) returns text[] language sql stable as\r\n      $$ select string_to_array(path, '/') $$;\r\n  ",
+  );
+  for (const file of (await readdir("supabase/migrations"))
+    .filter((f) => f.endsWith(".sql"))
+    .sort())
+    await db.exec(await readFile("supabase/migrations/" + file, "utf8"));
+  await db.query("insert into auth.users values ($1,$2),($3,$4)", [
+    a,
+    "audit-a@example.test",
+    b,
+    "audit-b@example.test",
+  ]);
+  await as(
+    a,
+    "insert into courier_accounts(user_id,enabled) values ($1,true)",
+    [a],
+  );
+  platform = await value(
+    a,
+    "select id from courier_platforms where name='PedidosYa'",
+  );
+});
+after(() => db.close());
+async function as(id, sql, p = []) {
+  return db.transaction(async (tx) => {
+    await tx.exec("set local role authenticated");
+    await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [id]);
+    return (await tx.query(sql, p)).rows;
+  });
+}
+async function value(id, sql, p = []) {
+  return Object.values((await as(id, sql, p))[0] ?? {})[0];
+}
+test("turno previsto no cuenta como trabajo, es privado e iniciar dos veces mantiene una sola jornada", async () => {
+  const plan = await value(
+    a,
+    "insert into courier_shift_plans(user_id,platform_id,scheduled_start_at,scheduled_end_at) values ($1,$2,'2026-11-01T18:00:00-05:00','2026-11-01T22:00:00-05:00') returning id",
+    [a, platform],
+  );
+  assert.equal(await value(a, "select count(*) from courier_shifts"), 0);
+  assert.deepEqual(await as(b, "select * from courier_shift_plans"), []);
+  const shift = await value(
+    a,
+    "select id from courier_start_planned_shift($1)",
+    [plan],
+  );
+  assert.equal(
+    await value(a, "select id from courier_start_planned_shift($1)", [plan]),
+    shift,
+  );
+  assert.equal(await value(a, "select count(*) from courier_shifts"), 1);
+  assert.notEqual(
+    new Date(
+      await value(a, "select started_at from courier_shifts where id=$1", [
+        shift,
+      ]),
+    ).getTime(),
+    new Date("2026-11-01T23:00:00Z").getTime(),
+  );
+  await assert.rejects(as(b, "select courier_start_planned_shift($1)", [plan]));
+});
+test("confirmar monto reemplaza el anterior, audita cambios y mantiene privacidad", async () => {
+  const id = await value(
+    a,
+    "select id from courier_confirm_daily_earning($1,'2026-11-01',90)",
+    [platform],
+  );
+  assert.equal(
+    await value(
+      a,
+      "select id from courier_confirm_daily_earning($1,'2026-11-01',95)",
+      [platform],
+    ),
+    id,
+  );
+  assert.equal(
+    await value(a, "select count(*) from courier_daily_confirmations"),
+    1,
+  );
+  assert.equal(
+    Number(
+      await value(
+        a,
+        "select confirmed_amount from courier_daily_confirmations",
+      ),
+    ),
+    95,
+  );
+  assert.equal(
+    await value(a, "select count(*) from courier_daily_confirmation_history"),
+    2,
+  );
+  assert.deepEqual(
+    await as(b, "select * from courier_daily_confirmations"),
+    [],
+  );
+});
+test("categoría personal archivada preserva registros y no se usa en movimientos nuevos", async () => {
+  const cat = await value(
+    a,
+    "insert into expense_categories(owner_id,entry_kind,name) values ($1,'expense','Auditoria') returning id",
+    [a],
+  );
+  assert.deepEqual(await as(b, "select * from expense_categories"), []);
+  const insert =
+    "insert into expenses(owner_id,paid_by,occurred_on,amount,category,description,entry_kind) values ($1,$1,'2026-11-01',5,$2,'Prueba aislada','expense')";
+  await as(a, insert, [a, "custom:" + cat]);
+  await as(a, "update expense_categories set active=false where id=$1", [cat]);
+  assert.equal(await value(a, "select count(*) from expenses"), 1);
+  await assert.rejects(as(a, insert, [a, "custom:" + cat]));
+});
+test("importación repetida no duplica el balance y otra cuenta no puede leerlo", async () => {
+  const fp = "a".repeat(64);
+  await as(
+    a,
+    "select courier_import_balance_screenshot($1,'2026-11-02',$2,80,false)",
+    [platform, fp],
+  );
+  await assert.rejects(
+    as(
+      a,
+      "select courier_import_balance_screenshot($1,'2026-11-02',$2,80,false)",
+      [platform, fp],
+    ),
+  );
+  assert.deepEqual(
+    await as(b, "select * from courier_weekly_balance_snapshots"),
+    [],
+  );
+});
+
+test("ambos integrantes administran categorías compartidas sin acceder a las personales", async () => {
+  const code = await value(a, "select issue_invitation()");
+  assert.equal(await value(b, "select request_invitation($1)", [code]), true);
+  assert.equal(
+    await value(a, "select approve_partner($1)", ["audit-b@example.test"]),
+    true,
+  );
+  const home = await value(a, "select id from spaces");
+  const cat = await value(
+    a,
+    "insert into expense_categories(owner_id,space_id,entry_kind,name) values ($1,$2,'expense','Hogar prueba') returning id",
+    [a, home],
+  );
+  assert.equal(
+    await value(b, "select name from expense_categories where id=$1", [cat]),
+    "Hogar prueba",
+  );
+  await as(
+    b,
+    "update expense_categories set name='Hogar renombrado' where id=$1",
+    [cat],
+  );
+  assert.equal(
+    await value(a, "select name from expense_categories where id=$1", [cat]),
+    "Hogar renombrado",
+  );
+  await as(
+    b,
+    "insert into expenses(owner_id,space_id,paid_by,occurred_on,amount,category,description,entry_kind) values ($1,$2,$1,'2026-11-01',3,$3,'Compartido de prueba','expense')",
+    [b, home, "custom:" + cat],
+  );
+  const personal = await value(
+    a,
+    "insert into expense_categories(owner_id,entry_kind,name) values ($1,'expense','Privada') returning id",
+    [a],
+  );
+  await assert.rejects(
+    as(
+      b,
+      "insert into expenses(owner_id,paid_by,occurred_on,amount,category,description,entry_kind) values ($1,$1,'2026-11-01',3,$2,'Referencia indebida','expense')",
+      [b, "custom:" + personal],
+    ),
+  );
+});
+
+test("crear tarea con estado y hora desde el formulario respeta permisos", async () => {
+  const id = await value(
+    a,
+    "insert into tasks(owner_id,space_id,title,priority,status,due_on,due_time,requirements) values ($1,null,'Agenda de prueba','medium','in_progress','2026-11-02','18:25','Materiales') returning id",
+    [a],
+  );
+  assert.equal(
+    await value(a, "select status from tasks where id=$1", [id]),
+    "in_progress",
+  );
+  assert.deepEqual(await as(b, "select * from tasks where id=$1", [id]), []);
+  const second = await value(
+    a,
+    "insert into tasks(owner_id,title,priority,status,due_on,due_time,requirements) values ($1,'Otra tarea del día','high','done','2026-11-02','20:00','') returning id",
+    [a],
+  );
+  assert.ok(second);
+  assert.equal(
+    await value(a, "select count(*) from tasks where due_on='2026-11-02'"),
+    2,
+  );
+  assert.ok(
+    await value(a, "select completed_at from tasks where id=$1", [second]),
+  );
+});

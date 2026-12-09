@@ -3,7 +3,7 @@
 import { Checkbox, FileInput, Input, Select, Table, Textarea, TextInput, type CheckboxProps, type FileInputProps, type TextareaProps, type TextInputProps } from '@mantine/core';
 import type { StatusTone } from './status-badge';
 import { DateInput, DateTimePicker, TimePicker, type DateInputProps } from '@mantine/dates';
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { Children, cloneElement, isValidElement, useId, useEffect, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 
 type AppFieldProps = {
   label: ReactNode;
@@ -24,8 +24,13 @@ export function AppField({ label, htmlFor, description, error, children, classNa
   </div>;
 }
 
-export function AppLabel({ children, ...props }: ComponentProps<'label'>) {
-  return <Input.Label {...props}>{children}</Input.Label>;
+export function AppLabel({ children, htmlFor, className }: ComponentProps<'label'>) {
+  const generated = useId();
+  const parts = Children.toArray(children);
+  const text = parts.filter(part => !isValidElement(part));
+  const controls = parts.filter(isValidElement) as ReactElement<{ id?: string }>[];
+  const id = controls[0]?.props.id ?? htmlFor ?? generated;
+  return <Input.Wrapper id={id} label={text} className={className}>{controls.map((control, index) => cloneElement(control, { key: control.key ?? index, id: index === 0 ? id : control.props.id }))}</Input.Wrapper>;
 }
 
 export function AppInput(props: TextInputProps) {
@@ -71,6 +76,7 @@ export function AppDateInput(props: DateInputProps) {
 }
 
 type AppDateTimeInputProps = {
+  id?: string;
   name?: string;
   value?: string;
   defaultValue?: string;
@@ -78,7 +84,7 @@ type AppDateTimeInputProps = {
   onValueChange?: (value: string) => void;
 };
 
-export function AppDateTimeInput({ name, value, defaultValue = '', required, onValueChange }: AppDateTimeInputProps) {
+export function AppDateTimeInput({ id, name, value, defaultValue = '', required, onValueChange }: AppDateTimeInputProps) {
   const [internal, setInternal] = useState(defaultValue);
   const container = useRef<HTMLDivElement>(null);
   const current = value ?? internal;
@@ -89,7 +95,7 @@ export function AppDateTimeInput({ name, value, defaultValue = '', required, onV
     return () => form?.removeEventListener('reset', reset);
   }, [defaultValue]);
   return <div ref={container} className="app-date-time">
-    <DateTimePicker value={current ? current.replace('T', ' ') : null} onChange={(next) => {
+    <DateTimePicker id={id} value={current ? current.replace('T', ' ') : null} onChange={(next) => {
       const normalized = next ? next.slice(0, 16).replace(' ', 'T') : '';
       setInternal(normalized);
       onValueChange?.(normalized);
@@ -114,10 +120,16 @@ export function AppTimeInput({ label, name, value, defaultValue = '', onChange, 
   return <TimePicker label={label} name={name} value={value} defaultValue={defaultValue} onChange={onChange}
     clearable={clearable} disabled={disabled} required={required} withDropdown format="24h" minutesStep={5}
     hoursInputLabel="Hora" minutesInputLabel="Minutos" hoursPlaceholder="--" minutesPlaceholder="--"
-    maxDropdownContentHeight={180} popoverProps={{ position: 'bottom-start', width: 288, withinPortal: true,
+    maxDropdownContentHeight={180} styles={{
+      input: { minHeight: 'var(--os-control-height)', borderRadius: 'var(--os-control-radius)', border: '1px solid var(--os-border)', background: 'var(--os-surface)', display:'flex', alignItems:'center', padding:'.4rem .75rem' },
+      fieldsRoot: { display:'flex', alignItems:'center', width:'100%' }, fieldsGroup: { display:'flex', alignItems:'center', gap:'.2rem' },
+      field: { width:'2.6ch', minWidth:'2.6ch', height:'1.8rem', padding:0, border:0, borderRadius:0, background:'transparent', color:'var(--os-ink)', textAlign:'center' },
+      dropdown: { padding:'.65rem', borderRadius:'var(--os-control-radius)', border:'1px solid var(--os-border)', background:'var(--os-surface)', color:'var(--os-ink)', maxWidth:'calc(100vw - 2rem)' },
+      controlsList: { alignItems:'stretch' }, control: { width:'100%', minHeight:44, borderRadius:9, textAlign:'center' },
+    }} popoverProps={{ position: 'bottom-start', width: 288, withinPortal: true,
       middlewares: { flip: true, shift: true } }} classNames={{ dropdown: 'app-time-dropdown',
       controlsListGroup: 'app-time-wheels', scrollarea: 'app-time-wheel', controlsList: 'app-time-wheel-list',
-      control: 'app-time-option', field: 'app-time-segment' }} />;
+      control: 'app-time-option', field: 'app-time-segment', fieldsRoot: 'app-time-fields-root', fieldsGroup: 'app-time-fields-group', input: 'app-time-input' }} />;
 }
 
 export function AppTable({ children, ...props }: ComponentProps<typeof Table> & { children: ReactNode }) {

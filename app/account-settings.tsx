@@ -1,4 +1,5 @@
 'use client';
+import { confirmAction } from './confirm-action';
 
 import { AppInput, AppLabel } from './ui-fields';
 import AppToast from './app-toast';
@@ -25,7 +26,7 @@ export default function AccountSettings({ client, email }: { client: Client; ema
   }
 
   async function deleteAccount() {
-    if (confirmDelete !== 'BORRAR' || !window.confirm('¿Eliminar definitivamente tu cuenta y tus datos personales?')) return;
+    if (confirmDelete !== 'BORRAR' || !await confirmAction('¿Eliminar definitivamente tu cuenta y tus datos personales?')) return;
     setBusy(true); setMessage('');
     const { data, error } = await client.rpc('delete_own_account');
     if (error) setMessage('No se pudo eliminar la cuenta. Inténtalo de nuevo.');

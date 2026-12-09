@@ -1,4 +1,6 @@
 'use client';
+import { LoadingState, LoadError } from './load-state';
+import { confirmAction } from './confirm-action';
 
 import { AppFileInput, AppInput, AppLabel, AppTable, AppSelect } from './ui-fields';
 
@@ -6,8 +8,9 @@ import AppToast from './app-toast';
 import StatusBadge from './status-badge';
 
 import Image from 'next/image';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
+import { readPages } from '../lib/supabase-pages';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
 type Craving = { id: string; title: string; kind: 'food' | 'dessert'; urgency: 'low' | 'normal' | 'high'; note: string; tried: boolean; created_at: string };
@@ -23,28 +26,35 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
   const [kind, setKind] = useState('food');
   const [urgency, setUrgency] = useState('normal');
   const [busy, setBusy] = useState(false);
+  const photoCache = useRef(new Map<string, {url:string;expires:number}>());
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [message, setMessage] = useState('');
   const [screen, setScreen] = useState<'list' | 'new'>(startNew ? 'new' : 'list');
   const refresh = useCallback(async () => {
-    if (!spaceId) { setLoaded(true); return; }
+    if (!spaceId) { setLoaded(true); setLoadError(false); return; }
     const [a, b] = await Promise.all([
-      client.from('cravings').select('id,title,kind,urgency,note,tried,created_at').eq('space_id', spaceId).order('created_at', { ascending: false }),
-      client.from('wish_items').select('id,title,product_url,photo_path,bought,created_at').eq('space_id', spaceId).order('created_at', { ascending: false }),
+      readPages<Craving>((from,to)=>client.from('cravings').select('id,title,kind,urgency,note,tried,created_at',{count:'exact'}).eq('space_id',spaceId).order('created_at',{ascending:false}).order('id').range(from,to)).then(data=>({data,error:null})),
+      readPages<Wish>((from,to)=>client.from('wish_items').select('id,title,product_url,photo_path,bought,created_at',{count:'exact'}).eq('space_id',spaceId).order('created_at',{ascending:false}).order('id').range(from,to)).then(data=>({data,error:null})),
     ]);
     if (a.error || b.error) throw a.error ?? b.error;
     const nextWishes = (b.data ?? []) as Wish[];
     const signed = await Promise.all(nextWishes.filter((item) => item.photo_path).map(async (item) => {
-      const { data } = await client.storage.from('wishlist-photos').createSignedUrl(item.photo_path!, 3600);
+      const path=item.photo_path!; const cached=photoCache.current.get(path);
+      if(cached && cached.expires>Date.now())return [item.id,cached.url] as const;
+      const { data, error } = await client.storage.from('wishlist-photos').createSignedUrl(path, 3600);
+      if(error) return [item.id,''] as const;
+      if(data?.signedUrl)photoCache.current.set(path,{url:data.signedUrl,expires:Date.now()+3300000});
       return [item.id, data?.signedUrl ?? ''] as const;
     }));
     setCravings(((a.data ?? []) as Craving[]).sort((left, right) => Number(left.tried) - Number(right.tried)
       || ({ high: 0, normal: 1, low: 2 }[left.urgency] ?? 1) - ({ high: 0, normal: 1, low: 2 }[right.urgency] ?? 1)
       || right.created_at.localeCompare(left.created_at))); setWishes(nextWishes);
-    setPhotos(Object.fromEntries(signed)); setLoaded(true);
+    setPhotos(Object.fromEntries(signed)); setLoaded(true); setLoadError(false);
   }, [client, spaceId]);
   useEffect(() => {
-    const timer = window.setTimeout(() => { void refresh().catch(() => { setLoaded(true); setMessage('No se pudieron cargar las listas. Comprueba la conexión o la migración.'); }); }, 0);
+    const timer = window.setTimeout(() => { void refresh().catch(() => { setLoadError(true); setMessage('No se pudieron cargar las listas. Comprueba tu conexión e inténtalo nuevamente.'); }); }, 0);
     return () => window.clearTimeout(timer);
   }, [refresh]);
 
@@ -99,6 +109,7 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
       <button type="button" className="secondary" aria-current={view === 'cravings' ? 'page' : undefined} onClick={() => onViewChange('cravings')}>Antojos</button>
       <button type="button" className="secondary" aria-current={view === 'wishes' ? 'page' : undefined} onClick={() => onViewChange('wishes')}>Wishlist</button>
     </nav>
+    {loadError && <LoadError busy={retrying} onRetry={() => { setRetrying(true); void refresh().catch(() => setLoadError(true)).finally(() => setRetrying(false)); }} />}
     {message && <AppToast message={message} setMessage={setMessage} />}
     {!canEdit || !spaceId ? <p>Cuando tengan una casa compartida podrán guardar estas listas juntos.</p> : <>
     <nav className="section-tabs" aria-label={view === 'cravings' ? 'Pantallas de antojos' : 'Pantallas de wishlist'}>
@@ -120,7 +131,7 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
       </>}
       {screen === 'list' && <>
       <h2>Lista de antojos</h2>
-      {!loaded ? <p>Cargando…</p> : cravings.length === 0 ? <div className="empty-state"><p>Aún no tienen antojos.</p>
+      {!loaded ? (!loadError && <LoadingState />) : cravings.length === 0 ? <div className="empty-state"><p>Aún no tienen antojos.</p>
         <button type="button" onClick={() => setScreen('new')}>Añadir el primero</button></div>
         : <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Antojo</th><th>Tipo</th><th>Urgencia</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
           {cravings.map((item) => <tr key={item.id}><td data-label="Antojo"><strong>{item.title}</strong><small>{item.note}</small></td>
@@ -128,7 +139,7 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
               <button type="button" className="text-button" disabled={busy} onClick={() => void act(async () => {
                 const { error } = await client.from('cravings').update({ tried: !item.tried }).eq('id', item.id); if (error) throw error;
               }, item.tried ? 'Vuelve a pendientes.' : 'Marcado como probado.')}>{item.tried ? 'Reabrir' : 'Probado'}</button>
-              <button type="button" className="text-button" disabled={busy} onClick={() => { if (!window.confirm('¿Quitar este antojo?')) return;
+              <button type="button" className="text-button" disabled={busy} onClick={async () => { if (!await confirmAction('¿Quitar este antojo?')) return;
                 void act(async () => { const { error } = await client.from('cravings').delete().eq('id', item.id); if (error) throw error; }, 'Antojo retirado.');
               }}>Quitar</button></td></tr>)}
         </tbody></AppTable></div>}
@@ -147,7 +158,7 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
       </>}
       {screen === 'list' && <>
       <h2>Wishlist de los dos</h2>
-      {!loaded ? <p>Cargando…</p> : wishes.length === 0 ? <div className="empty-state"><p>Aún no hay deseos guardados.</p>
+      {!loaded ? (!loadError && <LoadingState />) : wishes.length === 0 ? <div className="empty-state"><p>Aún no hay deseos guardados.</p>
         <button type="button" onClick={() => setScreen('new')}>Añadir el primero</button></div>
         : <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Foto</th><th>Deseo</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
           {wishes.map((item) => <tr key={item.id}><td data-label="Foto">{photos[item.id] ? <Image src={photos[item.id]} width={76} height={76} unoptimized alt={`Foto de ${item.title}`} /> : '—'}</td>
@@ -156,7 +167,7 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
               <button type="button" className="text-button" disabled={busy} onClick={() => void act(async () => {
                 const { error } = await client.from('wish_items').update({ bought: !item.bought }).eq('id', item.id); if (error) throw error;
               }, item.bought ? 'Vuelve a pendientes.' : 'Marcado como comprado.')}>{item.bought ? 'Reabrir' : 'Comprado'}</button>
-              <button type="button" className="text-button" disabled={busy} onClick={() => { if (!window.confirm('¿Quitar este deseo?')) return;
+              <button type="button" className="text-button" disabled={busy} onClick={async () => { if (!await confirmAction('¿Quitar este deseo?')) return;
                 void act(async () => { const { error } = await client.from('wish_items').delete().eq('id', item.id); if (error) throw error;
                   if (item.photo_path) await client.storage.from('wishlist-photos').remove([item.photo_path]);
                 }, 'Deseo retirado.');

@@ -1,4 +1,6 @@
 'use client';
+import { LoadingState, LoadError } from './load-state';
+import { confirmAction } from './confirm-action';
 
 import { AppDateInput, AppInput, AppLabel, AppTextarea, AppTimeInput, AppSelect, type AppSelectOption } from './ui-fields';
 
@@ -6,7 +8,7 @@ import AppToast from './app-toast';
 import StatusBadge, { type StatusTone } from './status-badge';
 
 import type { Session } from '@supabase/supabase-js';
-import { Menu } from '@mantine/core';
+import { Menu, Modal } from '@mantine/core';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -15,6 +17,7 @@ import CoupleOnboarding, { type CoupleOnboardingData } from './couple-onboarding
 import CoupleChat from './couple-chat';
 import type { DashboardQuickAction } from './home-dashboard';
 import LavenderHome from './lavender-home';
+import TaskDayAgenda from './task-day-agenda';
 import { CoupleHub, MoreHub, WorkMovementsHub } from './lavender-hubs';
 import Appearance from './appearance';
 import { LavenderBrand, LavenderIcon, LavenderTabBar, type MainTab } from './lavender-ui';
@@ -25,21 +28,22 @@ import InvitationActions from './invitation-actions';
 import MissYou from './miss-you';
 import SharedGoals, { overallGoalPercent, type SharedGoal } from './shared-goals';
 import { connect } from '../lib/supabase';
+import { readPages } from '../lib/supabase-pages';
 import { defaultRoomStyle, roomPalettes, type RoomPalette, type RoomStyle } from '../lib/room-style';
 
-const Room = dynamic(() => import('./room'), { ssr: false, loading: () => <div className="room-fallback">Cargando habitación…</div> });
-const Expenses = dynamic(() => import('./expenses'), { ssr: false, loading: () => <p>Cargando gastos…</p> });
-const CycleCalendar = dynamic(() => import('./cycle-calendar'), { ssr: false, loading: () => <p>Cargando calendario…</p> });
-const CoupleLists = dynamic(() => import('./couple-lists'), { ssr: false, loading: () => <p>Cargando listas…</p> });
-const Reminders = dynamic(() => import('./reminders'), { ssr: false, loading: () => <p>Cargando recordatorios…</p> });
-const CourierWork = dynamic(() => import('./courier-work'), { ssr: false, loading: () => <p>Cargando trabajo…</p> });
-const AccountSettings = dynamic(() => import('./account-settings'), { ssr: false, loading: () => <p>Cargando cuenta…</p> });
+const Room = dynamic(() => import('./room'), { ssr: false, loading: () => <LoadingState label="Cargando habitación…" /> });
+const Expenses = dynamic(() => import('./expenses'), { ssr: false, loading: () => <LoadingState /> });
+const CycleCalendar = dynamic(() => import('./cycle-calendar'), { ssr: false, loading: () => <LoadingState /> });
+const CoupleLists = dynamic(() => import('./couple-lists'), { ssr: false, loading: () => <LoadingState /> });
+const Reminders = dynamic(() => import('./reminders'), { ssr: false, loading: () => <LoadingState /> });
+const CourierWork = dynamic(() => import('./courier-work'), { ssr: false, loading: () => <LoadingState /> });
+const AccountSettings = dynamic(() => import('./account-settings'), { ssr: false, loading: () => <LoadingState /> });
 
 type Client = NonNullable<ReturnType<typeof connect>>;
 type Space = { id: string; owner_id: string; state: 'waiting' | 'paired' | 'separated' | 'retained' };
 type TaskPriority = 'high' | 'medium' | 'low';
 type TaskStatus = 'pending' | 'in_progress' | 'done';
-type TaskView = 'backlog' | 'today' | 'tomorrow' | 'date' | 'history';
+type TaskView = 'backlog' | 'today' | 'tomorrow' | 'date' | 'history' | 'calendar';
 type WorkspaceTab = MainTab | 'home' | 'story' | 'avatar' | 'decor' | 'tasks' | 'taskNew' | 'calendar'
   | 'goals' | 'chat' | 'expenses' | 'courier' | 'courierAgenda' | 'cycle' | 'lists' | 'wishes' | 'reminders' | 'account' | 'appearance';
 const navigationGroups: { label: string; items: { tab: WorkspaceTab; label: string }[] }[] = [
@@ -151,7 +155,7 @@ export default function SpaceApp() {
         const emailDeliveryBlocked = register && /email[_ ]address[_ ]not[_ ]authorized/.test(authError);
         const emailRateLimited = register && /over_email_send_rate_limit|email rate limit exceeded/.test(authError);
         setMessage(emailDeliveryBlocked
-          ? 'Supabase no pudo enviar la confirmación a este correo. Configura SMTP para enviar correos externos.'
+          ? 'No pudimos enviar el correo de confirmación. Inténtalo más tarde.'
           : emailRateLimited
             ? 'Se alcanzó el límite temporal de correos de confirmación. Inténtalo más tarde.'
             : register ? 'No se pudo crear la cuenta. Revisa el correo y que la contraseña cumpla los requisitos.' : 'No se pudo iniciar sesión. Revisa tu correo y contraseña.');
@@ -218,7 +222,7 @@ export default function SpaceApp() {
             </form>
           </section>
         ) : session ? (
-          <GoogleCalendarAuthProvider>
+          <GoogleCalendarAuthProvider key={session.user.id}>
             <Workspace key={session.user.id} client={client} userId={session.user.id} email={session.user.email ?? ''} />
           </GoogleCalendarAuthProvider>
         ) : forgotPassword ? (
@@ -307,6 +311,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   const [message, setMessage] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [readError, setReadError] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [onboardingError, setOnboardingError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [exported, setExported] = useState(false);
@@ -364,7 +369,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     const current = ++generation.current;
     const [home, list, request] = await Promise.all([
       client.from('spaces').select('id,owner_id,state').maybeSingle(),
-      client.from('tasks').select('id,space_id,title,completed,status,priority,due_on,due_time,requirements,created_at,completed_at'),
+      readPages<Task>((from, to) => client.from('tasks').select('id,space_id,title,completed,status,priority,due_on,due_time,requirements,created_at,completed_at', { count: 'exact' }).order('id').range(from, to)).then(data => ({ data, error: null })),
       client.rpc('pending_partner'),
     ]);
     if (current !== generation.current) return;
@@ -393,7 +398,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     setSpace(home.data);
     setOnboarding(introduction && !introduction.error ? introduction.data : null);
     setRoomStyle(style && !style.error ? style.data ?? defaultRoomStyle : null);
-    setGoals(goalsResult && !goalsResult.error ? goalsResult.data as SharedGoal[] : []);
+    if (!goalsResult?.error) setGoals(goalsResult ? goalsResult.data as SharedGoal[] : []);
     setGoalReadError(Boolean(goalsResult?.error));
     setTasks(list.data.filter((item) => item.space_id === null || item.space_id === home.data?.id));
     setPending(request.data);
@@ -407,7 +412,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     update();
     const avatarTimer = window.setTimeout(() => { void refreshAvatar().catch(() => setAvatarReadError(true)); }, 0);
     window.addEventListener('focus', update);
-    const timer = window.setInterval(() => { if (!document.hidden) update(); }, 5000);
+    const timer = window.setInterval(() => { if (!document.hidden) update(); }, 30000);
     return () => {
       invalidate();
       window.clearTimeout(avatarTimer);
@@ -446,16 +451,19 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     const form = event.currentTarget;
     const data = new FormData(form);
     const title = String(data.get('title')).trim();
-    if (!title) { setMessage('Escribe un título para la tarea.'); return; }
+    if (!title || title.length > 160) { setMessage('Escribe un título de entre 1 y 160 caracteres.'); return; }
+    if (newTaskDue && !/^\d{4}-\d{2}-\d{2}$/.test(newTaskDue)) { setMessage('Revisa la fecha de la tarea.'); return; }
+    if (newTaskDue && newTaskTime && !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(newTaskTime)) { setMessage('Completa una hora válida o déjala vacía.'); return; }
+    if (taskScope === 'home' && !canEditHome) { setMessage('Elige Personal o vuelve a vincular tu espacio para agendar en pareja.'); return; }
     const dueOn = newTaskDue;
     const requirements = String(data.get('requirements') ?? '').trim();
     void act(async () => {
       const { error } = await client.from('tasks').insert({
-        title, owner_id: userId, space_id: taskScope === 'home' ? space?.id : null,
+        title, owner_id: userId, space_id: taskScope === 'home' && canEditHome ? space?.id : null,
         priority: newTaskPriority, status: newTaskStatus, due_on: dueOn || null,
         due_time: dueOn ? newTaskTime || null : null, requirements: requirements || null,
       });
-      if (error) throw error;
+      if (error) { if (error.code === '42501') { setMessage('No se pudo guardar la tarea porque este acceso todavía no está habilitado. Tu formulario se conserva para volver a intentarlo.'); return; } throw error; }
       setNewTaskTime(''); setNewTaskPriority('medium'); setNewTaskStatus('pending');
       setTaskView(!dueOn ? 'backlog' : dueOn === today ? 'today' : dueOn === tomorrow ? 'tomorrow' : 'date');
       if (dueOn && dueOn !== today && dueOn !== tomorrow) setSelectedDate(dueOn);
@@ -612,14 +620,14 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         </nav>
       </div>
       {message && <AppToast message={message} setMessage={setMessage} />}
-      {quickMovementChoice && <div className="movement-choice-backdrop" role="presentation">
-        <section className="movement-choice panel" role="dialog" aria-modal="true" aria-labelledby="movement-choice-title">
+      {quickMovementChoice && <Modal opened onClose={() => setQuickMovementChoice(null)} title="Registrar movimiento" centered returnFocus trapFocus>
+        <section aria-labelledby="movement-choice-title">
           <h2 id="movement-choice-title">¿Dónde quieres registrar {quickMovementChoice.action === 'income' ? 'el ingreso' : 'el gasto'}?</h2>
           <p>{quickMovementChoice.loading ? 'Revisando si tienes una jornada abierta…' : quickMovementChoice.shiftCheckError
             ? 'No pudimos comprobar tu jornada. Si eliges Reparto, revisa el vínculo antes de guardar.' : quickMovementChoice.suggestedShiftId
             ? 'Hay una jornada real abierta. Puedes asociar este movimiento a ella.'
             : 'Elige dónde guardar este movimiento. Los importes de cada espacio se mantienen separados.'}</p>
-          {quickMovementChoice.loading ? <p role="status">Cargando opciones…</p> : <div className="movement-choice-options">
+          {quickMovementChoice.loading ? <LoadingState /> : <div className="movement-choice-options">
             <button type="button" className="secondary" onClick={() => chooseQuickMovement('personal')}>Personal</button>
             {canEditHome && <button type="button" className="secondary" onClick={() => chooseQuickMovement('shared')}>Pareja</button>}
             {quickMovementChoice.workEnabled && <button type="button" onClick={() => chooseQuickMovement('work')}>
@@ -629,14 +637,14 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
           <button type="button" className="text-button" disabled={quickMovementChoice.loading}
             onClick={() => setQuickMovementChoice(null)}>Cancelar</button>
         </section>
-      </div>}
-      {readError && <p role="status" className="notice">No se pudieron actualizar los datos. Comprueba tu conexión.</p>}
-      {avatarReadError && <p role="status" className="notice">No se pudo cargar la personalización del avatar. Comprueba si está aplicada la migración de avatares.</p>}
+      </Modal>}
+      {readError && <LoadError busy={retrying} onRetry={() => { setRetrying(true); void refresh().catch(() => setReadError(true)).finally(() => setRetrying(false)); }} />}
+      {avatarReadError && <p role="status" className="notice">No se pudo cargar la personalización del avatar. Puedes reintentar al volver a abrir esta pantalla.</p>}
       <Reminders key={quickAction === 'reminder' ? 'quick-new' : 'normal'} client={client} userId={userId}
         visible={tab === 'reminders'} quickNew={quickAction === 'reminder'} />
       {tab === 'account' ? <AccountSettings client={client} email={email} />
         : tab === 'reminders' || tab === 'calendar' ? null
-        : !loaded || readError ? (!readError && <p role="status">Cargando tu espacio…</p>) : tab === 'overview' ? (
+        : !loaded ? (!readError && <LoadingState />) : tab === 'overview' ? (
         <LavenderHome client={client} userId={userId} tasks={todayTasks} taskCount={todayCount} busy={busy}
           onNavigate={(destination) => navigate(destination as WorkspaceTab)} onTask={(id) => {
             const task = tasks.find((item) => item.id === id);
@@ -706,8 +714,8 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
                   ))}
                 </fieldset></section>
               )}
-              {tab === 'home' && space.state === 'paired' && <button className="text-button" disabled={busy} onClick={() => {
-                if (!window.confirm('¿Quieres desvincularte? Perderás acceso a la casa y sus tareas compartidas.')) return;
+              {tab === 'home' && space.state === 'paired' && <button className="text-button" disabled={busy} onClick={async () => {
+                if (!await confirmAction('¿Quieres desvincularte? Perderás acceso a la casa y sus tareas compartidas.')) return;
                 void act(async () => {
                   const { data, error } = await client.rpc('leave_space');
                   if (error || !data) throw error ?? new Error('Space changed');
@@ -743,8 +751,8 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
                     setTimeout(() => URL.revokeObjectURL(url), 1000);
                     setExported(true);
                   })}>Descargar copia</button>
-                  {exported && <button className="danger" disabled={busy} onClick={() => {
-                    if (!window.confirm('Confirma que guardaste la copia. ¿Eliminar la casa y sus tareas compartidas de forma permanente?')) return;
+                  {exported && <button className="danger" disabled={busy} onClick={async () => {
+                    if (!await confirmAction('Confirma que guardaste la copia. ¿Eliminar la casa y sus tareas compartidas de forma permanente?')) return;
                     void act(async () => {
                       const { data: photos, error: photoError } = await client.from('wish_items').select('photo_path').eq('space_id', space.id);
                       if (photoError) throw photoError;
@@ -777,14 +785,14 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
                     const { data, error } = await client.rpc('approve_partner', { expected_email: pending });
                     if (error || !data) throw error ?? new Error('Request changed');
                   })}>Aceptar a {pending}</button>}
-                  <button className={pending ? 'secondary' : undefined} disabled={busy} onClick={() => {
-                    if (pending && !window.confirm('Generar otro código cancelará la solicitud pendiente. ¿Continuar?')) return;
+                  <button className={pending ? 'secondary' : undefined} disabled={busy} onClick={async () => {
+                    if (pending && !await confirmAction('Generar otro código cancelará la solicitud pendiente. ¿Continuar?')) return;
                     void act(async () => {
                       const { data, error } = await client.rpc('issue_invitation');
                       if (error) throw error;
                       if (typeof data !== 'string' || !/^\d{6}$/.test(data)) {
                         setInvite('');
-                        setMessage('La base de datos aún genera códigos antiguos. Aplica la migración pendiente para habilitar códigos de 6 dígitos.');
+                        setMessage('No pudimos preparar un código válido. Inténtalo nuevamente más tarde.');
                         return;
                       }
                       setInvite(data);
@@ -842,6 +850,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
             <button type="button" className="secondary" aria-pressed={taskView === 'tomorrow'} onClick={() => { setTaskView('tomorrow'); setNewTaskDue(tomorrow); }}>Mañana <span aria-hidden="true">{tomorrowCount}</span></button>
             <button type="button" className="secondary" aria-pressed={taskView === 'backlog'} onClick={() => { setTaskView('backlog'); setNewTaskDue(''); }}>Todas</button>
             <button type="button" className="secondary" aria-pressed={taskView === 'date'} onClick={() => { setTaskView('date'); setNewTaskDue(selectedDate); }}>Fecha</button>
+            <button type="button" className="secondary" aria-pressed={taskView === 'calendar'} onClick={() => setTaskView('calendar')}>Agenda por día</button>
             <button type="button" className="secondary" aria-pressed={taskView === 'history'} onClick={() => setTaskView('history')}>Historial</button>
           </nav>
           {taskView === 'date' && <AppLabel className="task-date-picker">Ver tareas del día
@@ -883,7 +892,8 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
             </section>
             <div className="task-plan-actions"><button disabled={busy}>Guardar tarea</button></div>
           </form>}
-          {tab === 'tasks' && !selectedTask && <>
+          {tab === 'tasks' && !selectedTask && taskView === 'calendar' && <TaskDayAgenda tasks={tasks.filter(task => taskScopeFilter !== 'shared' || task.space_id === space?.id)} day={selectedDate} onDay={setSelectedDate} onOpen={id => { const task=tasks.find(item=>item.id===id); if(task){setSelectedTaskId(id);setEditingTaskPriority(task.priority);window.scrollTo({top:0,behavior:'auto'});} }} onCreate={day => { setNewTaskDue(day); setTaskScope(taskScopeFilter === 'shared' ? 'home' : 'personal'); navigate('taskNew'); }} />}
+          {tab === 'tasks' && !selectedTask && taskView !== 'calendar' && <>
             <div className="task-list-heading"><h2>{taskView === 'today' ? 'Para hoy' : taskView === 'tomorrow' ? 'Para mañana'
               : taskView === 'date' ? `Para ${selectedDateLabel}` : taskView === 'history' ? 'Historial de tareas' : 'Todas las tareas'}</h2>
               <span>{visibleTasks.length} {visibleTasks.length === 1 ? 'tarea' : 'tareas'}</span></div>
@@ -941,8 +951,8 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
               <button disabled={busy || (selectedTask.space_id !== null && !canEditHome)}>Guardar cambios</button>
             </form>
             <button type="button" className="text-button task-delete" disabled={busy || (selectedTask.space_id !== null && !canEditHome)}
-              onClick={() => {
-                if (!window.confirm(`¿Eliminar «${selectedTask.title}»?`)) return;
+              onClick={async () => {
+                if (!await confirmAction(`¿Eliminar «${selectedTask.title}»?`)) return;
                 void act(async () => {
                   const { data, error } = await client.from('tasks').delete().eq('id', selectedTask.id).select('id').maybeSingle();
                   if (error || !data) throw error ?? new Error('Task unavailable');
@@ -968,15 +978,15 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
           forceDailyEarning={workQuickContext?.forceDailyEarning ?? false}
           client={client} userId={userId} paired={space?.state === 'paired'} onRoleChange={refreshAvatar} />
       )}
-      <section className="panel calendar-panel" hidden={tab !== 'calendar' || !loaded || readError}>
+      <section className="panel calendar-panel" hidden={tab !== 'calendar' || !loaded}>
         <h1>Google Calendar</h1>
         <nav className="section-tabs" aria-label="Secciones de tareas">
           <button type="button" className="secondary" onClick={() => navigate('tasks')}>Lista de tareas</button>
           <button type="button" className="secondary" onClick={() => navigate('taskNew')}>+ Nueva tarea</button>
         </nav>
-        <GoogleCalendar userId={userId} tasks={tasks} />
+        <GoogleCalendar userId={userId} tasks={tasks} dataReady={loaded && !readError} active={tab === 'calendar'} />
       </section>
-      {loaded && !readError && <div className="lav-bottom-dock">
+      {<div className="lav-bottom-dock">
         {(tab === 'overview' || tab === 'movements') && <div className="lav-quick-actions">
           <button type="button" onClick={() => openQuickAction('expense')}>− Gasto</button>
           <button type="button" onClick={() => openQuickAction('income')}>+ Ingreso</button>

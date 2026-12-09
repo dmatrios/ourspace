@@ -40,7 +40,7 @@ Después de vincularse, cada integrante puede compartir su nombre, sus intereses
 
 Cualquiera de las dos personas puede abandonar la casa. Conserva sus tareas privadas y pierde acceso a la casa y sus tareas compartidas. Quien permanece puede conservar la casa con su historial o descargar un archivo JSON y confirmar el borrado de la casa y de sus datos compartidos, incluida la bienvenida. La casa conservada queda para uso individual.
 
-La interfaz comprueba los cambios de la otra persona cada cinco segundos mientras la página está visible y también al recuperar el foco. Las operaciones de acceso se autorizan directamente en PostgreSQL.
+La interfaz actualiza los datos periódicamente mientras la página está visible y también al recuperar el foco. El chat mantiene su actualización en vivo y su consulta de respaldo. Las operaciones de acceso se autorizan directamente en PostgreSQL.
 
 ## Gastos
 
@@ -102,3 +102,9 @@ npm run build
 ```
 
 Las pruebas con PostgreSQL embebido (PGlite) usan identidades Auth simuladas. Cubren la expiración y consumo de invitaciones, la aprobación del propietario, el aislamiento de tareas y las dos salidas tras desvincularse. La confirmación por correo y la instalación en Android y iPhone requieren una prueba con Supabase y dispositivos reales.
+
+## Correcciones UX antes de conectar Calendar (09/12/2026)
+
+Ver [correcciones y validación](docs/correcciones-ux-google-2026-12-09.md). `/preview/ui` permite revisar los controles comunes sin consultar ni guardar datos privados. La agenda de tareas por día está en Tareas → Agenda por día; Mi calendario privado mantiene sus datos separados.
+
+Las migraciones `20261209184958_expense_category_management.sql` y `20261209230553_task_insert_status_permission.sql` se aplicaron y verificaron en OurSpace mediante SQL de Management API. No repetirlas: reconciliar el historial de migraciones antes de usar `db push`.

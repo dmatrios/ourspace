@@ -1,4 +1,6 @@
 'use client';
+import { LoadError } from './load-state';
+import { confirmAction } from './confirm-action';
 
 import { AppDateInput, AppInput, AppLabel, AppTextarea, AppSelect, type AppSelectOption } from './ui-fields';
 
@@ -75,20 +77,20 @@ export default function SharedGoals({ client, userId, spaceId, canEdit, goals, o
   return <section className="panel shared-goals lav-child">
     <h1>Metas de los dos</h1>
     {message && <AppToast message={message} setMessage={setMessage} />}
-    {readError && <p role="status" className="notice">No se pudieron cargar las metas. Revisa la conexión y la migración pendiente.</p>}
+    {readError && <LoadError onRetry={() => { void onSaved().catch(() => setMessage('No pudimos actualizar las metas. Inténtalo nuevamente.')); }} />}
     {!canEdit ? <p>Vincúlense para empezar a seguir metas compartidas.</p> : <>
       <nav className="section-tabs" aria-label="Pantallas de metas">
         <button type="button" className="secondary" aria-current={screen === 'list' ? 'page' : undefined} onClick={() => setScreen('list')}>Seguimiento</button>
         <button type="button" className="secondary" aria-current={screen === 'new' ? 'page' : undefined} onClick={() => setScreen('new')}>+ Nueva meta</button>
       </nav>
       {screen === 'list' ? <>
-      <div className="goal-overview">
+      {(!readError || goals.length > 0) && <div className="goal-overview">
         <strong>{overallGoalPercent(goals)}% de avance conjunto</strong>
         <progress value={overallGoalPercent(goals)} max={100} data-tone={overallGoalPercent(goals) === 100 ? 'done' : overallGoalPercent(goals) > 0 ? 'progress' : 'pending'} aria-label="Avance conjunto de metas" />
         <span>{goals.filter((goal) => goalPercent(goal) === 100).length} de {goals.length} metas completadas</span>
-      </div>
+      </div>}
       <h2>Seguimiento</h2>
-      {sorted.length === 0 ? <div className="empty-state"><p>Aún no tienen metas.</p><button type="button" onClick={() => setScreen('new')}>Crear la primera</button></div>
+      {sorted.length === 0 ? readError ? null : <div className="empty-state"><p>Aún no tienen metas.</p><button type="button" onClick={() => setScreen('new')}>Crear la primera</button></div>
         : <ul className="goal-list">{sorted.map((goal) => {
           const percent = goalPercent(goal);
           return <li key={goal.id}>
@@ -119,8 +121,8 @@ export default function SharedGoals({ client, userId, spaceId, canEdit, goals, o
               <AppLabel className="goal-description">Cómo lo harán<AppTextarea name="description" maxLength={500} rows={2} defaultValue={goal.description} /></AppLabel>
               <button disabled={busy}>Guardar cambios</button>
             </form>}
-            <button type="button" className="text-button" disabled={busy} onClick={() => {
-              if (!window.confirm(`¿Eliminar la meta «${goal.title}»?`)) return;
+            <button type="button" className="text-button" disabled={busy} onClick={async () => {
+              if (!await confirmAction(`¿Eliminar la meta «${goal.title}»?`)) return;
               void act(async () => { const { data, error } = await client.from('shared_goals').delete().eq('id', goal.id)
                 .eq('revision', goal.revision).select('id').maybeSingle();
                 if (error) throw error;

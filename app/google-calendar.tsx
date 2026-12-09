@@ -87,9 +87,10 @@ async function syncEvents(token: string, userId: string, tasks: CalendarTask[]):
   return active.size;
 }
 
-export default function GoogleCalendar({ userId, tasks }: { userId: string; tasks: CalendarTask[] }) {
-  const { ready, token, connect, revoke: revokeAccess, expire, error: authError } = useGoogleCalendarAuth();
+export default function GoogleCalendar({ userId, tasks, dataReady = false, active = false }: { userId: string; tasks: CalendarTask[]; dataReady?: boolean; active?: boolean }) {
+  const { ready, token, connect, revoke: revokeAccess, expire, retry, error: authError } = useGoogleCalendarAuth();
   const [syncRequest, setSyncRequest] = useState(0);
+  const [syncEnabled, setSyncEnabled] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [message, setMessage] = useState('');
   const lastSync = useRef('');
@@ -97,7 +98,7 @@ export default function GoogleCalendar({ userId, tasks }: { userId: string; task
     [id, title, due_on, due_time, requirements, completed]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
 
   useEffect(() => {
-    if (!token || syncing) return;
+    if (!token || syncing || !dataReady || !syncEnabled) return;
     const key = `${token}:${fingerprint}:${syncRequest}`;
     if (lastSync.current === key) return;
     setSyncing(true);
@@ -111,7 +112,7 @@ export default function GoogleCalendar({ userId, tasks }: { userId: string; task
       } else setMessage('No se pudieron sincronizar las tareas. Revisa los permisos de Calendar y vuelve a intentar.');
       lastSync.current = key;
     }).finally(() => setSyncing(false));
-  }, [token, syncing, fingerprint, syncRequest, userId, tasks, expire]);
+  }, [token, syncing, fingerprint, syncRequest, userId, tasks, expire, dataReady, syncEnabled]);
 
   async function revoke() {
     try {
@@ -136,21 +137,21 @@ export default function GoogleCalendar({ userId, tasks }: { userId: string; task
     <section className="calendar-connect" aria-labelledby="calendar-connect-title">
       <h2 id="calendar-connect-title">Google Calendar</h2>
       <StatusBadge tone={!clientId ? 'pending' : syncing || !ready ? 'progress' : token ? 'done' : 'paused'}>{!clientId ? 'Pendiente de configurar' : syncing ? 'Sincronizando' : !ready ? 'Conectando' : token ? 'Conectado' : 'Sin conectar'}</StatusBadge>
-      <p>Cada persona conecta su propio calendario. Las tareas pendientes usan su hora límite o, si no tienen, las 9:00 a. m. (Lima), con aviso 30 minutos antes.</p>
+      <p>Las tareas personales y compartidas se copian al calendario principal de la cuenta Google que elijas. Cada persona debe conectar su propia cuenta. La conexión dura esta sesión; al volver a entrar tendrás que reconectarla.</p><p>Cada persona conecta su propio calendario. Las tareas pendientes usan su hora límite o, si no tienen, las 9:00 a. m. (Lima), con aviso 30 minutos antes.</p>
       {!clientId ? <div className="calendar-actions"><p>La sincronización automática aún necesita el cliente OAuth de Google.</p>
         <button type="button" className="secondary" disabled={!tasks.some((task) => !task.completed && task.due_on)} onClick={downloadCalendar}>
           Descargar tareas para Google Calendar (.ics)
         </button></div> : <div className="calendar-actions">
-        {!token ? <button type="button" className="secondary" disabled={!ready} onClick={() => { setMessage(''); connect(); }}>
+        {!token ? <button type="button" className="secondary" disabled={!ready} onClick={() => { setMessage(''); setSyncEnabled(true); connect(); }}>
           {ready ? 'Conectar mi Google Calendar' : 'Preparando Google Calendar…'}
         </button> : <>
-          <button type="button" disabled={syncing} onClick={() => setSyncRequest((value) => value + 1)}>
+          <button type="button" disabled={syncing || !dataReady || !active} onClick={() => { setSyncEnabled(true); setSyncRequest((value) => value + 1); }}>
             {syncing ? 'Sincronizando…' : 'Sincronizar ahora'}
           </button>
           <button type="button" className="secondary" disabled={syncing} onClick={revoke}>Revocar acceso</button>
         </>}
       </div>}
-      {authError && <p className="notice" role="status">{authError}</p>}
+      {authError && <div className="notice" role="alert"><p>{authError}</p><button type="button" className="secondary" onClick={retry}>Reintentar conexión</button></div>}
       {message && <AppToast message={message} setMessage={setMessage} />}
     </section>
   );

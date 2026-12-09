@@ -1,4 +1,6 @@
 'use client';
+import { LoadingState, LoadError } from './load-state';
+import { confirmAction } from './confirm-action';
 
 import { AppCheckbox, AppInput, AppLabel, AppTable, AppTimeInput } from './ui-fields';
 import AppToast from './app-toast';
@@ -25,6 +27,8 @@ export default function Reminders({ client, userId, visible, quickNew = false }:
 }) {
   const [items, setItems] = useState<Reminder[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [screen, setScreen] = useState<'list' | 'new'>(quickNew ? 'new' : 'list');
@@ -36,10 +40,10 @@ export default function Reminders({ client, userId, visible, quickNew = false }:
     const { data, error } = await client.from('personal_reminders').select('id,title,remind_at,weekdays,enabled')
       .eq('owner_id', userId).order('remind_at');
     if (error) throw error;
-    setItems((data ?? []) as Reminder[]); setLoaded(true);
+    setItems((data ?? []) as Reminder[]); setLoaded(true); setLoadError(false);
   }, [client, userId]);
   useEffect(() => {
-    const update = () => { void refresh().catch(() => { setLoaded(true); if (visible) setMessage('No se pudieron cargar los recordatorios. Comprueba la migración o la conexión.'); }); };
+    const update = () => { void refresh().catch(() => { setLoadError(true); if (visible) setMessage('No se pudieron cargar los recordatorios. Comprueba tu conexión e inténtalo nuevamente.'); }); };
     const first = window.setTimeout(update, 0);
     const timer = window.setInterval(update, 60_000);
     return () => { window.clearTimeout(first); window.clearInterval(timer); };
@@ -97,7 +101,8 @@ export default function Reminders({ client, userId, visible, quickNew = false }:
       {typeof Notification !== 'undefined' && Notification.permission === 'default' && <button type="button" className="secondary" onClick={() => {
         void Notification.requestPermission().then((result) => setMessage(result === 'granted' ? 'Avisos del navegador activados.' : 'Los avisos seguirán dentro de la app.'));
       }}>Activar avisos del navegador</button>}
-      {message && <AppToast message={message} setMessage={setMessage} />}
+      {loadError && <LoadError busy={retrying} onRetry={() => { setRetrying(true); void refresh().catch(() => setLoadError(true)).finally(() => setRetrying(false)); }} />}
+    {message && <AppToast message={message} setMessage={setMessage} />}
       {screen === 'list' && <button type="button" className="secondary" disabled={busy || items.some((item) => item.title === 'Duolingo')} onClick={() => void act(async () => {
         const { error } = await client.from('personal_reminders').insert({ owner_id: userId, title: 'Duolingo', remind_at: '20:00', weekdays: [0,1,2,3,4,5,6] });
         if (error) throw error;
@@ -117,7 +122,7 @@ export default function Reminders({ client, userId, visible, quickNew = false }:
       </>}
       {screen === 'list' && <>
       <h2>Mis recordatorios</h2>
-      {!loaded ? <p>Cargando…</p> : items.length === 0 ? <div className="empty-state"><p>Aún no tienes recordatorios.</p>
+      {!loaded ? (!loadError && <LoadingState />) : items.length === 0 ? <div className="empty-state"><p>Aún no tienes recordatorios.</p>
         <button type="button" onClick={() => setScreen('new')}>Crear uno</button></div>
         : <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Recordatorio</th><th>Hora</th><th>Días</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
           {items.map((item) => <tr key={item.id}><td data-label="Recordatorio">{item.title}</td><td data-label="Hora">{item.remind_at.slice(0, 5)}</td>
@@ -128,7 +133,7 @@ export default function Reminders({ client, userId, visible, quickNew = false }:
                 const { error } = await client.from('personal_reminders').update({ enabled: !item.enabled }).eq('id', item.id);
                 if (error) throw error;
               }, item.enabled ? 'Pausado.' : 'Activado.')}>{item.enabled ? 'Pausar' : 'Activar'}</button>
-              <button type="button" className="text-button" disabled={busy} onClick={() => { if (!window.confirm('¿Eliminar este recordatorio?')) return;
+              <button type="button" className="text-button" disabled={busy} onClick={async () => { if (!await confirmAction('¿Eliminar este recordatorio?')) return;
                 void act(async () => { const { error } = await client.from('personal_reminders').delete().eq('id', item.id); if (error) throw error; }, 'Recordatorio eliminado.');
               }}>Eliminar</button></td></tr>)}
         </tbody></AppTable></div>}

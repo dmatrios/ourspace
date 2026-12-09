@@ -1,4 +1,5 @@
 'use client';
+import { LoadingState, LoadError } from './load-state';
 
 import { AppLabel, AppTextarea } from './ui-fields';
 import StatusBadge from './status-badge';
@@ -41,7 +42,7 @@ export default function CoupleChat({ client, userId, spaceId, state, partnerName
 
   useEffect(() => {
     if (!readable) return;
-    const update = () => { void refresh().catch(() => { setLoaded(true); setError('No se pudieron cargar los mensajes. Revisa la conexión.'); }); };
+    const update = () => { void refresh().catch(() => { setError('No se pudieron cargar los mensajes. Revisa la conexión.'); }); };
     const first = window.setTimeout(update, 0);
     const timer = window.setInterval(() => { if (!document.hidden) update(); }, 5000);
     window.addEventListener('focus', update);
@@ -90,8 +91,8 @@ export default function CoupleChat({ client, userId, spaceId, state, partnerName
       <p className="chat-status"><StatusBadge tone={state !== 'paired' ? 'paused' : live === 'live' ? 'done' : live === 'connecting' ? 'progress' : 'pending'}>{state === 'paired' ? live === 'live' ? 'En vivo'
         : 'Reconectando'
         : 'Historial conservado'}</StatusBadge></p>
-      {error && <p role="status" className="notice">{error}</p>}
-      {!loaded ? <p role="status">Cargando conversación…</p> : <>
+      {error && <LoadError onRetry={() => { void refresh().catch(() => setError('No pudimos actualizar la conversación.')); }}>{error}</LoadError>}
+      {!loaded ? (!error && <LoadingState />) : <>
         {messages.length === limit && <button type="button" className="secondary" onClick={() => {
           stickToBottom.current = false; setLimit((current) => current + 100);
         }}>Cargar mensajes anteriores</button>}

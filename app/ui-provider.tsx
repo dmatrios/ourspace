@@ -4,6 +4,8 @@ import { MantineProvider, createTheme } from '@mantine/core';
 import { DatesProvider } from '@mantine/dates';
 import { createContext, useContext, useEffect, useState } from 'react';
 import 'dayjs/locale/es';
+import { textOnAccent } from '../lib/palette';
+import { ConfirmProvider } from './confirm-action';
 
 export type AppTheme = 'lavender' | 'ocean' | 'rose' | 'custom';
 export type CustomPalette = { canvas: string; surface: string; ink: string; border: string; accent: string; success: string; warning: string; danger: string };
@@ -22,12 +24,6 @@ function normalizePalette(value: unknown): CustomPalette | null {
   const saved = value as Record<string, unknown>;
   if (!corePaletteKeys.every((key) => isHexColor(saved[key]))) return null;
   return Object.fromEntries(paletteKeys.map((key) => [key, isHexColor(saved[key]) ? saved[key] : defaultCustomPalette[key]])) as CustomPalette;
-}
-function textOnAccent(hex: string) {
-  const channels = [1, 3, 5].map((offset) => Number.parseInt(hex.slice(offset, offset + 2), 16) / 255)
-    .map((channel) => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4);
-  const luminance = channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
-  return luminance > .42 ? '#0d123b' : '#ffffff';
 }
 const AppThemeContext = createContext<{
   theme: AppTheme;
@@ -52,19 +48,23 @@ const theme = createTheme({
 export default function UiProvider({ children }: { children: React.ReactNode }) {
   const [appTheme, setAppTheme] = useState<AppTheme>('lavender');
   const [customPalette, setCustomPaletteState] = useState<CustomPalette>(defaultCustomPalette);
+  const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
-    const saved = window.localStorage.getItem(themeStorageKey);
-    const savedPalette = window.localStorage.getItem(customPaletteStorageKey);
+    let saved: string | null = null, savedPalette: string | null = null;
+    try { saved = window.localStorage.getItem(themeStorageKey); savedPalette = window.localStorage.getItem(customPaletteStorageKey); } catch { /* Settings remain usable when browser storage is unavailable. */ }
+
     const timer = window.setTimeout(() => {
+      setHydrated(true);
       if (availableThemes.includes(saved as AppTheme)) setAppTheme(saved as AppTheme);
       if (savedPalette) {
         try { const parsed: unknown = JSON.parse(savedPalette); const normalized = normalizePalette(parsed); if (normalized) setCustomPaletteState(normalized); }
-        catch { window.localStorage.removeItem(customPaletteStorageKey); }
+        catch { try { window.localStorage.removeItem(customPaletteStorageKey); } catch {} }
       }
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
   useEffect(() => {
+    if (!hydrated) return;
     const root = document.documentElement;
     root.dataset.osTheme = appTheme;
     if (appTheme === 'custom') {
@@ -81,17 +81,17 @@ export default function UiProvider({ children }: { children: React.ReactNode }) 
       root.style.setProperty('--os-custom-on-warning', textOnAccent(customPalette.warning));
       root.style.setProperty('--os-custom-on-danger', textOnAccent(customPalette.danger));
     }
-  }, [appTheme, customPalette]);
+  }, [appTheme, customPalette, hydrated]);
   const changeTheme = (next: AppTheme) => {
     setAppTheme(next);
-    window.localStorage.setItem(themeStorageKey, next);
+    try { window.localStorage.setItem(themeStorageKey, next); } catch {}
   };
   const changeCustomPalette = (next: CustomPalette) => {
     setCustomPaletteState(next);
-    window.localStorage.setItem(customPaletteStorageKey, JSON.stringify(next));
+    try { window.localStorage.setItem(customPaletteStorageKey, JSON.stringify(next)); } catch {}
   };
   return <AppThemeContext.Provider value={{ theme: appTheme, setTheme: changeTheme,
     customPalette, setCustomPalette: changeCustomPalette }}>
-    <MantineProvider theme={theme} defaultColorScheme="light"><DatesProvider settings={{ locale: 'es', firstDayOfWeek: 1 }}>{children}</DatesProvider></MantineProvider>
+    <MantineProvider theme={theme} defaultColorScheme="light"><DatesProvider settings={{ locale: 'es', firstDayOfWeek: 1 }}><ConfirmProvider>{children}</ConfirmProvider></DatesProvider></MantineProvider>
   </AppThemeContext.Provider>;
 }

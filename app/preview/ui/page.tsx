@@ -1,0 +1,161 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import {
+  AppInput,
+  AppLabel,
+  AppDateInput,
+  AppTimeInput,
+  AppSelect,
+  AppTable,
+} from "../../ui-fields";
+import TaskDayAgenda from "../../task-day-agenda";
+import { LoadingState, LoadError } from "../../load-state";
+import Appearance from "../../appearance";
+import { confirmAction } from "../../confirm-action";
+export default function UiPreview() {
+  const [time, setTime] = useState("");
+  const [status, setStatus] = useState("pending");
+  const [day, setDay] = useState("2026-12-09");
+  const [message, setMessage] = useState("");
+  return (
+    <div className="shell lav-child">
+      <header className="topbar">
+        <Link href="/preview">← Inicio del preview</Link>
+      </header>
+      <main id="contenido" className="panel lav-child">
+        <h1>Vista de componentes</h1>
+        <p>
+          Revisión visual. Estos controles no guardan registros ni consultan
+          datos de una cuenta.
+        </p>
+        <form
+          className="task-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setMessage("Formulario válido. Este preview no guarda tareas.");
+          }}
+        >
+          <section className="task-plan-section">
+            <h2>Qué y cuándo</h2>
+            <AppLabel>
+              ¿Qué vas a hacer?
+              <AppInput name="title" required maxLength={160} />
+            </AppLabel>
+            <div className="task-plan-datetime">
+              <AppLabel>
+                Fecha
+                <AppDateInput
+                  value={day}
+                  onChange={(value) => setDay(value ?? "2026-12-09")}
+                  required
+                />
+              </AppLabel>
+              <AppTimeInput
+                label="Hora (opcional)"
+                value={time}
+                onChange={setTime}
+                clearable
+              />
+            </div>
+          </section>
+          <section className="task-plan-section">
+            <h2>Organización</h2>
+            <div className="task-plan-fields">
+              <AppSelect
+                label="Importancia"
+                name="priority"
+                value="medium"
+                options={[{ value: "medium", label: "Normal" }]}
+                onValueChange={() => {}}
+              />
+              <AppSelect
+                label="Estado"
+                name="status"
+                value={status}
+                options={[
+                  { value: "pending", label: "Pendiente" },
+                  { value: "in_progress", label: "En curso" },
+                  { value: "done", label: "Hecha" },
+                ]}
+                onValueChange={setStatus}
+              />
+              <AppSelect
+                label="¿Quién la ve?"
+                name="scope"
+                value="personal"
+                options={[{ value: "personal", label: "Personal" }]}
+                onValueChange={() => {}}
+              />
+            </div>
+          </section>
+          <button>Validar formulario</button>
+        </form>
+        <section>
+          <h2>Listas y acciones</h2>
+          <div className="table-scroll">
+            <AppTable className="data-table">
+              <thead>
+                <tr>
+                  <th>Antojo</th>
+                  <th>Tipo</th>
+                  <th>Urgencia</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-label="Antojo">
+                    Ejemplo visual con una descripción larga para revisar el
+                    ajuste
+                  </td>
+                  <td data-label="Tipo">Comida</td>
+                  <td data-label="Urgencia">Pronto</td>
+                  <td data-label="Estado">Pendiente</td>
+                  <td data-label="Acciones">
+                    <button type="button" className="text-button">
+                      Probado
+                    </button>
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={async () => {
+                        setMessage(
+                          (await confirmAction(
+                            "Confirmación visual de prueba. No se eliminará ningún registro.",
+                          ))
+                            ? "Confirmado"
+                            : "Cancelado",
+                        );
+                      }}
+                    >
+                      Quitar
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </AppTable>
+          </div>
+        </section>
+        <TaskDayAgenda
+          tasks={[]}
+          day={day}
+          onDay={setDay}
+          onOpen={() => {}}
+          onCreate={(date) => {
+            setDay(date);
+            setMessage("Fecha elegida: " + date);
+          }}
+        />
+        <section>
+          <h2>Estados de carga y recuperación</h2>
+          <LoadingState />
+          <LoadError onRetry={() => setMessage("Reintento de ejemplo")} />
+        </section>
+        <Appearance />
+        {message && <p role="status">{message}</p>}
+      </main>
+    </div>
+  );
+}
