@@ -81,7 +81,8 @@ export function RoomScenePreview() {
   return <div className="room-preview-scene" aria-label="Vista ilustrativa de Nuestra casa">
     <div className="room-art room-art-preview">
       <Canvas orthographic camera={{ position: [8, 7, 10], zoom: 47 }} dpr={0.65} gl={{ antialias: false }}
-        frameloop="demand" fallback={<div className="room-fallback">Esta vista necesita un navegador compatible.</div>}>
+        frameloop="demand" fallback={<div className="room-fallback" role="img"
+          aria-label="Habitación pixel art con dos avatares, muebles y jardín de metas">La casa se presenta como una ilustración.</div>}>
         <color attach="background" args={[colors.background]} />
         <ambientLight intensity={1.45} />
         <directionalLight position={[4, 7, 3]} intensity={2.1} />
