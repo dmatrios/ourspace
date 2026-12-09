@@ -768,6 +768,41 @@ button.secondary:hover:not(:disabled) { background: var(--os-accent-soft); }
 .lav-tabbar { border-color: var(--os-border); background: color-mix(in srgb, var(--os-surface) 88%, var(--os-accent-pale)); box-shadow: 0 8px 30px color-mix(in srgb, var(--os-ink) 12%, transparent), inset 0 1px var(--os-surface); }
 .lav-tab { color: var(--os-ink) !important; }
 .lav-tab[aria-current=page] { background: var(--os-accent-soft) !important; color: var(--os-ink) !important; }
+.courier-agenda { color: var(--os-ink); }
+.courier-agenda-heading h2 { margin: .15rem 0; }
+.courier-agenda-heading p { max-width: 42rem; color: var(--os-muted); }
+.courier-calendar-panel, .courier-calendar-day-plans { display: grid; gap: .9rem; min-width: 0; padding: clamp(.8rem, 3vw, 1.15rem); border: 1px solid var(--os-border); border-radius: 20px; background: var(--os-surface); box-shadow: 0 6px 20px color-mix(in srgb, var(--os-ink) 5%, transparent); }
+.courier-calendar-month { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) 2.75rem; align-items: center; gap: .65rem; }
+.courier-calendar-month h3 { margin: 0; text-align: center; text-transform: capitalize; }
+.courier-calendar-month button { min-height: 2.65rem; padding-inline: .5rem; border-color: var(--os-border); background: var(--os-accent-pale); color: var(--os-ink); box-shadow: none; }
+.courier-calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .35rem; }
+.courier-calendar-weekday { display: grid; min-height: 1.7rem; place-items: center; color: var(--os-muted); font-size: .8rem; font-weight: 750; }
+.courier-calendar-day { display: grid; align-content: start; justify-items: center; gap: .18rem; min-width: 0; min-height: 3.35rem; padding: .4rem .1rem; border: 1px solid var(--os-border); border-radius: 12px; background: var(--os-surface); color: var(--os-ink); box-shadow: none; font-variant-numeric: tabular-nums; }
+.courier-calendar-day[data-in-month=false] { opacity: .4; }
+.courier-calendar-day[data-today=true] { outline: 1px solid var(--os-focus); outline-offset: -2px; }
+.courier-calendar-day[aria-pressed=true] { border-color: var(--os-accent); background: var(--os-accent-soft); box-shadow: inset 0 0 0 1px var(--os-accent); }
+.courier-calendar-day[data-has-plans=true] > span { font-weight: 800; }
+.courier-calendar-day small { overflow: hidden; max-width: 100%; color: var(--os-focus); font-size: .58rem; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+.courier-agenda-day-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem; }
+.courier-agenda-day-heading h3 { margin: 0; text-transform: capitalize; }
+.courier-agenda-day-heading button { background: var(--os-accent); color: var(--os-on-accent); }
+.courier-plan-title { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .55rem; }
+.courier-plan-form { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); border: 1px solid var(--os-border); border-radius: 18px; background: var(--os-accent-pale); }
+.courier-plan-form h3, .courier-plan-help, .courier-plan-form .courier-actions { grid-column: 1 / -1; }
+.courier-plan-form h3 { margin: 0; }
+.courier-plan-help, .courier-agenda-message { color: var(--os-muted); }
+.courier-agenda-message { padding: .65rem .8rem; border: 1px solid var(--os-border); border-radius: 12px; background: var(--os-surface); }
+.courier-next-plan { border-color: var(--os-accent); border-radius: 18px; background: var(--os-accent-pale); }
+.courier-next-plan > div:first-child { display: grid; gap: .3rem; }
+.courier-next-plan > div:first-child > strong { font-size: 1.1rem; }
+.courier-next-plan p { margin: 0; font-variant-numeric: tabular-nums; }
+.courier-start-plan-label { align-self: center; padding: .7rem; border: 1px solid var(--os-border); border-radius: 12px; background: var(--os-surface); font-weight: 700; }
+@media (max-width: 480px) {
+  .courier-calendar-grid { gap: .22rem; }
+  .courier-calendar-day { min-height: 3.1rem; border-radius: 10px; font-size: .88rem; }
+  .courier-calendar-day small { font-size: .52rem; }
+  .courier-agenda-day-heading { align-items: flex-start; }
+}
 @supports not (backdrop-filter: blur(1px)) { .lav-tabbar { background: var(--os-surface); } }
 .lav-page-heading { display: grid; gap: .35rem; }
 .lav-page-heading h1, .lav-page-heading h2 { color: var(--os-ink); font-family: system-ui, sans-serif; font-size: clamp(1.45rem, 5vw, 2rem); font-weight: 800; letter-spacing: -.04em; }

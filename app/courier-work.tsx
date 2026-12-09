@@ -9,6 +9,7 @@ import PixelSelect from './pixel-select';
 import CourierFinance from './courier-finance';
 import CourierReports from './courier-reports';
 import CourierPartnerLog from './courier-partner-log';
+import CourierShiftCalendar, { type ShiftPlan } from './courier-shift-calendar';
 import { connect } from '../lib/supabase';
 import { allRows } from '../lib/supabase-pages';
 
@@ -40,24 +41,27 @@ function localDateTime(value: string) {
     day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value)).replace(' ', 'T').slice(0, 16);
 }
 
-export default function CourierWork({ client, userId, paired, onRoleChange }: {
-  client: Client; userId: string; paired: boolean; onRoleChange: () => Promise<void>;
+export default function CourierWork({ client, userId, paired, onRoleChange, initialSection = 'jornadas' }: {
+  client: Client; userId: string; paired: boolean; onRoleChange: () => Promise<void>; initialSection?: 'jornadas' | 'agenda';
 }) {
   const [account, setAccount] = useState<Account | null>(null);
   const [platforms, setPlatforms] = useState<Platform[]>([]);
   const [vehicle, setVehicle] = useState<Vehicle | null>(null);
   const [shifts, setShifts] = useState<Shift[]>([]);
+  const [shiftPlans, setShiftPlans] = useState<ShiftPlan[]>([]);
+  const [plansUnavailable, setPlansUnavailable] = useState(false);
   const [pauses, setPauses] = useState<Pause[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const [section, setSection] = useState<'jornadas' | 'historial' | 'finanzas' | 'reportes' | 'ajustes' | 'ayuda'>('jornadas');
+  const [section, setSection] = useState<'jornadas' | 'agenda' | 'historial' | 'finanzas' | 'reportes' | 'ajustes' | 'ayuda'>(initialSection);
   const [settingsScreen, setSettingsScreen] = useState<'profile' | 'ruc' | 'platforms' | 'vehicle'>('profile');
   const [onboardingStep, setOnboardingStep] = useState<'welcome' | 'vehicle' | 'platform' | 'start'>('welcome');
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [financeEntry, setFinanceEntry] = useState<'earnings' | 'receipts' | 'expenses' | 'fuel'>('earnings');
   const [startPlatform, setStartPlatform] = useState('');
+  const [startPlanId, setStartPlanId] = useState<string | null>(null);
   const [earningMode, setEarningMode] = useState('daily');
   const [vehicleName, setVehicleName] = useState('');
   const [pauseOdometer, setPauseOdometer] = useState('');
@@ -68,12 +72,13 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
   const [summaryReload, setSummaryReload] = useState(0);
 
   const refresh = useCallback(async () => {
-    const [profile, available, transport, history, breaks] = await Promise.all([
+    const [profile, available, transport, history, breaks, planned] = await Promise.all([
       client.from('courier_accounts').select('user_id,enabled,allow_partner_logging,display_name,earning_mode,weekly_goal,ruc').eq('user_id', userId).maybeSingle(),
       allRows<Platform>(client, 'courier_platforms', 'id,name,active,cash_limit'),
       client.from('courier_vehicles').select('name,odometer_km').eq('user_id', userId).maybeSingle(),
       allRows<Shift>(client, 'courier_shifts', 'id,platform_id,status,started_at,ended_at,odometer_start,odometer_end,opening_cash,cash_counted'),
       allRows<Pause>(client, 'courier_pauses', 'id,shift_id,started_at,ended_at,odometer_pause,odometer_resume'),
+      allRows<ShiftPlan>(client, 'courier_shift_plans', 'id,platform_id,scheduled_start_at,scheduled_end_at,status,started_shift_id'),
     ]);
     const error = profile.error ?? transport.error;
     if (error) throw error;
@@ -81,6 +86,8 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
     setPlatforms(available.sort((a, b) => a.name.localeCompare(b.name))); setVehicle(transport.data);
     setVehicleName((current) => current || transport.data?.name || '');
     setShifts(history.sort((a, b) => b.started_at.localeCompare(a.started_at)));
+    setShiftPlans((planned.data ?? []).sort((a, b) => a.scheduled_start_at.localeCompare(b.scheduled_start_at)));
+    setPlansUnavailable(Boolean(planned.error));
     setPauses(breaks.sort((a, b) => b.started_at.localeCompare(a.started_at))); setLoaded(true); setLoadError(false);
   }, [client, userId]);
 
@@ -202,12 +209,14 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
   function startShift(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = event.currentTarget; const data = new FormData(form);
     void act(async () => {
-      const { error } = await client.rpc('courier_start_shift', {
-        p_platform_id: activePlatforms.find((item) => item.id === startPlatform)?.id ?? activePlatforms[0]?.id,
-        p_odometer: String(data.get('odometer') ?? '') || null,
-        p_opening_cash: String(data.get('opening_cash') ?? '') || 0,
-      });
+      const odometer = String(data.get('odometer') ?? '') || null;
+      const openingCash = String(data.get('opening_cash') ?? '') || 0;
+      const { error } = startPlanId
+        ? await client.rpc('courier_start_planned_shift', { p_plan_id: startPlanId, p_odometer: odometer, p_opening_cash: openingCash })
+        : await client.rpc('courier_start_shift', { p_platform_id: activePlatforms.find((item) => item.id === startPlatform)?.id ?? activePlatforms[0]?.id,
+          p_odometer: odometer, p_opening_cash: openingCash });
       if (error) throw error; form.reset();
+      setStartPlanId(null);
     }, 'Jornada iniciada con la hora del servidor.');
   }
 
@@ -237,6 +246,14 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
 
   const openShift = shifts.find((item) => item.status !== 'completed');
   const activePlatforms = platforms.filter((item) => item.active);
+  const nextPlan = shiftPlans.find((item) => item.status === 'scheduled' && !item.started_shift_id
+    && new Date(item.scheduled_end_at).getTime() >= Date.now()
+    && activePlatforms.some((platform) => platform.id === item.platform_id));
+  function startPlannedShift(plan: ShiftPlan) {
+    if (openShift) { setMessage('Finaliza o pausa tu jornada actual antes de iniciar otra.'); return; }
+    setStartPlanId(plan.id); setStartPlatform(plan.platform_id); setSection('jornadas');
+    window.requestAnimationFrame(() => document.getElementById('courier-start-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  }
   function openFinance(entry: typeof financeEntry) { setFinanceEntry(entry); setSection('finanzas'); }
 
   if (loaded && loadError) return <section className="panel courier-panel">
@@ -351,13 +368,16 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
           </div>
         </div>
         <nav className="courier-tabs" aria-label="Trabajo de reparto">
-          {(['jornadas', 'historial', 'finanzas', 'reportes', 'ajustes', ...(paired ? ['ayuda'] as const : [])] as const).map((name) =>
+          {(['jornadas', 'agenda', 'historial', 'finanzas', 'reportes', 'ajustes', ...(paired ? ['ayuda'] as const : [])] as const).map((name) =>
             <button key={name} type="button" className={section === name ? '' : 'secondary'}
               aria-pressed={section === name} onClick={() => setSection(name)}>
-              {{ jornadas: 'Jornada actual', historial: 'Historial', finanzas: 'Cobros y gastos', reportes: 'Reportes',
+              {{ jornadas: 'Jornada actual', agenda: 'Calendario', historial: 'Historial', finanzas: 'Cobros y gastos', reportes: 'Reportes',
                 ajustes: 'Ajustes', ayuda: 'Ayudar a mi pareja' }[name]}
             </button>)}
         </nav>
+        {section === 'agenda' && <CourierShiftCalendar client={client} userId={userId} platforms={platforms}
+          plans={shiftPlans} shifts={shifts} unavailable={plansUnavailable} activeShift={Boolean(openShift)}
+          onSaved={refresh} onStartPlan={startPlannedShift} />}
         {section === 'jornadas' && <div className="courier-section">
           {shifts.length === 0 && <div className="courier-shift-active">
             <h2>Primeros pasos en reparto</h2>
@@ -365,6 +385,14 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
             <div className="courier-actions"><button type="button" className="secondary" onClick={() => { setSettingsScreen(vehicle ? 'platforms' : 'vehicle'); setSection('ajustes'); }}>
               {vehicle ? 'Revisar vehículo y plataformas' : 'Configurar vehículo'}</button>
               <button type="button" className="secondary" onClick={() => openFinance('receipts')}>Ver cómo anotar un cobro</button></div>
+          </div>}
+          {nextPlan && !openShift && <div className="courier-shift-active courier-next-plan">
+            <div><span className="field-hint">Próximo turno agendado</span>
+              <strong>{platforms.find((item) => item.id === nextPlan.platform_id)?.name ?? 'Plataforma'}</strong>
+              <p>{dateTime.format(new Date(nextPlan.scheduled_start_at))}–{dateTime.format(new Date(nextPlan.scheduled_end_at))}</p>
+              <small>El tiempo trabajado empieza al iniciar, no a la hora prevista.</small></div>
+            <div className="courier-actions"><button type="button" disabled={busy} onClick={() => startPlannedShift(nextPlan)}>Iniciar este turno</button>
+              <button type="button" className="secondary" onClick={() => setSection('agenda')}>Ver calendario</button></div>
           </div>}
           <h2>Tu jornada</h2>
           {openShift ? <div className="courier-shift-active">
@@ -406,14 +434,16 @@ export default function CourierWork({ client, userId, paired, onRoleChange }: {
                 required={openShift.odometer_start != null && openShift.status !== 'paused'} disabled={openShift.odometer_start == null} /></AppLabel>
               <button disabled={busy}>Finalizar jornada</button>
             </form>
-          </div> : <form className="courier-form" onSubmit={startShift}>
-            <PixelSelect label="Plataforma" name="platform" value={startPlatform || activePlatforms[0]?.id || ''}
-              options={activePlatforms.map((item) => ({ value: item.id, label: item.name }))} onValueChange={setStartPlatform} />
+          </div> : <form id="courier-start-form" className="courier-form" onSubmit={startShift}>
+            {startPlanId ? <p className="courier-start-plan-label">Turno agendado · {platforms.find((item) => item.id === startPlatform)?.name ?? 'Plataforma'}</p>
+              : <PixelSelect label="Plataforma" name="platform" value={startPlatform || activePlatforms[0]?.id || ''}
+                options={activePlatforms.map((item) => ({ value: item.id, label: item.name }))} onValueChange={setStartPlatform} />}
             <details className="form-more"><summary>Odómetro y efectivo inicial</summary><div>
               <AppLabel>Odómetro inicial (km)<AppInput type="number" name="odometer" min="0" step="0.1" defaultValue={vehicle?.odometer_km ?? ''} /></AppLabel>
               <AppLabel>Efectivo inicial (PEN)<AppInput type="number" name="opening_cash" min="0" step="0.01" defaultValue="0" /></AppLabel>
             </div></details>
-            <button disabled={busy || activePlatforms.length === 0}>Iniciar jornada</button>
+            <button disabled={busy || activePlatforms.length === 0}>{startPlanId ? 'Iniciar jornada agendada' : 'Iniciar jornada'}</button>
+            {startPlanId && <button type="button" className="secondary" disabled={busy} onClick={() => setStartPlanId(null)}>Iniciar sin este turno</button>}
           </form>}
           {activePlatforms.length === 0 && <p>Primero añade una plataforma en Ajustes.</p>}
         </div>}
