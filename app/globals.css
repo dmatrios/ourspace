@@ -93,6 +93,12 @@ button.app-toast-close { flex: none; min-width: 32px; min-height: 32px; padding:
 .movement-choice h2 { font-size: 1.25rem; }
 .movement-choice-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .6rem; }
 .movement-choice-options button { min-height: 3.5rem; border-radius: 1rem; }
+.courier-week-close { display: grid; gap: 1rem; padding: clamp(1rem, 3vw, 1.5rem); border: 1px solid var(--os-border, var(--wood)); border-radius: 1.2rem; background: var(--os-surface, var(--paper)); color: var(--os-ink, var(--ink)); }
+.courier-week-close-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .75rem; }
+.courier-week-close-day { display: grid; align-content: start; gap: .8rem; min-width: 0; padding: 1rem; border: 1px solid var(--os-border, var(--wood)); border-radius: 1rem; background: color-mix(in srgb, var(--os-surface, var(--paper)) 80%, var(--os-accent, var(--soft))); }
+.courier-week-close-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.courier-week-close-heading h3 { margin: 0; font-size: 1rem; text-transform: capitalize; }
+.courier-week-close-day .status-badge { white-space: normal; }
 @keyframes movement-choice-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes movement-choice-enter { from { opacity: 0; transform: translateY(.45rem) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .movement-choice-backdrop, .movement-choice { animation: none; } }

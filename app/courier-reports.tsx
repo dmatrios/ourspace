@@ -1,6 +1,6 @@
 'use client';
 
-import { AppDateInput, AppLabel } from './ui-fields';
+import { AppDateInput, AppInput, AppLabel } from './ui-fields';
 import AppToast from './app-toast';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -14,6 +14,10 @@ type Shift = { id: string; platform_id: string; started_at: string; ended_at: st
   opening_cash: string; cash_counted: string | null; odometer_start: string | null; odometer_end: string | null };
 type Earning = { id: string; platform_id: string; shift_id: string | null; earned_on: string; reported_amount: string;
   tips: string; bonuses: string; tips_included: boolean; bonuses_included: boolean; orders: number };
+type Confirmation = { id: string; platform_id: string; earned_on: string; estimated_amount: string; previous_amount: string;
+  confirmed_amount: string; difference: string; origin: 'manual' | 'screenshot'; explanation: string;
+  status: 'verified' | 'explained' | 'needs_review'; revision: number };
+type ConfirmationHistory = { id: number; confirmation_id: string; before_value: Confirmation | null; after_value: Confirmation; changed_at: string };
 type Expense = { id: string; category_id: string; shift_id: string | null; occurred_at: string; amount: string; payment_method: string | null };
 type Fuel = { id: string; shift_id: string | null; occurred_at: string; amount: string; liters: string | null;
   odometer_km: string | null; full_tank: boolean; payment_method: string | null };
@@ -24,6 +28,13 @@ const formatMoney = new Intl.NumberFormat('es-PE', { style: 'currency', currency
 const cents = (value: string | number) => { const [whole, fraction = ''] = String(value).split('.'); return Number(whole) * 100 + Number(fraction.padEnd(2, '0').slice(0, 2)); };
 const money = (value: number) => formatMoney.format(value / 100);
 const localDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const grossAmount = (item: Earning) => cents(item.reported_amount) + (item.tips_included ? 0 : cents(item.tips))
+  + (item.bonuses_included ? 0 : cents(item.bonuses));
+const confirmationKey = (platformId: string, day: string) => `${platformId}:${day}`;
+const dayAfter = (day: string, count: number) => { const date = new Date(`${day}T12:00:00Z`); date.setUTCDate(date.getUTCDate() + count); return date.toISOString().slice(0, 10); };
+const closeDayLabel = (day: string) => new Intl.DateTimeFormat('es-PE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+  .format(new Date(`${day}T12:00:00Z`));
+const closeStatusLabel: Record<Confirmation['status'], string> = { verified: 'Coincide', explained: 'Diferencia explicada', needs_review: 'Por verificar' };
 
 function periodRange(kind: 'day' | 'week' | 'month', anchor: string) {
   const start = new Date(`${anchor}T12:00:00Z`);
@@ -87,11 +98,17 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [pauses, setPauses] = useState<Pause[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [confirmations, setConfirmations] = useState<Confirmation[]>([]);
+  const [confirmationHistory, setConfirmationHistory] = useState<ConfirmationHistory[]>([]);
+  const [closePlatformId, setClosePlatformId] = useState('');
+  const [closeAmounts, setCloseAmounts] = useState<Record<string, string>>({});
+  const [closeExplanations, setCloseExplanations] = useState<Record<string, string>>({});
+  const [savingConfirmation, setSavingConfirmation] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [message, setMessage] = useState('');
 
   const refresh = useCallback(async () => {
-    const [e, x, f, r, s, p, c] = await Promise.all([
+    const [e, x, f, r, s, p, c, confirmationsList, confirmationHistoryList] = await Promise.all([
       allRows<Earning>(client, 'courier_earnings', 'id,platform_id,shift_id,earned_on,reported_amount,tips,bonuses,tips_included,bonuses_included,orders'),
       allRows<Expense>(client, 'courier_expenses', 'id,category_id,shift_id,occurred_at,amount,payment_method'),
       allRows<Fuel>(client, 'courier_fuel', 'id,shift_id,occurred_at,amount,liters,odometer_km,full_tank,payment_method'),
@@ -99,8 +116,11 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
       allRows<Shift>(client, 'courier_shifts', 'id,platform_id,started_at,ended_at,status,opening_cash,cash_counted,odometer_start,odometer_end'),
       allRows<Pause>(client, 'courier_pauses', 'id,shift_id,started_at,ended_at'),
       allRows<Category>(client, 'courier_categories', 'id,name,kind'),
+      allRows<Confirmation>(client, 'courier_daily_confirmations', 'id,platform_id,earned_on,estimated_amount,previous_amount,confirmed_amount,difference,origin,explanation,status,revision'),
+      allRows<ConfirmationHistory>(client, 'courier_daily_confirmation_history', 'id,confirmation_id,before_value,after_value,changed_at'),
     ]);
     setEarnings(e); setExpenses(x); setFuel(f); setReceipts(r); setShifts(s); setPauses(p); setCategories(c);
+    setConfirmations(confirmationsList); setConfirmationHistory(confirmationHistoryList);
     setLoaded(true); setMessage('');
   }, [client]);
 
@@ -115,11 +135,15 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
       return withinDay(day);
     };
     const periodEarnings = earnings.filter((item) => withinDay(item.earned_on));
+    const periodConfirmations = confirmations.filter((item) => withinDay(item.earned_on));
+    const confirmedKeys = new Set(confirmations.map((item) => confirmationKey(item.platform_id, item.earned_on)));
     const periodExpenses = expenses.filter((item) => withinTime(item.occurred_at));
     const periodFuel = fuel.filter((item) => withinTime(item.occurred_at));
     const periodReceipts = receipts.filter((item) => withinTime(item.occurred_at));
-    const gross = periodEarnings.reduce((sum, item) => sum + cents(item.reported_amount) +
-      (item.tips_included ? 0 : cents(item.tips)) + (item.bonuses_included ? 0 : cents(item.bonuses)), 0);
+    const confirmedGross = periodConfirmations.reduce((sum, item) => sum + cents(item.confirmed_amount), 0);
+    const unconfirmedGross = periodEarnings.filter((item) => !confirmedKeys.has(confirmationKey(item.platform_id, item.earned_on)))
+      .reduce((sum, item) => sum + grossAmount(item), 0);
+    const gross = confirmedGross + unconfirmedGross;
     const operational = periodExpenses.filter((item) => categories.find((cat) => cat.id === item.category_id)?.kind === 'operational')
       .reduce((sum, item) => sum + cents(item.amount), 0);
     const personal = periodExpenses.filter((item) => categories.find((cat) => cat.id === item.category_id)?.kind === 'personal')
@@ -131,26 +155,49 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
       - pauses.reduce((sum, pause) => sum + overlappingMs(pause.started_at, pause.ended_at, from, until), 0);
     const km = shifts.filter((shift) => withinTime(shift.started_at) && shift.odometer_start && shift.odometer_end)
       .reduce((sum, shift) => sum + Number(shift.odometer_end) - Number(shift.odometer_start), 0);
-    const byPlatform = platforms.map((platform) => ({ name: platform.name, total: periodEarnings
-      .filter((item) => item.platform_id === platform.id).reduce((sum, item) => sum + cents(item.reported_amount) +
-        (item.tips_included ? 0 : cents(item.tips)) + (item.bonuses_included ? 0 : cents(item.bonuses)), 0) }));
+    const byPlatform = platforms.map((platform) => ({ name: platform.name, total: periodConfirmations
+      .filter((item) => item.platform_id === platform.id).reduce((sum, item) => sum + cents(item.confirmed_amount), 0)
+      + periodEarnings.filter((item) => item.platform_id === platform.id
+        && !confirmedKeys.has(confirmationKey(item.platform_id, item.earned_on)))
+        .reduce((sum, item) => sum + grossAmount(item), 0) }));
     const byCategory = categories.map((category) => ({ name: category.name,
       total: periodExpenses.filter((item) => item.category_id === category.id).reduce((sum, item) => sum + cents(item.amount), 0) }));
     const limaDay = (timestamp: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric',
       month: '2-digit', day: '2-digit' }).format(new Date(timestamp));
     const byDay = Array.from(new Set([
-      ...periodEarnings.map((item) => item.earned_on), ...periodExpenses.map((item) => limaDay(item.occurred_at)),
+      ...periodEarnings.map((item) => item.earned_on), ...periodConfirmations.map((item) => item.earned_on), ...periodExpenses.map((item) => limaDay(item.occurred_at)),
       ...periodFuel.map((item) => limaDay(item.occurred_at)),
     ])).sort().map((day) => ({ day,
-      income: periodEarnings.filter((item) => item.earned_on === day).reduce((sum, item) => sum + cents(item.reported_amount) +
-        (item.tips_included ? 0 : cents(item.tips)) + (item.bonuses_included ? 0 : cents(item.bonuses)), 0),
+      income: periodConfirmations.filter((item) => item.earned_on === day).reduce((sum, item) => sum + cents(item.confirmed_amount), 0)
+        + periodEarnings.filter((item) => item.earned_on === day
+          && !confirmedKeys.has(confirmationKey(item.platform_id, item.earned_on))).reduce((sum, item) => sum + grossAmount(item), 0),
       spent: periodExpenses.filter((item) => limaDay(item.occurred_at) === day).reduce((sum, item) => sum + cents(item.amount), 0) +
         periodFuel.filter((item) => limaDay(item.occurred_at) === day).reduce((sum, item) => sum + cents(item.amount), 0),
     }));
     const orders = periodEarnings.reduce((sum, item) => sum + item.orders, 0) || periodReceipts.length;
-    return { gross, operational, personal, fuelSpent, receipts: periodReceipts, expenses: periodExpenses, fuel: periodFuel,
+    return { gross, confirmedGross, unconfirmedGross, operational, personal, fuelSpent, receipts: periodReceipts, expenses: periodExpenses, fuel: periodFuel,
       workedHours: Math.max(0, workedMs) / 3600000, km, byPlatform, byCategory, byDay, orders };
-  }, [range.start, range.end, earnings, expenses, fuel, receipts, shifts, pauses, categories, platforms]);
+  }, [range.start, range.end, earnings, confirmations, expenses, fuel, receipts, shifts, pauses, categories, platforms]);
+
+  async function saveDailyConfirmation(platformId: string, day: string, estimate: number, current: Confirmation | undefined) {
+    const key = confirmationKey(platformId, day);
+    const amount = closeAmounts[key] ?? String(Number(current?.confirmed_amount ?? (estimate / 100)).toFixed(2));
+    if (!/^\d{1,12}(?:\.\d{1,2})?$/.test(amount) || Number(amount) < 0) { setMessage('Escribe un importe válido de cero o más.'); return; }
+    setSavingConfirmation(key); setMessage('');
+    try {
+      const { data, error } = await client.rpc('courier_confirm_daily_earning', {
+        p_platform_id: platformId, p_earned_on: day, p_confirmed_amount: amount,
+        p_explanation: closeExplanations[key] ?? '', p_origin: 'manual',
+      });
+      if (error) { setMessage('No se pudo confirmar este día. Comprueba que la actualización esté disponible.'); return; }
+      const saved = data as Confirmation;
+      setMessage(saved.status === 'needs_review' ? 'Importe guardado. La diferencia queda por verificar.'
+        : saved.status === 'explained' ? 'Importe guardado con la explicación de la diferencia.' : 'Importe confirmado; coincide con lo registrado.');
+      try { await refresh(); }
+      catch { setMessage('Se guardó el importe, pero no se pudo actualizar la vista. Recarga para ver el cambio.'); }
+    } catch { setMessage('No se pudo confirmar este día. Comprueba tu conexión e inténtalo de nuevo.'); }
+    finally { setSavingConfirmation(null); }
+  }
 
   const fullTanks = fuel.filter((item) => item.full_tank && item.odometer_km != null).sort((a, b) => Number(a.odometer_km) - Number(b.odometer_km));
   const fuelIntervals = fullTanks.slice(1).map((current, index) => {
@@ -193,6 +240,52 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
       </div>
       {goalPercent !== null && <div className="courier-goal"><p>Mi semana: {goalPercent}% de la meta de {formatMoney.format(Number(weeklyGoal))}</p>
         <progress value={Math.min(goalPercent, 100)} max={100} aria-label="Avance de la meta semanal" /></div>}
+      {period === 'week' && <section className="courier-week-close" aria-labelledby="courier-week-close-title">
+        <div><h2 id="courier-week-close-title">Cierre de la semana</h2>
+          <p>Confirma el total que muestra cada plataforma por día. Esto reemplaza el importe registrado de ese día; no se suma encima.</p>
+          <p>Una diferencia sin explicación queda por verificar. No se interpreta como comisión ni se descuenta otra vez.</p></div>
+        <p>Esta semana: {money(report.confirmedGross)} confirmados · {money(report.unconfirmedGross)} registrados sin confirmar ·
+          {' '}{money(report.operational + report.fuelSpent)} en gastos de trabajo · resultado neto estimado {money(result)}.</p>
+        {platforms.length === 0 ? <p>Añade una plataforma para revisar tus ganancias.</p> : <>
+          <PixelSelect label="Plataforma" name="weekly_close_platform" value={closePlatformId || platforms[0].id}
+            options={platforms.map((platform) => ({ value: platform.id, label: platform.name }))} onValueChange={setClosePlatformId} />
+          <div className="courier-week-close-days">{Array.from({ length: 7 }, (_, index) => {
+            const day = dayAfter(range.start, index);
+            const canConfirm = day <= localDay();
+            const key = confirmationKey(closePlatformId || platforms[0].id, day);
+            const current = confirmations.find((item) => item.platform_id === (closePlatformId || platforms[0].id) && item.earned_on === day);
+            const estimate = earnings.filter((item) => item.platform_id === (closePlatformId || platforms[0].id) && item.earned_on === day)
+              .reduce((sum, item) => sum + grossAmount(item), 0);
+            const displayedAmount = closeAmounts[key] ?? String(Number(current?.confirmed_amount ?? (estimate / 100)).toFixed(2));
+            const dayHistory = current ? confirmationHistory.filter((item) => item.confirmation_id === current.id)
+              .sort((a, b) => a.changed_at.localeCompare(b.changed_at)) : [];
+            return <article key={day} className="courier-week-close-day">
+              <div className="courier-week-close-heading"><div><h3>{closeDayLabel(day)}</h3>
+                <p>Importe registrado: <strong>{money(estimate)}</strong></p></div>
+                {current && <span className="status-badge" data-tone={current.status === 'needs_review' ? 'pending' : current.status === 'explained' ? 'progress' : 'done'}>
+                  {closeStatusLabel[current.status]}</span>}
+              </div>
+              <AppLabel>Total confirmado (PEN)<AppInput type="number" min="0" step="0.01" value={displayedAmount}
+                onChange={(event) => setCloseAmounts((values) => ({ ...values, [key]: event.target.value }))} /></AppLabel>
+              <AppLabel>Explicación de la diferencia (opcional)<AppInput maxLength={500} value={closeExplanations[key] ?? current?.explanation ?? ''}
+                placeholder="Por ejemplo, ajuste o bono informado por la plataforma"
+                onChange={(event) => setCloseExplanations((values) => ({ ...values, [key]: event.target.value }))} /></AppLabel>
+              {current && <p>Anterior {money(cents(current.previous_amount))} · Confirmado {money(cents(current.confirmed_amount))}
+                {' · Diferencia '}{money(cents(current.difference))} · {current.origin === 'manual' ? 'Registro manual' : 'Captura'}</p>}
+              {!canConfirm && <p>Podrás confirmar este día cuando llegue su fecha.</p>}
+              <button type="button" disabled={!canConfirm || savingConfirmation === key}
+                onClick={() => void saveDailyConfirmation(closePlatformId || platforms[0].id, day, estimate, current)}>
+                {savingConfirmation === key ? 'Guardando…' : current ? 'Actualizar confirmación' : 'Confirmar este día'}
+              </button>
+              {current && dayHistory.length > 0 && <details><summary>Historial de ajustes ({dayHistory.length})</summary><ul>
+                {dayHistory.map((entry) => <li key={entry.id}>{new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima' })
+                  .format(new Date(entry.changed_at))} · {entry.before_value ? `${money(cents(entry.before_value.confirmed_amount))} → ` : ''}
+                  {money(cents(entry.after_value.confirmed_amount))} · diferencia {money(cents(entry.after_value.difference))} · {closeStatusLabel[entry.after_value.status]}</li>)}
+              </ul></details>}
+            </article>;
+          })}</div>
+        </>}
+      </section>}
       <p>Productividad: {report.workedHours > 0 ? `${money(Math.round(report.gross / report.workedHours))}/h bruto · ${money(Math.round(result / report.workedHours))}/h operativo` : 'sin horas suficientes'}
         {' · '}{report.km > 0 ? `${money(Math.round(result / report.km))}/km operativo` : 'sin kilómetros suficientes'}</p>
       <h2>Por plataforma</h2>
