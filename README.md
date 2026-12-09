@@ -16,6 +16,8 @@ npm run dev
 
 Configura la URL y la clave **publicable** del proyecto Supabase en `.env.local`. Si no están configuradas, la app muestra el estado de configuración pendiente. En el entorno en la nube puede usarse `npm ci --cache /tmp/ourspace-npm` si el caché predeterminado de npm no es escribible.
 
+En **Más → Apariencia** puedes elegir Lavanda, Océano o Rosa, o definir una paleta propia para fondo, superficies, texto, bordes y acento. La paleta se guarda en el navegador y ajusta el contraste del texto sobre el color de acento. Los componentes compartidos de campos y etiquetas consumen tokens `--os-*` para extender el estilo sin repetir colores en cada pantalla.
+
 Para usar cuentas y persistencia, aplica las migraciones en orden. La migración `20261126000100_open_email_registration.sql` desactiva el filtro de correos de la migración inicial y permite registrarse con cualquier correo. Mantén habilitados el registro por correo y **Confirm email** en Supabase Auth. Al registrarse, Our Space solicita un enlace de confirmación que vuelve al origen de la app; configura la URL de producción y `http://localhost:3000` en Site URL y Redirect URLs.
 
 El SMTP predeterminado de Supabase solo entrega a miembros del equipo de la organización y limita los envíos. Para confirmar correos personales externos, configura un proveedor SMTP en Authentication. No desactives la confirmación para evitar este requisito: eso marcaría como verificados correos que no se han comprobado.
