@@ -37,9 +37,9 @@ function todayInLima(): string {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-export default function Expenses({ client, userId, spaceId, canEditHome, initialKind = null }: {
+export default function Expenses({ client, userId, spaceId, canEditHome, initialKind = null, viewScope = 'all', initialScope = 'personal' }: {
   client: Client; userId: string; spaceId: string | null; canEditHome: boolean;
-  initialKind?: 'expense' | 'income' | null;
+  initialKind?: 'expense' | 'income' | null; viewScope?: 'all' | 'personal' | 'shared'; initialScope?: 'personal' | 'shared';
 }) {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [members, setMembers] = useState<string[]>([userId]);
@@ -48,7 +48,7 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
   const [message, setMessage] = useState('');
   const [screen, setScreen] = useState<'list' | 'new'>(initialKind ? 'new' : 'list');
   const [entryKind, setEntryKind] = useState<'expense' | 'income'>(initialKind ?? 'expense');
-  const [scope, setScope] = useState('personal');
+  const [scope, setScope] = useState(initialScope);
   const [category, setCategory] = useState(initialKind === 'income' ? 'salary' : 'food');
   const [paidBy, setPaidBy] = useState(userId);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -79,6 +79,7 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
   const payerName = (id: string) => id === userId ? 'Yo' : members.includes(id) ? 'Mi pareja' : 'Mi expareja';
   const totalPersonal = expenses.filter((item) => !item.space_id).reduce((sum, item) => sum + cents(item.amount) * (item.entry_kind === 'income' ? 1 : -1), 0);
   const totalShared = expenses.filter((item) => item.space_id).reduce((sum, item) => sum + cents(item.amount) * (item.entry_kind === 'income' ? 1 : -1), 0);
+  const visibleExpenses = expenses.filter((item) => viewScope === 'all' || (viewScope === 'personal' ? !item.space_id : Boolean(item.space_id)));
 
   async function act(operation: () => Promise<void>) {
     setBusy(true);
@@ -106,7 +107,7 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
       });
       if (error) throw error;
       form.reset();
-      setScope('personal'); setCategory(entryKind === 'income' ? 'salary' : 'food'); setPaidBy(userId); setScreen('list');
+      setScope(initialScope); setCategory(entryKind === 'income' ? 'salary' : 'food'); setPaidBy(userId); setScreen('list');
       setMessage(entryKind === 'income' ? 'Ingreso registrado.' : 'Gasto registrado.');
     });
   }
@@ -138,8 +139,8 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
       <button type="button" className="secondary" aria-current={screen === 'new' ? 'page' : undefined} onClick={() => setScreen('new')}>+ Registrar</button>
     </nav>
     {screen === 'list' && <div className="expense-totals">
-      <p><strong>Balance personal</strong><span>{money.format(totalPersonal / 100)}</span></p>
-      <p><strong>Balance en pareja</strong><span>{money.format(totalShared / 100)}</span></p>
+      {(viewScope === 'all' || viewScope === 'personal') && <p><strong>Balance personal</strong><span>{money.format(totalPersonal / 100)}</span></p>}
+      {(viewScope === 'all' || viewScope === 'shared') && <p><strong>Balance en pareja</strong><span>{money.format(totalShared / 100)}</span></p>}
     </div>}
     {screen === 'new' && <><div className="entry-kind-switch" role="group" aria-label="Tipo de movimiento">
       <button type="button" className={entryKind === 'expense' ? '' : 'secondary'} aria-pressed={entryKind === 'expense'} onClick={() => { setEntryKind('expense'); setCategory('food'); }}>Gasto</button>
@@ -147,7 +148,7 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
     </div><form className="expense-form" onSubmit={addExpense}>
       <AppLabel>Descripción<AppInput name="description" maxLength={200} required placeholder={entryKind === 'income' ? '¿De dónde vino?' : '¿En qué gastaron?'} /></AppLabel>
       <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" required /></AppLabel>
-      <PixelSelect label="Ámbito" name="scope" value={scope} options={canEditHome ? scopes : scopes.slice(0, 1)} onValueChange={setScope} />
+      <PixelSelect label="Ámbito" name="scope" value={scope} options={viewScope === 'personal' ? scopes.slice(0, 1) : viewScope === 'shared' ? scopes.slice(1) : canEditHome ? scopes : scopes.slice(0, 1)} onValueChange={(value) => setScope(value as 'personal' | 'shared')} />
       {scope === 'shared' && canEditHome && <PixelSelect label={entryKind === 'income' ? '¿Quién recibió?' : '¿Quién pagó?'} name="paid_by" value={paidBy} options={payerOptions} onValueChange={setPaidBy} />}
       <details className="expense-more"><summary>Fecha y categoría</summary><div>
         <AppLabel>Fecha<AppDateInput name="occurred_on" defaultValue={todayInLima()} required /></AppLabel>
@@ -155,9 +156,9 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
       </div></details>
       <button disabled={busy}>Guardar {entryKind === 'income' ? 'ingreso' : 'gasto'}</button>
     </form></>}
-    {screen === 'list' && (!loaded ? <p role="status">Cargando movimientos…</p> : expenses.length === 0 ? <div className="empty-state"><p>Aún no hay movimientos.</p>
+    {screen === 'list' && (!loaded ? <p role="status">Cargando movimientos…</p> : visibleExpenses.length === 0 ? <div className="empty-state"><p>Aún no hay movimientos {viewScope === 'shared' ? 'en pareja' : viewScope === 'personal' ? 'personales' : ''}.</p>
       <button type="button" onClick={() => setScreen('new')}>Registrar el primero</button></div> :
-      <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Fecha</th><th>Concepto</th><th>Tipo</th><th>Persona</th><th>Importe</th><th>Acciones</th></tr></thead><tbody>{expenses.map((item) => <tr key={item.id}>
+      <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Fecha</th><th>Concepto</th><th>Tipo</th><th>Persona</th><th>Importe</th><th>Acciones</th></tr></thead><tbody>{visibleExpenses.map((item) => <tr key={item.id}>
         <td data-label="Fecha">{dateFormat.format(new Date(`${item.occurred_on}T00:00:00Z`))}</td>
         <td data-label="Concepto"><strong>{item.description}</strong><small>{(item.entry_kind === 'income' ? incomeCategories : categories).find((option) => option.value === item.category)?.label ?? 'Otro'}</small></td>
         <td data-label="Tipo">{item.entry_kind === 'income' ? 'Ingreso' : 'Gasto'} · {item.space_id ? 'En pareja' : 'Personal'}</td><td data-label={item.entry_kind === 'income' ? 'Recibió' : 'Pagó'}>{payerName(item.paid_by)}</td>
