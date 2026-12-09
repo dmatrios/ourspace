@@ -40,7 +40,7 @@ type TaskPriority = 'high' | 'medium' | 'low';
 type TaskStatus = 'pending' | 'in_progress' | 'done';
 type TaskView = 'backlog' | 'today' | 'tomorrow' | 'date' | 'history';
 type WorkspaceTab = MainTab | 'home' | 'story' | 'avatar' | 'decor' | 'tasks' | 'taskNew' | 'calendar'
-  | 'goals' | 'chat' | 'expenses' | 'courier' | 'cycle' | 'lists' | 'wishes' | 'reminders' | 'account' | 'appearance';
+  | 'goals' | 'chat' | 'expenses' | 'courier' | 'courierAgenda' | 'cycle' | 'lists' | 'wishes' | 'reminders' | 'account' | 'appearance';
 const navigationGroups: { label: string; items: { tab: WorkspaceTab; label: string }[] }[] = [
   { label: 'Tu día', items: [
     { tab: 'overview', label: 'Inicio' }, { tab: 'movements', label: 'Movimientos' }, { tab: 'couple', label: 'Pareja' }, { tab: 'more', label: 'Más' }, { tab: 'tasks', label: 'Tareas' },
@@ -55,7 +55,7 @@ const navigationGroups: { label: string; items: { tab: WorkspaceTab; label: stri
     { tab: 'lists', label: 'Antojos' }, { tab: 'wishes', label: 'Wishlist' },
   ] },
   { label: 'Dinero y cuenta', items: [
-    { tab: 'expenses', label: 'Gastos' }, { tab: 'courier', label: 'Reparto' },
+    { tab: 'expenses', label: 'Gastos' }, { tab: 'courier', label: 'Reparto' }, { tab: 'courierAgenda', label: 'Calendario de reparto' },
     { tab: 'account', label: 'Mi cuenta' }, { tab: 'appearance', label: 'Apariencia' },
   ] },
 ];
@@ -913,7 +913,8 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
           startNew={quickAction === 'craving' || quickAction === 'wish'}
           view={tab === 'wishes' ? 'wishes' : 'cravings'} onViewChange={(view) => navigate(view === 'wishes' ? 'wishes' : 'lists')} />
       ) : (
-        <CourierWork client={client} userId={userId} paired={space?.state === 'paired'} onRoleChange={refreshAvatar} />
+        <CourierWork key={tab === 'courierAgenda' ? 'courier-agenda' : 'courier-work'} initialSection={tab === 'courierAgenda' ? 'agenda' : 'jornadas'}
+          client={client} userId={userId} paired={space?.state === 'paired'} onRoleChange={refreshAvatar} />
       )}
       <section className="panel calendar-panel" hidden={tab !== 'calendar' || !loaded || readError}>
         <h1>Google Calendar</h1>

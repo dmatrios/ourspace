@@ -40,6 +40,7 @@ export function MoreHub({ onNavigate }: { onNavigate: Navigate }) {
     <h2 className="lav-section-title">Organización</h2><div className="lav-hub-links">
       <HubLink icon="tasks" title="Mis tareas" onClick={() => onNavigate('tasks')} />
       <HubLink icon="calendar" title="Agendar" onClick={() => onNavigate('taskNew')} />
+      <HubLink icon="calendar" title="Calendario de reparto" detail="Turnos previstos y jornadas reales" onClick={() => onNavigate('courierAgenda')} />
       <HubLink icon="calendar" title="Google Calendar" onClick={() => onNavigate('calendar')} />
       <HubLink icon="sparkles" title="Recordatorios" onClick={() => onNavigate('reminders')} />
     </div>
