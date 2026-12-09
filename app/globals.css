@@ -114,6 +114,7 @@ button.app-toast-close { flex: none; min-width: 32px; min-height: 32px; padding:
 .courier-weekly-balance { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .courier-weekly-balance[data-status='verified'] { border-color: var(--os-success, var(--green)); }
 @media (max-width: 36rem) { .courier-weekly-balance { grid-template-columns: 1fr; } }
+
 @keyframes movement-choice-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes movement-choice-enter { from { opacity: 0; transform: translateY(.45rem) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .movement-choice-backdrop, .movement-choice { animation: none; } }
@@ -1058,3 +1059,32 @@ body { background: radial-gradient(circle at 50% 0, var(--os-surface) 0, var(--o
   .app-toast-progress { animation: none; }
 }
 @media (max-width: 42rem) { .lav-expenses .expense-form, .lav-expenses .expense-more > div { grid-template-columns: 1fr; } .lav-expense-row { grid-template-columns: 2rem minmax(0, 1fr); } .lav-expense-amount { grid-column: 2; } }
+
+/* Superficies actuales: la única imagen pixelada queda dentro de la casa. */
+body { background-image: none; background-color: var(--os-canvas, var(--canvas)); }
+.entry, .empty-state, .invite-card, .calendar-connect, .avatar-customization, .furniture-move {
+  border: 1px solid var(--os-border, var(--wood));
+  border-style: solid;
+  border-radius: 20px;
+  background: var(--os-accent-pale, var(--paper));
+  color: var(--os-ink, var(--ink));
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--os-ink, var(--ink)) 6%, transparent);
+}
+button:not([class*='mantine-']), .button-link {
+  border-radius: 14px;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease;
+}
+.app-toast {
+  border-width: 1px;
+  border-radius: 18px;
+  background: var(--os-surface, var(--paper));
+  color: var(--os-ink, var(--ink));
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--os-ink, var(--ink)) 16%, transparent);
+}
+.app-toast-progress { stroke-linecap: round; }
+.notification-inbox { border-width: 1px; border-style: solid; border-radius: 18px; }
+.notification-inbox li { border-width: 1px; border-style: solid; border-radius: 14px; }
+.status-badge { border-radius: 999px; }
+@media (prefers-reduced-motion: reduce) {
+  button:not([class*='mantine-']), .button-link { transition: none; }
+}
