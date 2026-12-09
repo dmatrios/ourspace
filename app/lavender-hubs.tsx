@@ -18,7 +18,7 @@ export function CoupleHub({ state, goalCount, onNavigate, onMissYou }: { state: 
     <section className="lav-house-card" aria-label="Nuestra casa">
       <h2>{hasHome ? 'Nuestra casa' : 'Su casa'}</h2>
       <Image src="/cabin-pixel.png" width={480} height={328} alt="Vista previa de la casa" unoptimized />
-      <button type="button" onClick={() => onNavigate('home')}>{hasHome ? 'Entrar a la casa' : 'Preparar la casa'} <LavenderIcon name="chevron" size={18} /></button>
+      <button type="button" onClick={() => onNavigate('house-preview')}>{hasHome ? 'Entrar a la casa' : 'Ver la casa'} <LavenderIcon name="chevron" size={18} /></button>
     </section>
     {!hasHome && <p className="lav-inline-status">{state === 'waiting' ? 'Tu espacio está listo para invitar a tu pareja.' : 'Puedes crear tu espacio o unirte con un código. Tus apartados personales siguen disponibles.'}</p>}
     {state === 'separated' && <p className="lav-inline-status">Hay una decisión pendiente sobre la casa y sus recuerdos.</p>}

@@ -217,6 +217,11 @@ button.app-toast-close:hover:not(:disabled) { background: #e5cf96; }
 .room { overflow: hidden; border: 2px solid var(--wood); background: #bfc6a1; }
 .room-art { height: clamp(252px, 54vw, 440px); }
 .room-art canvas { image-rendering: pixelated; }
+.room-preview-intro { margin: .4rem 0 1rem; color: var(--os-muted); }
+.room-preview-scene { overflow: hidden; border: 1px solid var(--os-border); border-radius: 20px; background: var(--os-surface); box-shadow: 0 12px 28px color-mix(in srgb, var(--os-shadow) 72%, transparent); }
+.room-art-preview { height: clamp(300px, 88vw, 460px); }
+.room-preview-caption { margin: 0; padding: .8rem 1rem 1rem; color: var(--os-muted); font-size: .9rem; }
+.room-preview-loading { min-height: 280px; display: grid; place-items: center; border: 1px solid var(--os-border); border-radius: 20px; background: var(--os-surface); color: var(--os-muted); }
 .room-presence-status { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; padding: .55rem .75rem; border-top: 2px solid var(--wood); background: #f0e7c7; font-size: .9rem; }
 .room-interactions { display: flex; flex-wrap: wrap; gap: .45rem; padding: .65rem .75rem; border-top: 1px solid var(--wood); background: #fff7dd; }
 .room-goals-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; padding: .65rem .75rem; border-top: 2px solid var(--wood); background: #f0e7c7; }

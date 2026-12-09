@@ -1,12 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { CoupleHub, MoreHub, WorkMovementsHub } from './lavender-hubs';
 import Appearance from './appearance';
 import { LavenderHomeView, type HomeSummary } from './lavender-home';
 import { LavenderBrand, LavenderMonthPicker, LavenderTabBar, type MainTab } from './lavender-ui';
 import { moneyFromCents } from './lavender-money';
+
+const RoomScenePreview = lazy(() => import('./room').then((module) => ({ default: module.RoomScenePreview })));
 
 const example: HomeSummary = {
   income: 125000, expenses: 43000, workNet: 31000,
@@ -43,7 +45,12 @@ export default function LavenderPreview() {
     <header className="topbar"><LavenderBrand /><Link className="lav-preview-enter" href="/">Entrar</Link></header>
     <main id="contenido"><p className="lav-preview-badge">Vista previa · datos de ejemplo</p>
       {detail ? <section className="lav-preview-detail"><button type="button" onClick={() => setDetail('')}>← Volver</button>
-        {detail === 'appearance' ? <Appearance /> : <><h1>{detail}</h1>
+        {detail === 'house-preview' ? <><h1>Nuestra casa</h1>
+          <p className="room-preview-intro">Mira la habitación, sus muebles y el jardín de metas. Esta vista es solo ilustrativa.</p>
+          <Suspense fallback={<div className="room-preview-loading" role="status">Preparando la casa…</div>}>
+            <RoomScenePreview />
+          </Suspense>
+          </> : detail === 'appearance' ? <Appearance /> : <><h1>{detail}</h1>
         <p>Este acceso abre el módulo existente al entrar a tu cuenta. La vista previa no guarda cambios.</p><Link href="/">Entrar a OurSpace</Link></>}</section>
       : tab === 'overview' ? <LavenderHomeView month={month} summary={example} tasks={[{ id: 'task-budget', title: 'Revisar presupuesto', shared: false }, { id: 'task-market', title: 'Armar lista del súper', shared: true }]}
           taskCount={3} onMonth={setMonth} onNavigate={openDetail} onTask={() => setDetail('Tareas de hoy')} />

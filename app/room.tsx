@@ -5,10 +5,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Group } from 'three';
 import PixelSelect, { type PixelSelectOption } from './pixel-select';
 import StatusBadge from './status-badge';
-import type { AvatarAppearance, AvatarHairColor, AvatarHairStyle, AvatarOutfit, MemberAvatar } from './avatar';
+import { defaultAvatar, type AvatarAppearance, type AvatarHairColor, type AvatarHairStyle, type AvatarOutfit, type MemberAvatar } from './avatar';
 import { connect } from '../lib/supabase';
 import { roomPalettes, type RoomPalette } from '../lib/room-style';
-import { FurnitureControls, FurnitureScene, gridPoint, useRoomFurniture } from './room-furniture';
+import { defaultRoomItems, FurnitureControls, FurnitureScene, gridPoint, useRoomFurniture } from './room-furniture';
 
 type Position = [number, number, number];
 type Client = NonNullable<ReturnType<typeof connect>>;
@@ -71,6 +71,29 @@ function PixelHome({ colors, completed }: { colors: typeof roomPalettes[RoomPale
     <Block position={[.61, .02, .8]} size={[2.1, .05, .1]} color={colors.trim} />
     <Block position={[.61, .02, 1.1]} size={[1.4, .05, .07]} color={completed > 0 ? colors.background : colors.trim} />
   </group>;
+}
+
+export function RoomScenePreview() {
+  const colors = roomPalettes.sunset;
+  const partnerAppearance: AvatarAppearance = {
+    silhouette: 'feminine', hair_style: 'long', hair_color: 'blonde', outfit: 'plum',
+  };
+  return <div className="room-preview-scene" aria-label="Vista ilustrativa de Nuestra casa">
+    <div className="room-art room-art-preview">
+      <Canvas orthographic camera={{ position: [8, 7, 10], zoom: 47 }} dpr={0.65} gl={{ antialias: false }}
+        frameloop="demand" fallback={<div className="room-fallback">Esta vista necesita un navegador compatible.</div>}>
+        <color attach="background" args={[colors.background]} />
+        <ambientLight intensity={1.45} />
+        <directionalLight position={[4, 7, 3]} intensity={2.1} />
+        <PixelHome colors={colors} completed={2} />
+        <GoalGarden percent={55} />
+        <FurnitureScene items={defaultRoomItems} editing={false} selectedId={null} onSelect={() => undefined} openTasks={() => undefined} />
+        <Avatar destination={{ x: .16, z: 1.02 }} appearance={defaultAvatar.appearance} reducedMotion />
+        <Avatar destination={{ x: .68, z: 1.02 }} appearance={partnerAppearance} reducedMotion />
+      </Canvas>
+    </div>
+    <p className="room-preview-caption">Una casa para compartir y personalizar juntos.</p>
+  </div>;
 }
 
 function InteractionSpark({ kind, first, second }: { kind: Interaction; first: Destination; second: Destination }) {
