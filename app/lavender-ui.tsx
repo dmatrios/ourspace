@@ -2,6 +2,22 @@
 
 export type MainTab = 'overview' | 'movements' | 'couple' | 'more';
 
+function moveMonth(month: string, distance: number) {
+  const date = new Date(`${month}-01T00:00:00Z`);
+  date.setUTCMonth(date.getUTCMonth() + distance);
+  return date.toISOString().slice(0, 7);
+}
+
+export function LavenderMonthPicker({ month, onMonth }: { month: string; onMonth: (month: string) => void }) {
+  const label = new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(`${month}-01T00:00:00Z`));
+  return <div className="lav-month" role="group" aria-label="Mes del historial">
+    <button type="button" aria-label="Mes anterior" onClick={() => onMonth(moveMonth(month, -1))}><LavenderIcon name="back" /></button>
+    <strong>{label.charAt(0).toUpperCase() + label.slice(1)}</strong>
+    <button type="button" aria-label="Mes siguiente" onClick={() => onMonth(moveMonth(month, 1))}><LavenderIcon name="chevron" /></button>
+  </div>;
+}
+
 export function LavenderIcon({ name, size = 22 }: { name: 'home' | 'list' | 'heart' | 'more' | 'chevron' | 'back' | 'scooter' | 'goal' | 'chat' | 'tasks' | 'book' | 'calendar' | 'wallet' | 'sparkles'; size?: number }) {
   const common = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true as const };
   const paths: Record<typeof name, React.ReactNode> = {

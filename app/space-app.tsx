@@ -14,7 +14,8 @@ import CoupleOnboarding, { type CoupleOnboardingData } from './couple-onboarding
 import CoupleChat from './couple-chat';
 import type { DashboardQuickAction } from './home-dashboard';
 import LavenderHome from './lavender-home';
-import { CoupleHub, MoreHub } from './lavender-hubs';
+import { CoupleHub, MoreHub, WorkMovementsHub } from './lavender-hubs';
+import Appearance from './appearance';
 import { LavenderBrand, LavenderIcon, LavenderTabBar, type MainTab } from './lavender-ui';
 import GoogleCalendar from './google-calendar';
 import { defaultAvatar, type AvatarAppearance, type MemberAvatar } from './avatar';
@@ -39,7 +40,7 @@ type TaskPriority = 'high' | 'medium' | 'low';
 type TaskStatus = 'pending' | 'in_progress' | 'done';
 type TaskView = 'backlog' | 'today' | 'tomorrow' | 'date' | 'history';
 type WorkspaceTab = MainTab | 'home' | 'story' | 'avatar' | 'decor' | 'tasks' | 'taskNew' | 'calendar'
-  | 'goals' | 'chat' | 'expenses' | 'courier' | 'cycle' | 'lists' | 'wishes' | 'reminders' | 'account';
+  | 'goals' | 'chat' | 'expenses' | 'courier' | 'cycle' | 'lists' | 'wishes' | 'reminders' | 'account' | 'appearance';
 const navigationGroups: { label: string; items: { tab: WorkspaceTab; label: string }[] }[] = [
   { label: 'Tu día', items: [
     { tab: 'overview', label: 'Inicio' }, { tab: 'movements', label: 'Movimientos' }, { tab: 'couple', label: 'Pareja' }, { tab: 'more', label: 'Más' }, { tab: 'tasks', label: 'Tareas' },
@@ -55,7 +56,7 @@ const navigationGroups: { label: string; items: { tab: WorkspaceTab; label: stri
   ] },
   { label: 'Dinero y cuenta', items: [
     { tab: 'expenses', label: 'Gastos' }, { tab: 'courier', label: 'Reparto' },
-    { tab: 'account', label: 'Mi cuenta' },
+    { tab: 'account', label: 'Mi cuenta' }, { tab: 'appearance', label: 'Apariencia' },
   ] },
 ];
 const navigation = navigationGroups.flatMap((group) => group.items);
@@ -567,7 +568,8 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   return (
     <>
       <div className="workspace-navigation lav-workspace-header">
-        {tab !== mainTab && <button type="button" className="secondary lav-back" onClick={() => navigate(mainTab)}><LavenderIcon name="back" size={18} /> Volver</button>}
+        {tab !== mainTab && <button type="button" className="secondary lav-back" onClick={() =>
+          tab === 'courier' && mainTab === 'movements' ? navigate('movements', null, 'work') : navigate(mainTab)}><LavenderIcon name="back" size={18} /> Volver</button>}
         <button type="button" className="secondary menu-toggle" aria-expanded={menuOpen} aria-controls="workspace-menu"
           onClick={() => setMenuOpen(!menuOpen)}><span aria-hidden="true">☰</span> Menú <span className="current-view">· {navigation.find((item) => item.tab === tab)?.label}</span></button>
         {space?.state === 'paired' && <MissYou client={client} spaceId={space.id} userId={userId} onOpen={() => setMenuOpen(false)} />}
@@ -601,12 +603,14 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
           }} />
       ) : tab === 'more' ? (
         <MoreHub onNavigate={openHubDestination} />
+      ) : tab === 'appearance' ? (
+        <Appearance />
       ) : tab === 'movements' ? (
         <div className="lav-movements"><h1>Movimientos</h1><nav className="lav-scope-tabs" aria-label="Ámbito de movimientos">
           {([{ value: 'personal', label: 'Personal' }, { value: 'shared', label: 'Pareja' }, { value: 'work', label: 'Reparto' }] as const).map((item) =>
             <button key={item.value} type="button" aria-current={movementScope === item.value ? 'page' : undefined}
               onClick={() => chooseMovementScope(item.value)}>{item.label}</button>)}
-        </nav>{movementScope === 'work' ? <CourierWork client={client} userId={userId} paired={space?.state === 'paired'} onRoleChange={refreshAvatar} />
+        </nav>{movementScope === 'work' ? <WorkMovementsHub onNavigate={() => navigate('courier', null, 'work')} />
           : movementScope === 'shared' && !canEditHome ? <div className="lav-inline-status">Vincúlense o resuelvan el estado de su casa para registrar movimientos compartidos.</div>
           : <Expenses key={`${movementScope}:${quickAction ?? 'list'}`} client={client} userId={userId} spaceId={space?.id ?? null} canEditHome={canEditHome}
             initialKind={quickAction === 'expense' || quickAction === 'income' ? quickAction : null}
@@ -751,7 +755,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
             <button type="button" onClick={() => navigate('home')}>Ir a Casa</button></div>}
         </section>
       ) : tab === 'story' ? (
-        <section className="story-screen">
+        <section className="story-screen lav-child">
           {onboardingError && <p role="status" className="notice">No se pudo cargar su historia. Revisa la conexión.</p>}
           {space && onboarding ? <CoupleOnboarding key={space.id} data={onboarding} paired={space.state === 'paired'}
             canEdit={canEditCoupleProfile} onSave={async (values) => {
@@ -771,7 +775,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         <CoupleChat client={client} userId={userId} spaceId={space?.id ?? null} state={space?.state ?? null}
           partnerName={onboarding?.introductions.find((intro) => !intro.is_mine)?.display_name ?? 'Tu pareja'} />
       ) : tab === 'tasks' || tab === 'taskNew' ? (
-        <section className={tab === 'taskNew' ? 'panel task-create-panel' : 'panel'}>
+        <section className={tab === 'taskNew' ? 'panel task-create-panel lav-child' : 'panel lav-child'}>
           {tab === 'taskNew' && <nav className="task-create-nav" aria-label="Volver o conectar calendario">
             <button type="button" className="text-button" onClick={() => navigate('tasks')}>← Volver a tareas</button>
             <button type="button" className="text-button" onClick={() => navigate('calendar')}>Google Calendar</button>

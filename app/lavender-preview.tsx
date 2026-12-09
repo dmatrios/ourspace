@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { CoupleHub, MoreHub } from './lavender-hubs';
+import { CoupleHub, MoreHub, WorkMovementsHub } from './lavender-hubs';
+import Appearance from './appearance';
 import { LavenderHomeView, type HomeSummary } from './lavender-home';
-import { LavenderBrand, LavenderTabBar, type MainTab } from './lavender-ui';
+import { LavenderBrand, LavenderMonthPicker, LavenderTabBar, type MainTab } from './lavender-ui';
 import { moneyFromCents } from './lavender-money';
 
 const example: HomeSummary = {
@@ -18,6 +19,7 @@ const example: HomeSummary = {
 export default function LavenderPreview() {
   const [tab, setTab] = useState<MainTab>('overview');
   const [month, setMonth] = useState('2026-12');
+  const [movementScope, setMovementScope] = useState<'personal' | 'shared' | 'work'>('personal');
   const [detail, setDetail] = useState('');
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -40,14 +42,30 @@ export default function LavenderPreview() {
   return <div className="shell lav-preview-shell"><a href="#contenido" className="skip-link">Ir al contenido</a>
     <header className="topbar"><LavenderBrand /><Link className="lav-preview-enter" href="/">Entrar</Link></header>
     <main id="contenido"><p className="lav-preview-badge">Vista previa · datos de ejemplo</p>
-      {detail ? <section className="lav-preview-detail"><button type="button" onClick={() => setDetail('')}>← Volver</button><h1>{detail}</h1>
-        <p>Este acceso abre el módulo existente al entrar a tu cuenta. La vista previa no guarda cambios.</p><Link href="/">Entrar a OurSpace</Link></section>
+      {detail ? <section className="lav-preview-detail"><button type="button" onClick={() => setDetail('')}>← Volver</button>
+        {detail === 'appearance' ? <Appearance /> : <><h1>{detail}</h1>
+        <p>Este acceso abre el módulo existente al entrar a tu cuenta. La vista previa no guarda cambios.</p><Link href="/">Entrar a OurSpace</Link></>}</section>
       : tab === 'overview' ? <LavenderHomeView month={month} summary={example} tasks={[{ id: 'task-budget', title: 'Revisar presupuesto', shared: false }, { id: 'task-market', title: 'Armar lista del súper', shared: true }]}
           taskCount={3} onMonth={setMonth} onNavigate={openDetail} onTask={() => setDetail('Tareas de hoy')} />
         : tab === 'couple' ? <CoupleHub state="paired" goalCount={2} onNavigate={openDetail} onMissYou={() => setDetail('Te extraño')} />
-          : tab === 'movements' ? <div className="lav-hub"><h1>Movimientos</h1><div className="lav-scope-tabs"><button type="button" aria-current="page">Personal</button><button type="button" onClick={() => setDetail('Movimientos en pareja')}>Pareja</button><button type="button" onClick={() => setDetail('Movimientos de Reparto')}>Reparto</button></div>
-              <div className="lav-balance"><h2>Balance del mes</h2><strong className="lav-balance-amount">{moneyFromCents(4100)}</strong><div className="lav-balance-breakdown"><p><span>Ingresos</span><strong>{moneyFromCents(12000)}</strong></p><p><span>Gastos</span><strong>{moneyFromCents(7900)}</strong></p></div></div>
-              <p className="lav-empty">Ejemplo visual. En tu cuenta verás tus movimientos reales.</p></div>
+          : tab === 'movements' ? <div className="lav-hub"><h1>Movimientos</h1><div className="lav-scope-tabs" role="group" aria-label="Ámbito de movimientos">
+              {([{ id: 'personal', label: 'Personal' }, { id: 'shared', label: 'Pareja' }, { id: 'work', label: 'Reparto' }] as const).map((item) =>
+                <button key={item.id} type="button" aria-current={movementScope === item.id ? 'page' : undefined} onClick={() => setMovementScope(item.id)}>{item.label}</button>)}
+              </div>{movementScope === 'work' ? <WorkMovementsHub onNavigate={() => setDetail('Trabajo de reparto')} /> :
+                <section className="lav-expenses"><div className="lav-page-heading"><h2>Gastos e ingresos</h2><p>Consulta y corrige tus movimientos de cada mes.</p></div>
+                  <nav className="lav-switch" aria-label="Pantallas de movimientos"><button type="button" aria-current="page">Historial</button><button type="button" onClick={() => setDetail('Registrar movimiento')}>+ Registrar</button></nav>
+                  <LavenderMonthPicker month={month} onMonth={setMonth} />
+                  <div className="expense-totals"><p><strong>{movementScope === 'shared' ? 'Balance en pareja' : 'Balance personal'} del mes</strong><span>{moneyFromCents(month === '2026-12' ? movementScope === 'shared' ? -4000 : 4100 : 0)}</span></p></div>
+                  {month === '2026-12' ? <ul className="lav-expense-list">{(movementScope === 'shared' ? [
+                    { title: 'Mercado compartido', date: '7 dic. 2026 · Hogar', payer: 'Pagó: Yo', amount: '−S/ 40.00' },
+                  ] : [
+                    { title: 'Ingreso freelance', date: '7 dic. 2026 · Trabajo', payer: '', amount: '+S/ 120.00' },
+                    { title: 'Almuerzo', date: '8 dic. 2026 · Comida', payer: '', amount: '−S/ 79.00' },
+                  ]).map((item) => <li key={item.title}><div className="lav-expense-row"><span className="lav-expense-icon" aria-hidden="true">{item.amount[0]}</span>
+                      <div className="lav-expense-description"><strong>{item.title}</strong><small>{item.date}</small>{item.payer && <small>{item.payer}</small>}</div>
+                      <strong className="lav-expense-amount">{item.amount}</strong></div><div className="expense-actions"><button type="button" onClick={() => setDetail('Editar movimiento')}>Editar</button></div></li>)}</ul>
+                    : <p className="lav-empty">No hay movimientos en este mes.</p>}
+                </section>}</div>
             : <MoreHub onNavigate={openDetail} />}
     </main>
     <div className="lav-bottom-dock">{(tab === 'overview' || tab === 'movements') && <div className="lav-quick-actions"><button type="button" onClick={() => setDetail('Registrar gasto')}>− Gasto</button><button type="button" onClick={() => setDetail('Registrar ingreso')}>+ Ingreso</button></div>}
