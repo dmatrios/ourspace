@@ -167,10 +167,10 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
       <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" required /></AppLabel>
       <AppSelect label="Ámbito" name="scope" value={scope} options={viewScope === 'personal' ? scopes.slice(0, 1) : viewScope === 'shared' ? scopes.slice(1) : canEditHome ? scopes : scopes.slice(0, 1)} onValueChange={(value) => setScope(value as 'personal' | 'shared')} />
       {scope === 'shared' && canEditHome && <AppSelect label={entryKind === 'income' ? '¿Quién recibió?' : '¿Quién pagó?'} name="paid_by" value={paidBy} options={payerOptions} onValueChange={setPaidBy} />}
-      <details className="expense-more"><summary>Fecha y categoría</summary><div>
+      <div className="expense-date-category" aria-label="Fecha y categoría">
         <AppLabel>Fecha<AppDateInput name="occurred_on" defaultValue={todayInLima()} required /></AppLabel>
         <AppSelect label="Categoría" name="category" value={category} options={entryKind === 'income' ? incomeCategories : categories} onValueChange={setCategory} />
-      </div></details>
+      </div>
       <button disabled={busy}>Guardar {entryKind === 'income' ? 'ingreso' : 'gasto'}</button>
     </form></>}
     {screen === 'list' && (!loaded ? <div role="status" className="lav-expense-loading"><div className="lav-skeleton" /><div className="lav-skeleton" /><span className="visually-hidden">Cargando movimientos…</span></div>

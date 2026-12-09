@@ -905,18 +905,17 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
                   </button>
                   <span className="task-badges">
                     <StatusBadge tone={taskPriorityTone[task.priority]}>Prioridad {taskPriorityOptions.find((item) => item.value === task.priority)?.label.toLowerCase()}</StatusBadge>
-                    <StatusBadge tone={taskStatusTone[task.status]}>{taskStatuses.find((item) => item.value === task.status)?.label}</StatusBadge>
+                    <Menu width={190} position="bottom-end" shadow="md" transitionProps={{ transition: 'pop', duration: 120 }}>
+                      <Menu.Target><button type="button" className="task-status-trigger" disabled={busy || (task.space_id !== null && !canEditHome)}
+                        aria-label={`Cambiar estado de ${task.title}`}>
+                        <StatusBadge tone={taskStatusTone[task.status]}>{taskStatuses.find((item) => item.value === task.status)?.label}</StatusBadge><span aria-hidden="true">⌄</span>
+                      </button></Menu.Target>
+                      <Menu.Dropdown className="task-action-dropdown"><Menu.Label>Estado de la tarea</Menu.Label>
+                        {taskStatuses.map((status) => <Menu.Item key={status.value} disabled={busy || (task.space_id !== null && !canEditHome) || task.status === status.value}
+                          onClick={() => changeTaskStatus(task, status.value)}><StatusBadge tone={taskStatusTone[status.value]}>{status.label}</StatusBadge>{task.status === status.value ? ' ✓' : ''}</Menu.Item>)}
+                      </Menu.Dropdown>
+                    </Menu>
                   </span>
-                  <Menu width={190} position="bottom-end" shadow="md" transitionProps={{ transition: 'pop', duration: 120 }}>
-                    <Menu.Target><button type="button" className="task-menu-button secondary" aria-label={`Acciones de ${task.title}`}>···</button></Menu.Target>
-                    <Menu.Dropdown className="task-action-dropdown">
-                      <Menu.Label>Estado</Menu.Label>
-                      {taskStatuses.map((status) => <Menu.Item key={status.value} disabled={busy || (task.space_id !== null && !canEditHome) || task.status === status.value}
-                        onClick={() => changeTaskStatus(task, status.value)}><StatusBadge tone={taskStatusTone[status.value]}>{status.label}</StatusBadge>{task.status === status.value ? ' ✓' : ''}</Menu.Item>)}
-                      <Menu.Divider />
-                      <Menu.Item onClick={() => { setSelectedTaskId(task.id); setEditingTaskPriority(task.priority); }}>Ver detalles</Menu.Item>
-                    </Menu.Dropdown>
-                  </Menu>
                 </li>)}
               </ul>
             )}

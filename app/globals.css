@@ -870,9 +870,9 @@ body { background: radial-gradient(circle at 50% 0, var(--os-surface) 0, var(--o
 .lav-expense-loading { display: grid; gap: .6rem; }
 .lav-expenses .entry-kind-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem; padding: .25rem; border: 1px solid var(--os-border); border-radius: 18px; background: var(--os-accent-pale); }
 .lav-expenses .expense-form { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-.lav-expenses .expense-form > :first-child, .lav-expenses .expense-more, .lav-expenses .expense-form > button { grid-column: 1 / -1; }
+.lav-expenses .expense-form > :first-child, .lav-expenses .expense-date-category, .lav-expenses .expense-form > button { grid-column: 1 / -1; }
 .lav-expenses .expense-form > button { justify-self: stretch; }
-.lav-expenses .expense-more { padding: .8rem; border: 1px solid var(--os-border); border-radius: 14px; }
+.lav-expenses .expense-date-category { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: .65rem; padding: .75rem; border: 1px solid var(--os-border); border-radius: 16px; background: var(--os-accent-pale); }
 .lav-expenses .expense-edit-panel { border: 1px solid var(--os-border); border-radius: 18px; background: var(--os-accent-pale); }
 .lav-expenses .expense-edit { padding: 0; background: transparent; }
 .lav-expenses .mantine-InputWrapper-label, .lav-expenses label { color: var(--os-ink); font-weight: 650; }
@@ -1099,7 +1099,7 @@ html[data-os-theme='custom'] .lav-month { border-color: var(--os-border); backgr
 @media (prefers-reduced-motion: reduce) {
   .app-toast-progress { animation: none; }
 }
-@media (max-width: 42rem) { .lav-expenses .expense-form, .lav-expenses .expense-more > div { grid-template-columns: 1fr; } .lav-expense-row { grid-template-columns: 2rem minmax(0, 1fr); } .lav-expense-amount { grid-column: 2; } }
+@media (max-width: 42rem) { .lav-expenses .expense-form { grid-template-columns: 1fr; } .lav-expense-row { grid-template-columns: 2rem minmax(0, 1fr); } .lav-expense-amount { grid-column: 2; } }
 
 /* Superficies actuales: la única imagen pixelada queda dentro de la casa. */
 body { background-image: none; background-color: var(--os-canvas, var(--canvas)); }
@@ -1132,3 +1132,12 @@ button:not([class*='mantine-']), .button-link {
   button:not([class*='mantine-']), .button-link { transition: none; }
   .app-toast, .app-toast-progress, .notification-inbox, .status-badge { animation: none; transition: none; }
 }
+
+.lav-child .task-status-trigger { display: inline-flex; align-items: center; gap: .3rem; min-height: 2rem; padding: 0; border: 0; background: transparent; color: var(--os-ink); box-shadow: none; cursor: pointer; }
+.lav-child .task-status-trigger:disabled { cursor: not-allowed; opacity: .65; }
+.lav-child .task-status-trigger:not(:disabled):hover { border-radius: 999px; background: var(--os-accent-pale); }
+.lav-child .task-status-trigger > span:last-child { color: var(--os-muted); font-size: .85rem; }
+.lav-child .task-status-trigger:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 3px; border-radius: 8px; }
+.lav-expenses .expense-date-category .mantine-InputWrapper-root, .lav-expenses .expense-date-category .app-select-field { min-width: 0; }
+.lav-expenses .expense-date-category .mantine-Input-input, .lav-expenses .expense-date-category .mantine-Select-input { min-width: 0; padding-inline: .65rem; }
+@media (max-width: 360px) { .lav-expenses .expense-date-category { gap: .4rem; padding: .6rem; } .lav-expenses .expense-date-category .mantine-Input-input, .lav-expenses .expense-date-category .mantine-Select-input { font-size: .82rem; } }
