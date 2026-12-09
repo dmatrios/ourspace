@@ -1,11 +1,11 @@
 'use client';
 
-import { AppDateInput, AppInput, AppLabel } from './ui-fields';
+import { AppDateInput, AppInput, AppLabel, AppSelect } from './ui-fields';
+
 import AppToast from './app-toast';
 import CourierCloseImport from './courier-close-import';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import PixelSelect from './pixel-select';
 import { connect } from '../lib/supabase';
 import { allRows } from '../lib/supabase-pages';
 
@@ -225,7 +225,7 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
     <p>Ganancia bruta informada menos desembolsos registrados. Los cobros de pedidos no son ingresos adicionales.</p>
     {message && <AppToast message={message} setMessage={setMessage} />}
     <div className="courier-report-nav">
-      <PixelSelect label="Período" name="period" value={period} options={[{ value: 'day', label: 'Día' },
+      <AppSelect label="Período" name="period" value={period} options={[{ value: 'day', label: 'Día' },
         { value: 'week', label: 'Semana' }, { value: 'month', label: 'Mes' }]} onValueChange={(value) => setPeriod(value as typeof period)} />
       <button type="button" className="secondary" onClick={() => setAnchor(navigate(period, anchor, -1))}>← Anterior</button>
       <AppLabel>Fecha<AppDateInput value={anchor} onChange={(value) => { if (value) setAnchor(value); }} /></AppLabel>
@@ -253,7 +253,7 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
         <p>Esta semana: {money(report.confirmedGross)} confirmados · {money(report.unconfirmedGross)} registrados sin confirmar ·
           {' '}{money(report.operational + report.fuelSpent)} en gastos de trabajo · resultado neto estimado {money(result)}.</p>
         {platforms.length === 0 ? <p>Añade una plataforma para revisar tus ganancias.</p> : <>
-          <PixelSelect label="Plataforma" name="weekly_close_platform" value={closePlatformId || platforms[0].id}
+          <AppSelect label="Plataforma" name="weekly_close_platform" value={closePlatformId || platforms[0].id}
             options={platforms.map((platform) => ({ value: platform.id, label: platform.name }))} onValueChange={setClosePlatformId} />
           {(() => {
             const selectedPlatform = platforms.find((platform) => platform.id === (closePlatformId || platforms[0].id)) ?? platforms[0];

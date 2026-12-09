@@ -3,7 +3,7 @@
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Group } from 'three';
-import PixelSelect, { type PixelSelectOption } from './pixel-select';
+import { AppSelect, type AppSelectOption } from './ui-fields';
 import StatusBadge from './status-badge';
 import { defaultAvatar, type AvatarAppearance, type AvatarHairColor, type AvatarHairStyle, type AvatarOutfit, type MemberAvatar } from './avatar';
 import { connect } from '../lib/supabase';
@@ -150,13 +150,13 @@ const outfitColors: Record<AvatarOutfit, string> = {
   sage: '#668663', plum: '#946085', ocean: '#52758a', coral: '#c66f5e', courier_red: '#e43e64',
 };
 const hairColors: Record<AvatarHairColor, string> = { brown: '#5b4439', black: '#302d35', blonde: '#d2a85e' };
-const silhouetteOptions: PixelSelectOption[] = [
+const silhouetteOptions: AppSelectOption[] = [
   { value: 'neutral', label: 'Neutra' },
   { value: 'masculine', label: 'Masculina' },
   { value: 'feminine', label: 'Femenina' },
 ];
 const hairStyleLabels: Record<AvatarHairStyle, string> = { short: 'Corto', medium: 'Medio', long: 'Largo', curly: 'Rizado' };
-const hairColorOptions: PixelSelectOption[] = [
+const hairColorOptions: AppSelectOption[] = [
   { value: 'brown', label: 'Castaño' },
   { value: 'black', label: 'Negro' },
   { value: 'blonde', label: 'Rubio' },
@@ -545,11 +545,11 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
       {view === 'avatar' && <div className="room-controls"><section className="avatar-customization" aria-labelledby="avatar-customization-title">
           <h2 id="avatar-customization-title">Personaliza tu avatar</h2>
           <fieldset className="avatar-options" disabled={savingAppearance}>
-            <PixelSelect label="Silueta" name="avatar-silhouette" value={avatar.appearance.silhouette}
+            <AppSelect label="Silueta" name="avatar-silhouette" value={avatar.appearance.silhouette}
               options={silhouetteOptions} onValueChange={(value) => void changeAppearance('silhouette', value)} />
-            <PixelSelect label="Largo y peinado" name="avatar-hair-style" value={avatar.appearance.hair_style}
+            <AppSelect label="Largo y peinado" name="avatar-hair-style" value={avatar.appearance.hair_style}
               options={hairstyleOptions} onValueChange={(value) => void changeAppearance('hair_style', value)} />
-            <PixelSelect label="Color de cabello" name="avatar-hair-color" value={avatar.appearance.hair_color}
+            <AppSelect label="Color de cabello" name="avatar-hair-color" value={avatar.appearance.hair_color}
               options={hairColorOptions} onValueChange={(value) => void changeAppearance('hair_color', value)} />
             <div className="avatar-tone-picker"><strong>Tono de ropa</strong><div role="group" aria-label="Tono de ropa">
               {outfitOptions.map((option) => <button key={option.value} type="button" className="avatar-tone secondary"

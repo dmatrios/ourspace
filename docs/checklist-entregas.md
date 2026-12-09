@@ -16,6 +16,6 @@ Hay **12 entregas de trabajo** más el inventario inicial; los dos grupos de la 
 | 8 | Importar capturas con OCR local y confirmación manual | ✅ Implementado, migración aplicada, RLS/permisos verificados y desplegado. Falta revisión con capturas reales. |
 | 9 | Retirar estilos pixelados de pantallas, formularios, calendario y avisos; respetar el tema activo | ✅ Superficies, formularios y avisos modernizados con tokens del tema; despliegue correcto y Preview móvil revisado |
 | 10 | Microinteracciones accesibles y avisos de estado consistentes | ✅ Avisos accesibles, transiciones breves y respeto por movimiento reducido; desplegado en `main` |
-| 11 · Extra | Sistema personalizable de campos, etiquetas, controles y tokens visuales | 🟡 Campos reutilizables y paleta de cinco colores disponibles en Apariencia; ampliar el uso de los componentes al resto de módulos |
+| 11 · Extra | Sistema personalizable de campos, etiquetas, controles y tokens visuales | 🟡 Campos y selectores reutilizables, con etiquetas, estados y colores vinculados a tokens, aplicados en formularios de finanzas, reparto, tareas, pareja y ajustes; sigue pendiente permitir personalizar nombres de campos y etiquetas desde Preferencias |
 
 La entrega 3 debe mantener movimiento, dos avatares, presencia privada, reconexión, muebles, progreso y desbloqueos. Antes de retirar la escena anterior, hay que validar la nueva con dos cuentas.

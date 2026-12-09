@@ -1,6 +1,7 @@
 'use client';
 
-import { AppDateInput, AppInput, AppLabel, AppTextarea, AppTimeInput } from './ui-fields';
+import { AppDateInput, AppInput, AppLabel, AppTextarea, AppTimeInput, AppSelect, type AppSelectOption } from './ui-fields';
+
 import AppToast from './app-toast';
 import StatusBadge, { type StatusTone } from './status-badge';
 
@@ -23,7 +24,6 @@ import { defaultAvatar, type AvatarAppearance, type MemberAvatar } from './avata
 import InvitationActions from './invitation-actions';
 import MissYou from './miss-you';
 import SharedGoals, { overallGoalPercent, type SharedGoal } from './shared-goals';
-import PixelSelect, { type PixelSelectOption } from './pixel-select';
 import { connect } from '../lib/supabase';
 import { defaultRoomStyle, roomPalettes, type RoomPalette, type RoomStyle } from '../lib/room-style';
 
@@ -67,7 +67,7 @@ type Task = {
   requirements: string | null; created_at: string; completed_at: string | null;
 };
 
-const taskPriorityOptions: PixelSelectOption[] = [
+const taskPriorityOptions: AppSelectOption[] = [
   { value: 'high', label: 'Alta' },
   { value: 'medium', label: 'Normal' },
   { value: 'low', label: 'Baja' },
@@ -80,7 +80,7 @@ const taskStatuses: { value: TaskStatus; label: string }[] = [
 const taskStatusTone: Record<TaskStatus, StatusTone> = { pending: 'pending', in_progress: 'progress', done: 'done' };
 const taskPriorityTone: Record<TaskPriority, StatusTone> = { high: 'urgent', medium: 'pending', low: 'neutral' };
 
-const taskVisibilityOptions: PixelSelectOption[] = [
+const taskVisibilityOptions: AppSelectOption[] = [
   { value: 'personal', label: 'Solo yo' },
   { value: 'home', label: 'Compartida' },
 ];
@@ -867,11 +867,11 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
             <section className="task-plan-section task-plan-details" aria-labelledby="task-details-heading">
               <div className="task-plan-heading"><span aria-hidden="true">2</span><h2 id="task-details-heading">Organización</h2></div>
               <div className="task-plan-fields">
-                <PixelSelect label="Importancia" name="priority" value={newTaskPriority} options={taskPriorityOptions} tone={taskPriorityTone[newTaskPriority]}
+                <AppSelect label="Importancia" name="priority" value={newTaskPriority} options={taskPriorityOptions} tone={taskPriorityTone[newTaskPriority]}
                   onValueChange={(value) => setNewTaskPriority(value as TaskPriority)} />
-                <PixelSelect label="Estado" name="status" value={newTaskStatus} tone={taskStatusTone[newTaskStatus]}
+                <AppSelect label="Estado" name="status" value={newTaskStatus} tone={taskStatusTone[newTaskStatus]}
                   options={taskStatuses} onValueChange={(value) => setNewTaskStatus(value as TaskStatus)} />
-                <PixelSelect label="¿Quién la ve?" name="scope" onValueChange={setTaskScope}
+                <AppSelect label="¿Quién la ve?" name="scope" onValueChange={setTaskScope}
                   options={canEditHome ? [taskVisibilityOptions[0], {
                     value: 'home', label: space.state === 'retained' ? 'Casa conservada' : 'En pareja',
                   }] : [taskVisibilityOptions[0]]}
@@ -933,7 +933,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
                 onClick={() => changeTaskStatus(selectedTask, status.value)}>{status.label}</button>)}
             </div>
             <form key={selectedTask.id} className="task-edit-form" onSubmit={(event) => updateTaskDetails(event, selectedTask.id)}>
-              <PixelSelect label="Prioridad" name="priority" value={editingTaskPriority} options={taskPriorityOptions} tone={taskPriorityTone[editingTaskPriority]}
+              <AppSelect label="Prioridad" name="priority" value={editingTaskPriority} options={taskPriorityOptions} tone={taskPriorityTone[editingTaskPriority]}
                 onValueChange={(value) => setEditingTaskPriority(value as TaskPriority)} />
               <AppLabel>Fecha límite<AppDateInput name="due_on" defaultValue={selectedTask.due_on ?? ''} /></AppLabel>
               <AppTimeInput label="Hora límite (opcional)" name="due_time" defaultValue={selectedTask.due_time?.slice(0, 5) ?? ''} clearable />

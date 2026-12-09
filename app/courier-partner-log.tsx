@@ -1,12 +1,12 @@
 'use client';
 
-import { AppInput, AppLabel } from './ui-fields';
+import { AppInput, AppLabel, AppSelect } from './ui-fields';
+
 import AppToast from './app-toast';
 import StatusBadge from './status-badge';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
-import PixelSelect from './pixel-select';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
 type Item = { id: string; name: string };
@@ -86,11 +86,11 @@ export default function CourierPartnerLog({ client }: { client: Client }) {
           <button type="button" className={kind === 'expense' ? '' : 'secondary'} aria-pressed={kind === 'expense'} onClick={() => setKind('expense')}>Gasto de trabajo</button>
         </div>
         <form className="courier-form" key={kind} onSubmit={(event) => void submit(event)}>
-          {kind === 'expense' && <PixelSelect label="Categoría" name="category_id" value={selectedCategory}
+          {kind === 'expense' && <AppSelect label="Categoría" name="category_id" value={selectedCategory}
             onValueChange={setCategoryId} options={context.categories.map((item) => ({ value: item.id, label: item.name }))} />}
           <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" required /></AppLabel>
           <AppLabel>Descripción<AppInput name="description" maxLength={200} required={kind === 'expense'} placeholder={kind === 'receipt' ? 'Pedido o referencia' : '¿En qué se gastó?'} /></AppLabel>
-          <PixelSelect label="Medio de pago" name="method" value={method} onValueChange={setMethod} options={[
+          <AppSelect label="Medio de pago" name="method" value={method} onValueChange={setMethod} options={[
             { value: 'cash', label: 'Efectivo' }, { value: 'yape', label: 'Yape' },
             { value: 'plin', label: 'Plin' }, { value: 'card', label: 'Tarjeta' },
           ]} />

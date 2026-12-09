@@ -1,6 +1,6 @@
 'use client';
 
-import { useAppTheme, type AppTheme } from './ui-provider';
+import { defaultCustomPalette, useAppTheme, type AppTheme } from './ui-provider';
 import { AppField, AppInput } from './ui-fields';
 
 const choices: { id: AppTheme; name: string; description: string }[] = [
@@ -35,9 +35,7 @@ export default function Appearance() {
         <AppField label="Acento"><AppInput type="color" value={customPalette.accent} onChange={(event) => updateColor('accent', event.currentTarget.value)} /></AppField>
       </div>
       <div className="lav-custom-palette-actions">
-        <button type="button" className="secondary" onClick={() => setCustomPalette({
-          canvas: '#f7f6fb', surface: '#ffffff', ink: '#0d123b', border: '#dcd8fa', accent: '#5d55e7',
-        })}>Restablecer mi paleta</button>
+        <button type="button" className="secondary" onClick={() => setCustomPalette(defaultCustomPalette)}>Restablecer mi paleta</button>
       </div>
     </section>
     <p className="lav-appearance-note">La decoración de la casa se cambia dentro de Nuestra casa.</p>

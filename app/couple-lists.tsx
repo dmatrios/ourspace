@@ -1,13 +1,13 @@
 'use client';
 
-import { AppFileInput, AppInput, AppLabel, AppTable } from './ui-fields';
+import { AppFileInput, AppInput, AppLabel, AppTable, AppSelect } from './ui-fields';
+
 import AppToast from './app-toast';
 import StatusBadge from './status-badge';
 
 import Image from 'next/image';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
-import PixelSelect from './pixel-select';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
 type Craving = { id: string; title: string; kind: 'food' | 'dessert'; urgency: 'low' | 'normal' | 'high'; note: string; tried: boolean; created_at: string };
@@ -110,8 +110,8 @@ export default function CoupleLists({ client, userId, spaceId, canEdit, view, on
       <h2>Añadir antojo</h2>
       <form className="life-form" onSubmit={addCraving}>
         <AppLabel>Comida o postre<AppInput name="title" maxLength={120} required placeholder="Ej. Pie de limón" /></AppLabel>
-        <PixelSelect label="Tipo" name="kind" value={kind} options={[{ value: 'food', label: 'Comida' }, { value: 'dessert', label: 'Postre' }]} onValueChange={setKind} />
-        <PixelSelect label="Urgencia" name="urgency" value={urgency} tone={urgency === 'high' ? 'urgent' : urgency === 'low' ? 'neutral' : 'pending'} options={[{ value: 'low', label: 'Cuando se pueda' }, { value: 'normal', label: 'Pronto' }, { value: 'high', label: '¡Se me antoja ya!' }]} onValueChange={setUrgency} />
+        <AppSelect label="Tipo" name="kind" value={kind} options={[{ value: 'food', label: 'Comida' }, { value: 'dessert', label: 'Postre' }]} onValueChange={setKind} />
+        <AppSelect label="Urgencia" name="urgency" value={urgency} tone={urgency === 'high' ? 'urgent' : urgency === 'low' ? 'neutral' : 'pending'} options={[{ value: 'low', label: 'Cuando se pueda' }, { value: 'normal', label: 'Pronto' }, { value: 'high', label: '¡Se me antoja ya!' }]} onValueChange={setUrgency} />
         <details className="form-more"><summary>Agregar nota</summary><div>
           <AppLabel>Nota<AppInput name="note" maxLength={300} placeholder="¿Dónde quieren probarlo?" /></AppLabel>
         </div></details>

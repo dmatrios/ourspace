@@ -1,10 +1,10 @@
 'use client';
 
-import { AppCheckbox, AppDateInput, AppDateTimeInput, AppInput, AppLabel } from './ui-fields';
+import { AppCheckbox, AppDateInput, AppDateTimeInput, AppInput, AppLabel, AppSelect } from './ui-fields';
+
 import AppToast from './app-toast';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import PixelSelect from './pixel-select';
 import { connect } from '../lib/supabase';
 import { clearCourierDraft, readCourierDraft, saveCourierDraft } from '../lib/courier-draft';
 import { allRows } from '../lib/supabase-pages';
@@ -74,9 +74,9 @@ function ExpenseEditor({ item, categories, ruc, busy, onSave }: {
       <AppLabel>Descripción<AppInput name="description" defaultValue={item.description} maxLength={200} required /></AppLabel>
       <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={item.amount} required /></AppLabel>
       <AppLabel>Fecha<AppDateInput name="occurred_on" defaultValue={item.occurred_at.slice(0, 10)} required /></AppLabel>
-      <PixelSelect label="Categoría" name="category" value={categoryId} options={categories.map((cat) => ({ value: cat.id, label: cat.name }))}
+      <AppSelect label="Categoría" name="category" value={categoryId} options={categories.map((cat) => ({ value: cat.id, label: cat.name }))}
         onValueChange={setCategoryId} />
-      <PixelSelect label="Método" name="method" value={paymentMethod} options={methods} onValueChange={setPaymentMethod} />
+      <AppSelect label="Método" name="method" value={paymentMethod} options={methods} onValueChange={setPaymentMethod} />
       {paymentMethod === 'cash' && <AppLabel>Efectivo entregado<AppInput name="cash_paid" type="number" min="0" step="0.01" defaultValue={item.cash_paid ?? ''} /></AppLabel>}
       <AppLabel className="courier-check"><AppCheckbox name="paid_with_ruc" defaultChecked={item.paid_with_ruc}
         disabled={!ruc && !item.paid_with_ruc} /> Se pagó con mi RUC {ruc ? `(${ruc})` : '· configúralo en Ajustes'}</AppLabel>
@@ -95,8 +95,8 @@ function ReceiptEditor({ item, shifts, busy, onSave }: {
   return <details><summary>Editar cobro</summary>
     <form className="courier-form" onSubmit={(event) => { event.preventDefault(); onSave(new FormData(event.currentTarget), method, shiftId); }}>
       <AppLabel>Importe<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={item.amount} required /></AppLabel>
-      <PixelSelect label="Método" name="method" value={method} options={methods} onValueChange={setMethod} />
-      <PixelSelect label="Jornada" name="shift" value={shiftId} options={[{ value: '', label: 'Sin jornada' },
+      <AppSelect label="Método" name="method" value={method} options={methods} onValueChange={setMethod} />
+      <AppSelect label="Jornada" name="shift" value={shiftId} options={[{ value: '', label: 'Sin jornada' },
         ...shifts.filter((shift) => shift.platform_id === item.platform_id && shiftAt(shift, item.occurred_at))
           .map((shift) => ({ value: shift.id, label: dateTime.format(new Date(shift.started_at)) }))]}
         onValueChange={setShiftId} />
@@ -115,7 +115,7 @@ function FuelEditor({ item, busy, onSave }: { item: Fuel; busy: boolean; onSave:
       <AppLabel>Importe<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={item.amount} required /></AppLabel>
       <AppLabel>Litros<AppInput name="liters" type="number" min="0.001" step="0.001" defaultValue={item.liters ?? ''} /></AppLabel>
       <AppLabel>Odómetro<AppInput name="odometer_km" type="number" min="0" step="0.1" defaultValue={item.odometer_km ?? ''} /></AppLabel>
-      <PixelSelect label="Método" name="method" value={method} options={methods} onValueChange={setMethod} />
+      <AppSelect label="Método" name="method" value={method} options={methods} onValueChange={setMethod} />
       {method === 'cash' && <AppLabel>Efectivo entregado<AppInput name="cash_paid" type="number" min="0" step="0.01" defaultValue={item.cash_paid ?? ''} /></AppLabel>}
       <AppLabel className="courier-check"><AppCheckbox name="full_tank" defaultChecked={item.full_tank} /> Tanque lleno</AppLabel>
       <AppLabel>Notas<AppInput name="notes" defaultValue={item.notes} maxLength={500} /></AppLabel>
@@ -131,7 +131,7 @@ function CategoryRemoval({ item, categories, busy, onRemove }: {
   const alternatives = categories.filter((candidate) => candidate.id !== item.id && candidate.kind === item.kind);
   return <details><summary>Eliminar categoría</summary>
     <p>Si ya tiene gastos o reglas, elige otra categoría del mismo tipo para conservarlos.</p>
-    <PixelSelect label="Reasignar registros a" name={`category-replace-${item.id}`} value={replacement}
+    <AppSelect label="Reasignar registros a" name={`category-replace-${item.id}`} value={replacement}
       options={[{ value: '', label: 'No reasignar' }, ...alternatives.map((candidate) => ({ value: candidate.id, label: candidate.name }))]}
       onValueChange={setReplacement} />
     <button type="button" className="danger" disabled={busy} onClick={() => {
@@ -253,10 +253,10 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
       <p>Registra el importe que informa la plataforma. Propinas y bonos sólo se agregan al bruto cuando no están incluidos.</p>
       <form className="courier-form" onSubmit={addEarning}>
         {(earningMode === 'daily' || forceDailyEarning) && !initialShiftId ? <>
-          <PixelSelect label="Plataforma" name="platform" value={platformId || platforms[0]?.id || ''}
+          <AppSelect label="Plataforma" name="platform" value={platformId || platforms[0]?.id || ''}
             options={platforms.map((item) => ({ value: item.id, label: item.name }))} onValueChange={setPlatformId} />
           <AppLabel>Fecha<AppDateInput name="earned_on" defaultValue={today()} required /></AppLabel>
-        </> : <PixelSelect label="Jornada" name="shift" value={shiftId} options={shifts.map((item) => ({ value: item.id,
+        </> : <AppSelect label="Jornada" name="shift" value={shiftId} options={shifts.map((item) => ({ value: item.id,
           label: `${platforms.find((p) => p.id === item.platform_id)?.name} · ${dateTime.format(new Date(item.started_at))}` }))}
           onValueChange={setShiftId} />}
         <AppLabel>Importe informado (PEN)<AppInput type="number" name="reported_amount" min="0" step="0.01" required /></AppLabel>
@@ -310,15 +310,15 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
           description: String(data.get('description') ?? '').trim(),
         }); if (error) throw error; form.reset(); setReceiptAt(limaDateTime(new Date())); setReceiptShiftId('');
           clearCourierDraft(userId, 'receipt'); }, 'Cobro registrado.'); }}>
-        <PixelSelect label="Plataforma" name="platform" value={receiptPlatformId || platforms[0]?.id || ''}
+        <AppSelect label="Plataforma" name="platform" value={receiptPlatformId || platforms[0]?.id || ''}
           options={platforms.map((item) => ({ value: item.id, label: item.name }))} onValueChange={(value) => { setReceiptPlatformId(value); setReceiptShiftId(''); }} />
-        <PixelSelect label="Jornada" name="shift" value={receiptShiftId} options={shiftOptions.filter((item) => !item.value || shifts.some((s) =>
+        <AppSelect label="Jornada" name="shift" value={receiptShiftId} options={shiftOptions.filter((item) => !item.value || shifts.some((s) =>
           s.id === item.value && s.platform_id === (receiptPlatformId || platforms[0]?.id) && shiftAt(s, fromLimaDateTime(receiptAt))))}
           onValueChange={setReceiptShiftId} />
         <AppLabel>Fecha y hora del cobro<AppDateTimeInput name="occurred_at" value={receiptAt}
           onValueChange={(value) => { setReceiptAt(value); setReceiptShiftId(''); }} required /></AppLabel>
         <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={receiptDraft?.amount ?? ''} required /></AppLabel>
-        <PixelSelect label="Método" name="method" value={receiptMethod} options={methods} onValueChange={setReceiptMethod} />
+        <AppSelect label="Método" name="method" value={receiptMethod} options={methods} onValueChange={setReceiptMethod} />
         {receiptMethod === 'cash' && <AppLabel>Efectivo recibido (para calcular vuelto)<AppInput name="cash_received" type="number" min="0" step="0.01" defaultValue={receiptDraft?.cash_received ?? ''} /></AppLabel>}
         <AppLabel>Detalle<AppInput name="description" maxLength={200} defaultValue={receiptDraft?.description ?? ''} /></AppLabel>
         <button disabled={busy || platforms.length === 0}>Registrar cobro</button>
@@ -331,7 +331,7 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
         <p>{dateTime.format(new Date(item.occurred_at))} · {platforms.find((p) => p.id === item.platform_id)?.name} · {item.shift_id ? 'Vinculado a jornada' : 'Sin jornada'}
           {item.cash_received ? ` · Vuelto ${asMoney((cents(item.cash_received) - cents(item.amount)) / 100)}` : ''}
           {item.entered_by && item.entered_by !== userId ? ' · Registrado por tu pareja' : ''}</p>
-        {!item.shift_id && <PixelSelect label="Asociar a jornada" name={`receipt-${item.id}`} value="" options={shiftOptions.filter((option) =>
+        {!item.shift_id && <AppSelect label="Asociar a jornada" name={`receipt-${item.id}`} value="" options={shiftOptions.filter((option) =>
           option.value && shifts.some((s) => s.id === option.value && s.platform_id === item.platform_id && shiftAt(s, item.occurred_at)))}
           onValueChange={(value) => void act(async () => {
           const { error } = await client.from('courier_receipts').update({ shift_id: value }).eq('id', item.id); if (error) throw error;
@@ -359,7 +359,7 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
           user_id: userId, name: String(data.get('name')).trim(), kind: categoryKind,
         }); if (error) throw error; form.reset(); }, 'Categoría creada.'); }}>
         <AppLabel>Nueva categoría<AppInput name="name" maxLength={80} required /></AppLabel>
-        <PixelSelect label="Tipo" name="kind" value={categoryKind}
+        <AppSelect label="Tipo" name="kind" value={categoryKind}
           options={[{ value: 'operational', label: 'Operativa' }, { value: 'personal', label: 'Personal' }]} onValueChange={setCategoryKind} />
         <button disabled={busy}>Añadir categoría</button>
       </form>
@@ -388,11 +388,11 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
         <AppLabel>Descripción<AppInput name="description" maxLength={200} defaultValue={expenseDraft?.description ?? ''} required /></AppLabel>
         <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={expenseDraft?.amount ?? ''} required /></AppLabel>
         <AppLabel>Fecha<AppDateInput name="occurred_on" defaultValue={expenseDraft?.occurred_on ?? today()} required /></AppLabel>
-        <PixelSelect label="Categoría" name="category" value={expenseCategoryId || activeCategories[0]?.id || ''}
+        <AppSelect label="Categoría" name="category" value={expenseCategoryId || activeCategories[0]?.id || ''}
           options={activeCategories.map((item) => ({ value: item.id, label: `${item.name} · ${item.kind === 'operational' ? 'Trabajo' : 'Personal'}` }))}
           onValueChange={setExpenseCategoryId} />
-        <PixelSelect label="Jornada" name="shift" value={expenseShiftId} options={shiftOptions} onValueChange={setExpenseShiftId} />
-        <PixelSelect label="Método de pago" name="method" value={expenseMethod} options={methods} onValueChange={setExpenseMethod} />
+        <AppSelect label="Jornada" name="shift" value={expenseShiftId} options={shiftOptions} onValueChange={setExpenseShiftId} />
+        <AppSelect label="Método de pago" name="method" value={expenseMethod} options={methods} onValueChange={setExpenseMethod} />
         {expenseMethod === 'cash' && <AppLabel>Efectivo entregado (opcional)<AppInput name="cash_paid" type="number" min="0" step="0.01" defaultValue={expenseDraft?.cash_paid ?? ''} /></AppLabel>}
         <AppLabel className="courier-check"><AppCheckbox name="paid_with_ruc"
           defaultChecked={Boolean(ruc && expenseDraft?.paid_with_ruc === 'on')} disabled={!ruc} />
@@ -426,9 +426,9 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
         <AppLabel>Descripción<AppInput name="description" maxLength={200} required /></AppLabel>
         <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" required /></AppLabel>
         <AppLabel>Primera fecha<AppDateInput name="anchor_date" defaultValue={today()} required /></AppLabel>
-        <PixelSelect label="Categoría" name="category" value={recurringCategoryId || activeCategories[0]?.id || ''}
+        <AppSelect label="Categoría" name="category" value={recurringCategoryId || activeCategories[0]?.id || ''}
           options={activeCategories.map((item) => ({ value: item.id, label: item.name }))} onValueChange={setRecurringCategoryId} />
-        <PixelSelect label="Frecuencia" name="cadence" value={recurringCadence}
+        <AppSelect label="Frecuencia" name="cadence" value={recurringCadence}
           options={[{ value: 'weekly', label: 'Semanal' }, { value: 'monthly', label: 'Mensual' }]} onValueChange={setRecurringCadence} />
         <button disabled={busy || activeCategories.length === 0}>Crear regla</button>
       </form>
@@ -484,8 +484,8 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
         <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" required /></AppLabel>
         <AppLabel>Litros<AppInput name="liters" type="number" min="0.001" step="0.001" /></AppLabel>
         <AppLabel>Odómetro (km)<AppInput name="odometer_km" type="number" min="0" step="0.1" /></AppLabel>
-        <PixelSelect label="Jornada" name="shift" value={fuelShiftId} options={shiftOptions} onValueChange={setFuelShiftId} />
-        <PixelSelect label="Método" name="method" value={fuelMethod} options={methods} onValueChange={setFuelMethod} />
+        <AppSelect label="Jornada" name="shift" value={fuelShiftId} options={shiftOptions} onValueChange={setFuelShiftId} />
+        <AppSelect label="Método" name="method" value={fuelMethod} options={methods} onValueChange={setFuelMethod} />
         {fuelMethod === 'cash' && <AppLabel>Efectivo entregado<AppInput name="cash_paid" type="number" min="0" step="0.01" /></AppLabel>}
         <AppLabel className="courier-check"><AppCheckbox name="full_tank" /> Tanque lleno</AppLabel>
         <AppLabel>Notas<AppInput name="notes" maxLength={500} /></AppLabel>

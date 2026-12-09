@@ -67,12 +67,12 @@ p { color: var(--muted); line-height: 1.55; }
 .notice { border: 1px solid var(--os-border, #bc9f64); border-radius: 14px; background: var(--os-accent-pale, #f1dfad); color: var(--os-ink, var(--ink)); padding: .75rem; margin-bottom: .8rem; overflow-wrap: anywhere; }
 .status-badge { display: inline-flex; align-items: center; gap: .38rem; width: fit-content; max-width: 100%; padding: .2rem .5rem; border: 1px solid var(--status-border); background: var(--status-bg); color: var(--status-ink); font-size: .82rem; font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; }
 .status-badge::before { content: ''; flex: none; width: .48rem; height: .48rem; border-radius: 50%; background: currentColor; }
-.status-badge[data-tone='pending'], .pixel-select-field[data-tone='pending'] { --status-border: #b48225; --status-bg: #fff0c2; --status-ink: #76500c; }
-.status-badge[data-tone='progress'], .pixel-select-field[data-tone='progress'] { --status-border: #6094b1; --status-bg: #deedf5; --status-ink: #20536e; }
-.status-badge[data-tone='done'], .pixel-select-field[data-tone='done'] { --status-border: #66966f; --status-bg: #e0efdc; --status-ink: #245a38; }
-.status-badge[data-tone='paused'], .pixel-select-field[data-tone='paused'] { --status-border: #89939a; --status-bg: #eceeef; --status-ink: #49545b; }
-.status-badge[data-tone='urgent'], .pixel-select-field[data-tone='urgent'] { --status-border: #bb6470; --status-bg: #f8e0de; --status-ink: #862e3d; }
-.status-badge[data-tone='neutral'], .pixel-select-field[data-tone='neutral'] { --status-border: #9ba29c; --status-bg: #eef0e6; --status-ink: #4c5a50; }
+.status-badge[data-tone='pending'], .app-select-field[data-tone='pending'] { --status-border: #b48225; --status-bg: #fff0c2; --status-ink: #76500c; }
+.status-badge[data-tone='progress'], .app-select-field[data-tone='progress'] { --status-border: #6094b1; --status-bg: #deedf5; --status-ink: #20536e; }
+.status-badge[data-tone='done'], .app-select-field[data-tone='done'] { --status-border: #66966f; --status-bg: #e0efdc; --status-ink: #245a38; }
+.status-badge[data-tone='paused'], .app-select-field[data-tone='paused'] { --status-border: #89939a; --status-bg: #eceeef; --status-ink: #49545b; }
+.status-badge[data-tone='urgent'], .app-select-field[data-tone='urgent'] { --status-border: #bb6470; --status-bg: #f8e0de; --status-ink: #862e3d; }
+.status-badge[data-tone='neutral'], .app-select-field[data-tone='neutral'] { --status-border: #9ba29c; --status-bg: #eef0e6; --status-ink: #4c5a50; }
 .app-toast { position: fixed; z-index: 80; right: max(.75rem, env(safe-area-inset-right)); bottom: max(.75rem, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: .7rem; width: min(28rem, calc(100vw - 1.5rem)); min-height: 3.7rem; padding: .65rem .7rem .65rem .85rem; border: 2px solid #bc9f64; background: #f1dfad; color: var(--ink); box-shadow: 4px 4px 0 var(--shadow); animation: app-toast-enter .2s ease-out; }
 .app-toast-message { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
 .app-toast-timer { position: relative; display: grid; flex: none; place-items: center; width: 32px; height: 32px; color: var(--green); font-size: .75rem; font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -158,28 +158,25 @@ button.app-toast-close { flex: none; min-width: 32px; min-height: 32px; padding:
 .invite-actions .share-link:last-of-type { color: var(--ink); background: var(--soft); }
 .share-status { min-height: 1.4em; color: var(--muted); font-size: .9rem; }
 .field-hint { margin-top: -.55rem; font-size: .9rem; }
-.pixel-select-field { min-width: 0; font-weight: 650; }
-.pixel-select-field[data-tone] .mantine-Select-input { border-color: var(--status-border); background: var(--status-bg); color: var(--status-ink); }
+.app-select-field { min-width: 0; color: var(--os-ink); }
+.app-select-field[data-tone] .mantine-Select-input { border-color: var(--status-border); background: var(--status-bg); color: var(--status-ink); }
 .mantine-InputWrapper-root, .mantine-TextInput-root, .mantine-Textarea-root, .mantine-DateInput-root, .mantine-DateTimePicker-root, .mantine-TimePicker-root, .mantine-Select-root { width: 100%; min-width: 0; }
-.mantine-InputWrapper-label { color: var(--ink); font-weight: 650; line-height: 1.3; }
-.mantine-Input-input, .mantine-Select-input, .mantine-DateInput-input, .mantine-DateTimePicker-input, .mantine-TimePicker-input, .mantine-FileInput-input { min-height: 44px; border: 2px solid #927e63; border-radius: 0; background: #fffdf0; color: var(--ink); }
-.mantine-Input-input:focus, .mantine-Select-input:focus { border-color: var(--green); outline: 3px solid #984c40; outline-offset: 2px; }
-.mantine-Select-dropdown, .mantine-DateInput-dropdown, .mantine-DateTimePicker-dropdown, .mantine-TimePicker-dropdown { border: 2px solid var(--wood); border-radius: 0; background: var(--paper); box-shadow: 3px 3px 0 var(--shadow); }
-.mantine-Select-option[data-combobox-selected] { background: var(--soft); color: var(--ink); }
-.pixel-select-dropdown { border: 2px solid var(--wood); border-radius: 0; background: var(--paper); box-shadow: 3px 3px 0 var(--shadow); }
-.pixel-select-option { min-height: 42px; padding: .6rem .75rem; border-radius: 0; color: var(--ink); font-weight: 650; }
-.pixel-select-option + .pixel-select-option { border-top: 1px solid #d9c79a; }
-.pixel-select-option[data-combobox-selected] { background: var(--soft); color: var(--ink); }
-.mantine-TimePicker-input { min-height: 44px; border: 2px solid #927e63; border-radius: 0; background: #fffdf0; color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 700; }
-.app-time-segment { color: var(--ink); font-variant-numeric: tabular-nums; font-weight: 700; }
-.app-time-dropdown { width: min(18rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); padding: .65rem; border: 2px solid var(--wood); border-radius: 0; background: var(--paper); box-shadow: 3px 3px 0 var(--shadow); }
+.mantine-InputWrapper-label { color: var(--os-ink); font-weight: var(--os-field-label-weight); line-height: 1.3; }
+.mantine-Input-input, .mantine-Select-input, .mantine-DateInput-input, .mantine-DateTimePicker-input, .mantine-TimePicker-input, .mantine-FileInput-input { min-height: var(--os-control-height); padding: var(--os-control-padding); border: var(--os-control-border-width) solid var(--os-border); border-radius: var(--os-control-radius); background: var(--os-surface); color: var(--os-ink); }
+.mantine-Input-input:focus-visible, .mantine-Select-input:focus-visible { border-color: var(--os-accent); outline: 2px solid var(--os-focus); outline-offset: 2px; }
+.mantine-Select-dropdown, .mantine-DateInput-dropdown, .mantine-DateTimePicker-dropdown, .mantine-TimePicker-dropdown, .app-select-dropdown { border: var(--os-control-border-width) solid var(--os-border); border-radius: var(--os-control-radius); background: var(--os-surface); box-shadow: 0 10px 24px color-mix(in srgb, var(--os-ink) 10%, transparent); }
+.mantine-Select-option[data-combobox-selected], .app-select-option[data-combobox-selected], .app-select-option:hover { background: var(--os-accent-pale); color: var(--os-ink); }
+.app-select-option { min-height: 42px; padding: .6rem .75rem; border-radius: 9px; color: var(--os-ink); font-weight: 600; }
+.app-select-option + .app-select-option { border-top: 1px solid var(--os-border); }
+.mantine-TimePicker-input { font-variant-numeric: tabular-nums; font-weight: 700; }
+.app-time-segment { color: var(--os-ink); font-variant-numeric: tabular-nums; font-weight: 700; }
+.app-time-dropdown { width: min(18rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); padding: .65rem; border: var(--os-control-border-width) solid var(--os-border); border-radius: var(--os-control-radius); background: var(--os-surface); box-shadow: 0 10px 24px color-mix(in srgb, var(--os-ink) 10%, transparent); }
 .app-time-wheels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
-.app-time-wheel { min-width: 0; border: 1px solid #d9c79a; background: #fffaf0; }
+.app-time-wheel { min-width: 0; border: 1px solid var(--os-border); border-radius: var(--os-control-radius); background: var(--os-surface); }
 .app-time-wheel-list { padding: .2rem; }
-.app-time-option { display: block; width: 100%; min-height: 42px; border-radius: 0; color: var(--ink); font-variant-numeric: tabular-nums; font-size: 1rem; font-weight: 700; }
-.app-time-option[data-active] { background: var(--green); color: #fff; }
-.mantine-Checkbox-input { border: 2px solid #927e63; border-radius: 0; background: #fffdf0; }
-.mantine-Checkbox-input:checked { background: var(--green); border-color: var(--green); }
+.app-time-option { display: block; width: 100%; min-height: 42px; border-radius: 9px; color: var(--os-ink); font-variant-numeric: tabular-nums; font-size: 1rem; font-weight: 700; }
+.mantine-Checkbox-input { border: var(--os-control-border-width) solid var(--os-border); border-radius: 6px; background: var(--os-surface); }
+.mantine-Checkbox-input:checked { background: var(--os-accent); border-color: var(--os-accent); }
 .mantine-Table-table { background: #fffaf0; }
 .tabs { display: flex; flex-wrap: wrap; gap: .55rem; margin-bottom: 1rem; }
 .tabs button[aria-pressed=false] { color: var(--ink); background: var(--soft); }
@@ -285,7 +282,7 @@ button.app-toast-close { flex: none; min-width: 32px; min-height: 32px; padding:
 .task-views button[aria-pressed=true] { background: var(--green); color: white; }
 .task-views button span { display: inline-grid; min-width: 1.4rem; height: 1.4rem; margin-left: .2rem; padding-inline: .25rem; place-items: center; border: 1px solid currentColor; font-size: .8rem; }
 .task-date-picker { max-width: 18rem; }
-.task-form .pixel-select-field { min-width: 0; }
+.task-form .app-select-field { min-width: 0; }
 .task-requirements { grid-column: 1 / -2; }
 .tasks { list-style: none; padding: 0; margin: 0; }
 .tasks li { border-top: 1px solid #d9c79a; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .45rem .6rem; align-items: center; padding-block: .8rem; }
@@ -478,7 +475,7 @@ progress[data-tone='done'] { accent-color: #357048; }
 .courier-onboarding-steps li[data-current='true'] { border-color: var(--os-accent); background: var(--os-accent-soft); color: var(--os-ink); }
 .courier-onboarding-steps li[data-complete='true'] { border-color: var(--os-border); background: var(--os-accent-pale); color: var(--os-focus); }
 .courier-onboarding-stage { display: grid; justify-items: start; gap: .85rem; width: min(100%, 40rem); padding: clamp(1rem, 3vw, 1.5rem); border: 1px solid var(--os-border); border-radius: 22px; background: var(--os-surface); box-shadow: 0 10px 26px color-mix(in srgb, var(--os-ink) 6%, transparent); }
-.courier-onboarding-stage > .courier-form, .courier-onboarding-stage > .pixel-select-field, .courier-onboarding-stage > .form-more { width: 100%; }
+.courier-onboarding-stage > .courier-form, .courier-onboarding-stage > .app-select-field, .courier-onboarding-stage > .form-more { width: 100%; }
 .courier-onboarding-stage > p { max-width: 36rem; }
 .courier-onboarding-actions { display: flex; flex-wrap: wrap; gap: .3rem .75rem; padding-top: .6rem; border-top: 1px solid var(--os-border); }
 @media (max-width: 600px) { .courier-onboarding-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -494,7 +491,7 @@ progress[data-tone='done'] { accent-color: #357048; }
 .courier-chips { display: flex; flex-wrap: wrap; gap: .45rem; padding: 0; margin: 0; list-style: none; }
 .courier-chips > * { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .2rem; padding: .3rem .5rem; border: 1px solid #b7a279; background: #fffaf0; }
 .courier-report-nav { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
-.courier-report-nav .pixel-select-field { min-width: 8rem; }
+.courier-report-nav .app-select-field { min-width: 8rem; }
 .courier-report-nav label { max-width: 13rem; }
 .courier-report-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .6rem; }
 .courier-report-cards p { display: grid; gap: .2rem; padding: .8rem; border: 1px solid var(--os-border); border-radius: 16px; background: var(--os-accent-pale); }
@@ -761,9 +758,9 @@ input:not([type=checkbox]):not([type=hidden]), textarea, .mantine-Input-input, .
 }
 .mantine-Input-input:focus, .mantine-Select-input:focus { border-color: var(--os-accent); outline-color: var(--os-focus); }
 .mantine-Select-dropdown, .mantine-DateInput-dropdown, .mantine-DateTimePicker-dropdown,
-.mantine-TimePicker-dropdown, .pixel-select-dropdown { border-color: var(--os-border); border-radius: 15px; background: var(--os-surface); box-shadow: 0 10px 24px color-mix(in srgb, var(--os-ink) 10%, transparent); }
+.mantine-TimePicker-dropdown, .app-select-dropdown { border-color: var(--os-border); border-radius: 15px; background: var(--os-surface); box-shadow: 0 10px 24px color-mix(in srgb, var(--os-ink) 10%, transparent); }
 .mantine-Select-option[data-combobox-selected],
-.pixel-select-option[data-combobox-selected] { background: var(--os-accent-pale); color: var(--os-ink); }
+.app-select-option[data-combobox-selected] { background: var(--os-accent-pale); color: var(--os-ink); }
 .mantine-Checkbox-input { border-color: var(--os-border); border-radius: 6px; background: var(--os-surface); }
 .mantine-Checkbox-input:checked { border-color: var(--os-accent); background: var(--os-accent); }
 body { background: radial-gradient(circle at 50% 0, var(--os-surface) 0, var(--os-canvas) 60%); }
@@ -1002,7 +999,7 @@ html[data-os-theme='custom'] .lav-month { border-color: var(--os-border); backgr
   box-shadow: none;
 }
 .status-badge { border-radius: 999px; }
-.status-badge[data-tone], .pixel-select-field[data-tone] {
+.status-badge[data-tone], .app-select-field[data-tone] {
   --status-border: var(--os-border);
   --status-bg: var(--os-accent-pale);
   --status-ink: var(--os-focus);
@@ -1088,7 +1085,7 @@ html[data-os-theme='custom'] .lav-month { border-color: var(--os-border); backgr
   .product-link:hover,
   .dashboard-actions button.secondary:not(:disabled):hover,
   .dashboard-module-grid button:not(:disabled):hover,
-  .pixel-select-option:hover,
+  .app-select-option:hover,
   .mantine-Select-option:hover,
   .app-time-option:hover:not([data-active]),
   .pixel-action-dropdown .mantine-Menu-item:hover:not([data-disabled]) {

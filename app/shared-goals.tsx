@@ -1,15 +1,15 @@
 'use client';
 
-import { AppDateInput, AppInput, AppLabel, AppTextarea } from './ui-fields';
+import { AppDateInput, AppInput, AppLabel, AppTextarea, AppSelect, type AppSelectOption } from './ui-fields';
+
 import AppToast from './app-toast';
 import StatusBadge from './status-badge';
 
 import { useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
-import PixelSelect, { type PixelSelectOption } from './pixel-select';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
-const unitOptions: PixelSelectOption[] = [
+const unitOptions: AppSelectOption[] = [
   { value: 'soles', label: 'Soles (S/)' }, { value: 'días', label: 'Días' },
   { value: 'veces', label: 'Veces' }, { value: 'horas', label: 'Horas' },
   { value: 'pasos', label: 'Pasos' }, { value: 'kilómetros', label: 'Kilómetros' },
@@ -113,7 +113,7 @@ export default function SharedGoals({ client, userId, spaceId, canEdit, goals, o
               <AppLabel>Nombre<AppInput name="title" maxLength={160} defaultValue={goal.title} required /></AppLabel>
               <AppLabel>Meta numérica<AppInput name="target_value" type="number" min="0.01" step="0.01" defaultValue={goal.target_value} required /></AppLabel>
               <AppLabel>Avance actual<AppInput name="current_value" type="number" min="0" step="0.01" defaultValue={goal.current_value} required /></AppLabel>
-              <PixelSelect label="Unidad" name="unit" value={editUnit} options={unitOptions.some((option) => option.value === editUnit)
+              <AppSelect label="Unidad" name="unit" value={editUnit} options={unitOptions.some((option) => option.value === editUnit)
                 ? unitOptions : [...unitOptions, { value: editUnit, label: editUnit }]} onValueChange={setEditUnit} />
               <AppLabel>Fecha deseada<AppDateInput name="due_on" defaultValue={goal.due_on ?? ''} /></AppLabel>
               <AppLabel className="goal-description">Cómo lo harán<AppTextarea name="description" maxLength={500} rows={2} defaultValue={goal.description} /></AppLabel>
@@ -134,7 +134,7 @@ export default function SharedGoals({ client, userId, spaceId, canEdit, goals, o
       <form className="goal-form" onSubmit={create}>
         <AppLabel>¿Qué quieren lograr?<AppInput name="title" maxLength={160} placeholder="Ej. Ahorrar para un viaje" required /></AppLabel>
         <AppLabel>Meta numérica<AppInput name="target_value" type="number" min="0.01" step="0.01" placeholder="100" required /></AppLabel>
-        <PixelSelect label="Unidad" name="unit" value={newUnit} options={unitOptions} onValueChange={setNewUnit} />
+        <AppSelect label="Unidad" name="unit" value={newUnit} options={unitOptions} onValueChange={setNewUnit} />
         <details className="form-more"><summary>Fecha y plan (opcional)</summary><div>
           <AppLabel>Fecha deseada<AppDateInput name="due_on" /></AppLabel>
           <AppLabel>Cómo lo harán<AppTextarea name="description" maxLength={500} rows={2}

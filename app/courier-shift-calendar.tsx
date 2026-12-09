@@ -1,9 +1,9 @@
 'use client';
 
+import { AppInput, AppLabel, AppTimeInput, AppSelect } from './ui-fields';
+
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { connect } from '../lib/supabase';
-import { AppInput, AppLabel, AppTimeInput } from './ui-fields';
-import PixelSelect from './pixel-select';
 import StatusBadge from './status-badge';
 import { useGoogleCalendarAuth } from './google-calendar-auth';
 
@@ -301,14 +301,14 @@ export default function CourierShiftCalendar({ client, userId, platforms, plans,
 
       <form className="courier-form courier-plan-form" onSubmit={(event) => void savePlan(event)}>
         <h3>{editingId ? 'Editar turno previsto' : 'Nuevo turno'}</h3>
-        <PixelSelect label="Plataforma" name="plan_platform" value={platformId} options={platformOptions}
+        <AppSelect label="Plataforma" name="plan_platform" value={platformId} options={platformOptions}
           onValueChange={setPlatformId} />
         <AppLabel>Fecha<AppInput type="date" value={selectedDate} onChange={(event) => setSelectedDate(event.currentTarget.value)} required /></AppLabel>
         <AppTimeInput label="Hora de inicio" value={startTime} onChange={setStartTime} required />
         <AppTimeInput label="Hora prevista de fin" value={endTime} onChange={setEndTime} required />
         <AppLabel className="courier-check"><input type="checkbox" checked={googleSyncEnabled} onChange={(event) => setGoogleSyncEnabled(event.currentTarget.checked)} />
           Sincronizar con Google Calendar</AppLabel>
-        {googleSyncEnabled && <PixelSelect label="Avisarme con anticipación" name="google_reminder_minutes" value={String(reminderMinutes)}
+        {googleSyncEnabled && <AppSelect label="Avisarme con anticipación" name="google_reminder_minutes" value={String(reminderMinutes)}
           options={[{ value: '0', label: 'Sin aviso' }, { value: '5', label: '5 minutos antes' }, { value: '10', label: '10 minutos antes' },
             { value: '15', label: '15 minutos antes' }, { value: '30', label: '30 minutos antes' }, { value: '60', label: '1 hora antes' },
             { value: '120', label: '2 horas antes' }]} onValueChange={(value) => setReminderMinutes(Number(value))} />}

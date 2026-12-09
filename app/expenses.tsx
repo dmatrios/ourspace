@@ -1,11 +1,11 @@
 'use client';
 
-import { AppDateInput, AppInput, AppLabel } from './ui-fields';
+import { AppDateInput, AppInput, AppLabel, AppSelect, type AppSelectOption } from './ui-fields';
+
 import AppToast from './app-toast';
 import { LavenderMonthPicker } from './lavender-ui';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import PixelSelect, { type PixelSelectOption } from './pixel-select';
 import { connect } from '../lib/supabase';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
@@ -14,16 +14,16 @@ type Expense = {
   occurred_on: string; amount: string | number; category: string; description: string; entry_kind: 'expense' | 'income';
 };
 
-const categories: PixelSelectOption[] = [
+const categories: AppSelectOption[] = [
   { value: 'food', label: 'Comida' }, { value: 'home', label: 'Hogar' },
   { value: 'transport', label: 'Transporte' }, { value: 'health', label: 'Salud' },
   { value: 'fun', label: 'Ocio' }, { value: 'other', label: 'Otro' },
 ];
-const incomeCategories: PixelSelectOption[] = [
+const incomeCategories: AppSelectOption[] = [
   { value: 'salary', label: 'Trabajo' }, { value: 'gift', label: 'Regalo' },
   { value: 'sale', label: 'Venta' }, { value: 'other', label: 'Otro' },
 ];
-const scopes: PixelSelectOption[] = [{ value: 'personal', label: 'Personal' }, { value: 'shared', label: 'En pareja' }];
+const scopes: AppSelectOption[] = [{ value: 'personal', label: 'Personal' }, { value: 'shared', label: 'En pareja' }];
 const money = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' });
 const dateFormat = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' });
 
@@ -78,7 +78,7 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
     return () => { window.clearTimeout(first); window.clearInterval(timer); window.removeEventListener('focus', update); };
   }, [refresh]);
 
-  const payerOptions: PixelSelectOption[] = members.map((id) => ({ value: id, label: id === userId ? 'Yo (esta cuenta)' : 'Mi pareja (la otra cuenta)' }));
+  const payerOptions: AppSelectOption[] = members.map((id) => ({ value: id, label: id === userId ? 'Yo (esta cuenta)' : 'Mi pareja (la otra cuenta)' }));
   const payerName = (id: string) => id === userId ? 'Yo' : members.includes(id) ? 'Mi pareja' : 'Mi expareja';
   const monthlyExpenses = expenses.filter((item) => item.occurred_on.startsWith(month));
   const totalPersonal = monthlyExpenses.filter((item) => !item.space_id).reduce((sum, item) => sum + cents(item.amount) * (item.entry_kind === 'income' ? 1 : -1), 0);
@@ -86,7 +86,7 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
   const visibleExpenses = monthlyExpenses.filter((item) =>
     (viewScope === 'all' || (viewScope === 'personal' ? !item.space_id : Boolean(item.space_id))) &&
     (categoryFilter === 'all' || item.category === categoryFilter));
-  const filterOptions: PixelSelectOption[] = [{ value: 'all', label: 'Todas las categorías' },
+  const filterOptions: AppSelectOption[] = [{ value: 'all', label: 'Todas las categorías' },
     ...[...categories, ...incomeCategories.filter((item) => !categories.some((category) => category.value === item.value))]];
 
   async function act(operation: () => Promise<void>) {
@@ -152,7 +152,7 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
     </nav>
     {screen === 'list' && <>
       <LavenderMonthPicker month={month} onMonth={(next) => { setMonth(next); setEditingId(null); }} />
-      <div className="lav-expense-tools"><PixelSelect label="Categoría" name="category_filter" value={categoryFilter}
+      <div className="lav-expense-tools"><AppSelect label="Categoría" name="category_filter" value={categoryFilter}
         options={filterOptions} onValueChange={setCategoryFilter} /></div>
       <div className="expense-totals">
         {(viewScope === 'all' || viewScope === 'personal') && <p><strong>Balance personal del mes</strong><span>{money.format(totalPersonal / 100)}</span></p>}
@@ -165,11 +165,11 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
     </div><form className="expense-form" onSubmit={addExpense}>
       <AppLabel>Descripción<AppInput name="description" maxLength={200} required placeholder={entryKind === 'income' ? '¿De dónde vino?' : '¿En qué gastaron?'} /></AppLabel>
       <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" required /></AppLabel>
-      <PixelSelect label="Ámbito" name="scope" value={scope} options={viewScope === 'personal' ? scopes.slice(0, 1) : viewScope === 'shared' ? scopes.slice(1) : canEditHome ? scopes : scopes.slice(0, 1)} onValueChange={(value) => setScope(value as 'personal' | 'shared')} />
-      {scope === 'shared' && canEditHome && <PixelSelect label={entryKind === 'income' ? '¿Quién recibió?' : '¿Quién pagó?'} name="paid_by" value={paidBy} options={payerOptions} onValueChange={setPaidBy} />}
+      <AppSelect label="Ámbito" name="scope" value={scope} options={viewScope === 'personal' ? scopes.slice(0, 1) : viewScope === 'shared' ? scopes.slice(1) : canEditHome ? scopes : scopes.slice(0, 1)} onValueChange={(value) => setScope(value as 'personal' | 'shared')} />
+      {scope === 'shared' && canEditHome && <AppSelect label={entryKind === 'income' ? '¿Quién recibió?' : '¿Quién pagó?'} name="paid_by" value={paidBy} options={payerOptions} onValueChange={setPaidBy} />}
       <details className="expense-more"><summary>Fecha y categoría</summary><div>
         <AppLabel>Fecha<AppDateInput name="occurred_on" defaultValue={todayInLima()} required /></AppLabel>
-        <PixelSelect label="Categoría" name="category" value={category} options={entryKind === 'income' ? incomeCategories : categories} onValueChange={setCategory} />
+        <AppSelect label="Categoría" name="category" value={category} options={entryKind === 'income' ? incomeCategories : categories} onValueChange={setCategory} />
       </div></details>
       <button disabled={busy}>Guardar {entryKind === 'income' ? 'ingreso' : 'gasto'}</button>
     </form></>}
@@ -201,8 +201,8 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
           <AppLabel>Descripción<AppInput name="description" maxLength={200} defaultValue={item.description} required /></AppLabel>
           <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={item.amount} required /></AppLabel>
           <AppLabel>Fecha<AppDateInput name="occurred_on" defaultValue={item.occurred_on} required /></AppLabel>
-          <PixelSelect label="Categoría" name="category" value={editCategory} options={item.entry_kind === 'income' ? incomeCategories : categories} onValueChange={setEditCategory} />
-          {item.space_id && <PixelSelect label={item.entry_kind === 'income' ? '¿Quién recibió?' : '¿Quién pagó?'} name="paid_by" value={editPaidBy}
+          <AppSelect label="Categoría" name="category" value={editCategory} options={item.entry_kind === 'income' ? incomeCategories : categories} onValueChange={setEditCategory} />
+          {item.space_id && <AppSelect label={item.entry_kind === 'income' ? '¿Quién recibió?' : '¿Quién pagó?'} name="paid_by" value={editPaidBy}
             options={members.includes(item.paid_by) ? payerOptions : [...payerOptions, { value: item.paid_by, label: 'Mi expareja' }]}
             onValueChange={setEditPaidBy} />}
           <button disabled={busy}>Guardar cambios</button>

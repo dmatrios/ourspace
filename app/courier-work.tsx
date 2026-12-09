@@ -1,11 +1,11 @@
 'use client';
 
-import { AppCheckbox, AppDateTimeInput, AppInput, AppLabel } from './ui-fields';
+import { AppCheckbox, AppDateTimeInput, AppInput, AppLabel, AppSelect } from './ui-fields';
+
 import AppToast from './app-toast';
 import StatusBadge from './status-badge';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import PixelSelect from './pixel-select';
 import CourierFinance from './courier-finance';
 import CourierReports from './courier-reports';
 import CourierPartnerLog from './courier-partner-log';
@@ -300,7 +300,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
           <h2>¿Cómo repartes?</h2>
           <p>Elige tu vehículo. El odómetro es opcional.</p>
           <form className="courier-form" onSubmit={saveVehicle}>
-            <PixelSelect label="Vehículo" name="name" value={vehicleName}
+            <AppSelect label="Vehículo" name="name" value={vehicleName}
               options={[...(vehicleName && !['Bicicleta', 'Moto', 'Carro'].includes(vehicleName)
                 ? [{ value: vehicleName, label: vehicleName }] : []),
                 { value: '', label: 'Elige vehículo' }, { value: 'Bicicleta', label: 'Bicicleta' },
@@ -314,7 +314,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
         {step === 'platform' && <>
           <h2>¿Con qué app trabajas?</h2>
           {activePlatforms.length > 0 && <>
-            <PixelSelect label="Plataforma" name="onboarding_platform" value={startPlatform || activePlatforms[0].id}
+            <AppSelect label="Plataforma" name="onboarding_platform" value={startPlatform || activePlatforms[0].id}
               options={activePlatforms.map((item) => ({ value: item.id, label: item.name }))} onValueChange={setStartPlatform} />
             <button type="button" onClick={() => setOnboardingStep('start')}>Usar esta plataforma</button>
           </>}
@@ -329,7 +329,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
           <h2>Ya puedes empezar</h2>
           <p>{vehicle?.name ?? 'Vehículo'} · La hora de inicio se guarda automáticamente.</p>
           {activePlatforms.length ? <form className="courier-form" onSubmit={startShift}>
-            <PixelSelect label="Plataforma" name="platform" value={startPlatform || activePlatforms[0].id}
+            <AppSelect label="Plataforma" name="platform" value={startPlatform || activePlatforms[0].id}
               options={activePlatforms.map((item) => ({ value: item.id, label: item.name }))} onValueChange={setStartPlatform} />
             <details className="form-more"><summary>Odómetro y efectivo inicial (opcionales)</summary><div>
               <AppLabel>Odómetro inicial (km)<AppInput type="number" name="odometer" min="0" step="0.1" defaultValue={vehicle?.odometer_km ?? ''} /></AppLabel>
@@ -439,7 +439,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
             </form>
           </div> : <form id="courier-start-form" className="courier-form" onSubmit={startShift}>
             {startPlanId ? <p className="courier-start-plan-label">Turno agendado · {platforms.find((item) => item.id === startPlatform)?.name ?? 'Plataforma'}</p>
-              : <PixelSelect label="Plataforma" name="platform" value={startPlatform || activePlatforms[0]?.id || ''}
+              : <AppSelect label="Plataforma" name="platform" value={startPlatform || activePlatforms[0]?.id || ''}
                 options={activePlatforms.map((item) => ({ value: item.id, label: item.name }))} onValueChange={setStartPlatform} />}
             <details className="form-more"><summary>Odómetro y efectivo inicial</summary><div>
               <AppLabel>Odómetro inicial (km)<AppInput type="number" name="odometer" min="0" step="0.1" defaultValue={vehicle?.odometer_km ?? ''} /></AppLabel>
@@ -555,7 +555,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
           </div>}
           <form className="courier-form" onSubmit={saveProfile}>
             <AppLabel>Nombre en el trabajo<AppInput name="display_name" maxLength={80} defaultValue={account.display_name ?? ''} /></AppLabel>
-            <PixelSelect label="Registrar ingresos por" name="earning_mode" value={earningMode}
+            <AppSelect label="Registrar ingresos por" name="earning_mode" value={earningMode}
               options={[{ value: 'daily', label: 'Día' }, { value: 'shift', label: 'Jornada' }]} onValueChange={setEarningMode} />
             <AppLabel>Meta semanal (PEN)<AppInput type="number" name="weekly_goal" min="0.01" step="0.01" defaultValue={account.weekly_goal ?? ''} /></AppLabel>
             <button disabled={busy}>Guardar preferencias</button>
@@ -600,7 +600,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
           {settingsScreen === 'vehicle' && <>
           <h2>Vehículo</h2>
           <form className="courier-form" onSubmit={saveVehicle}>
-            <PixelSelect label="Tipo de vehículo" name="name" value={vehicleName}
+            <AppSelect label="Tipo de vehículo" name="name" value={vehicleName}
               options={[...(vehicleName && !['Bicicleta', 'Moto', 'Carro'].includes(vehicleName)
                 ? [{ value: vehicleName, label: vehicleName }] : []),
                 { value: '', label: 'Elige vehículo' }, { value: 'Bicicleta', label: 'Bicicleta' },
