@@ -34,6 +34,45 @@ function GoalGarden({ percent }: { percent: number }) {
   </group>;
 }
 
+function PixelHome({ colors, completed }: { colors: typeof roomPalettes[RoomPalette]; completed: number }) {
+  return <group>
+    <Block position={[0, -.2, 0]} size={[6, .4, 5]} color={colors.trim} />
+    <Block position={[0, 1, -2.42]} size={[6, 2, .16]} color={colors.wall} />
+    <Block position={[-2.92, 1, 0]} size={[.16, 2, 4.7]} color={colors.side} />
+    <Block position={[0, .03, 0]} size={[5.94, .06, 4.9]} color={colors.side} />
+    {[ -1.9, -1.25, -.6, .05, .7, 1.35, 2 ].map((z) => <Block key={`board-${z}`}
+      position={[0, .065, z]} size={[5.86, .012, .018]} color={colors.trim} />)}
+    {[-2.1, -1.2, -.3, .6, 1.5, 2.35].map((x) => <Block key={`seam-${x}`}
+      position={[x, .066, .25]} size={[.012, .014, 4.7]} color={colors.background} />)}
+
+    <Block position={[1.15, 1.15, -2.31]} size={[2.34, 1.36, .1]} color={colors.trim} />
+    <Block position={[1.15, 1.17, -2.24]} size={[2.12, 1.13, .06]} color={colors.background} />
+    {[-.49, .24, .97, 1.7, 2.43].map((x) => <Block key={`curtain-${x}`}
+      position={[x, 1.15, -2.17]} size={[.09, 1.17, .11]} color={colors.rug} />)}
+    <Block position={[1.15, 1.17, -2.13]} size={[.025, 1.05, .025]} color={colors.trim} />
+    <Block position={[1.15, 1.17, -2.13]} size={[1.98, .025, .025]} color={colors.trim} />
+    <Block position={[-.55, 1, -2.3]} size={[.12, 1.68, .14]} color={colors.trim} />
+    <Block position={[2.85, 1, -2.3]} size={[.12, 1.68, .14]} color={colors.trim} />
+
+    <Block position={[-1.38, 1.37, -2.31]} size={[1.1, .83, .1]} color={colors.trim} />
+    <Block position={[-1.38, 1.37, -2.23]} size={[.9, .63, .05]} color={colors.rug} />
+    <Block position={[-1.38, 1.37, -2.19]} size={[.78, .045, .025]} color={colors.background} />
+    <Block position={[-1.38, 1.53, -2.19]} size={[.48, .035, .025]} color={colors.side} />
+
+    <Block position={[.65, .085, .75]} size={[3.5, .045, 2.48]} color={colors.trim} />
+    <Block position={[.65, .115, .75]} size={[3.34, .035, 2.32]} color={colors.rug} />
+    <Block position={[.65, .14, .75]} size={[3.18, .018, 2.16]} color={colors.background} />
+    <Block position={[.65, .152, .75]} size={[2.8, .012, .035]} color={colors.side} />
+    <Block position={[.65, .152, .75]} size={[.035, .012, 1.8]} color={colors.side} />
+
+    <Block position={[0, .035, -2.31]} size={[6, .19, .14]} color={colors.trim} />
+    <Block position={[-2.82, 1, 0]} size={[.14, .18, 4.7]} color={colors.trim} />
+    <Block position={[.8, .02, .8]} size={[2.8, .04, 2.04]} color={colors.rug} />
+    <Block position={[.61, .02, .8]} size={[2.1, .05, .1]} color={colors.trim} />
+    <Block position={[.61, .02, 1.1]} size={[1.4, .05, .07]} color={completed > 0 ? colors.background : colors.trim} />
+  </group>;
+}
+
 function InteractionSpark({ kind, first, second }: { kind: Interaction; first: Destination; second: Destination }) {
   const x = (first.x + second.x) / 2;
   const z = (first.z + second.z) / 2;
@@ -231,6 +270,7 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [savingAppearance, setSavingAppearance] = useState(false);
   const [appearanceMessage, setAppearanceMessage] = useState('');
+  const [classicHouse, setClassicHouse] = useState(false);
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -410,7 +450,7 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
 
   return (
     <div className="room" style={{ backgroundColor: colors.background }}>
-      <div className="room-art" aria-hidden="true">
+      <div className={`room-art${classicHouse ? ' room-art-classic' : ' room-art-new'}`} aria-hidden="true">
         <Canvas orthographic camera={{ position: [8, 7, 10], zoom: 47 }} dpr={0.55} gl={{ antialias: false }}
           frameloop="demand" fallback={<div className="room-fallback">La vista 3D requiere WebGL.</div>}>
           <color attach="background" args={[colors.background]} />
@@ -428,19 +468,19 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
           {paired && partner && <Avatar key={partner.userId} destination={partner.destination}
             appearance={partner.appearance} reducedMotion={reducedMotion} interaction={interaction} small={partnerSmall} />}
           {paired && partner && interaction && <InteractionSpark kind={interaction} first={destination} second={partner.destination} />}
-          <Block position={[0, -0.2, 0]} size={[6, 0.4, 5]} color="#bb845f" />
-          <Block position={[0, 1, -2.42]} size={[6, 2, 0.16]} color={colors.wall} />
-          <Block position={[-2.92, 1, 0]} size={[0.16, 2, 4.7]} color={colors.side} />
-          <Block position={[0.8, 0.02, 0.8]} size={[2.8, 0.04, 2.04]} color={colors.rug} />
-          {[0.1, 0.8, 1.5, 2.2].map((z) => (
-            <Block key={z} position={[0, 0, z]} size={[5.94, 0.012, 0.025]} color="#9f674a" />
-          ))}
-          <Block position={[-0.75, 1.44, -2.31]} size={[1.46, 0.86, 0.11]} color="#714e41" />
-          <Block position={[-0.75, 1.44, -2.24]} size={[1.18, 0.64, 0.05]} color="#e7b77a" />
-          <Block position={[-0.75, 1.44, -2.2]} size={[0.058, 0.68, 0.035]} color="#a46c53" />
-          <Block position={[-0.75, 1.44, -2.2]} size={[1.22, 0.058, 0.035]} color="#a46c53" />
-          <Block position={[0.61, 0.02, 0.8]} size={[2.1, 0.05, 0.1]} color={colors.trim} />
-          <Block position={[0.61, 0.02, 1.1]} size={[1.4, 0.05, 0.07]} color={completed > 0 ? '#9bbd7a' : colors.trim} />
+          {!classicHouse ? <PixelHome colors={colors} completed={completed} /> : <>
+            <Block position={[0, -0.2, 0]} size={[6, 0.4, 5]} color="#bb845f" />
+            <Block position={[0, 1, -2.42]} size={[6, 2, 0.16]} color={colors.wall} />
+            <Block position={[-2.92, 1, 0]} size={[0.16, 2, 4.7]} color={colors.side} />
+            <Block position={[0.8, 0.02, 0.8]} size={[2.8, 0.04, 2.04]} color={colors.rug} />
+            {[0.1, 0.8, 1.5, 2.2].map((z) => <Block key={z} position={[0, 0, z]} size={[5.94, 0.012, 0.025]} color="#9f674a" />)}
+            <Block position={[-0.75, 1.44, -2.31]} size={[1.46, 0.86, 0.11]} color="#714e41" />
+            <Block position={[-0.75, 1.44, -2.24]} size={[1.18, 0.64, 0.05]} color="#e7b77a" />
+            <Block position={[-0.75, 1.44, -2.2]} size={[0.058, 0.68, 0.035]} color="#a46c53" />
+            <Block position={[-0.75, 1.44, -2.2]} size={[1.22, 0.058, 0.035]} color="#a46c53" />
+            <Block position={[0.61, 0.02, 0.8]} size={[2.1, 0.05, 0.1]} color={colors.trim} />
+            <Block position={[0.61, 0.02, 1.1]} size={[1.4, 0.05, 0.07]} color={completed > 0 ? '#9bbd7a' : colors.trim} />
+          </>}
           {goalCount > 0 && <GoalGarden percent={goalProgress} />}
           <FurnitureScene items={furniture.layout.items} editing={view === 'decor' && canEdit && furniture.editing}
             selectedId={furniture.selectedId} onSelect={furniture.setSelectedId} openTasks={openTasks} />
@@ -473,6 +513,10 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
             ))}
           </div>
           <button className="desk-button" onClick={openTasks}>Abrir tareas del escritorio</button>
+          <button type="button" className="secondary room-scene-toggle" aria-pressed={classicHouse}
+            onClick={() => setClassicHouse((current) => !current)}>
+            {classicHouse ? 'Ver la nueva casa' : 'Volver a la casa clásica'}
+          </button>
         </div></div>}
       {view === 'avatar' && <div className="room-controls"><section className="avatar-customization" aria-labelledby="avatar-customization-title">
           <h2 id="avatar-customization-title">Personaliza tu avatar</h2>
