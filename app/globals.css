@@ -485,14 +485,40 @@ progress[data-tone='done'] { accent-color: #357048; }
 
 /* Navegación y superficies de la primera entrega Lavanda. */
 :root {
-  --canvas: #f7f6fb;
-  --paper: #ffffff;
-  --ink: #0d123b;
-  --muted: #565879;
-  --wood: #d7d3f4;
-  --shadow: #e5e1f4;
-  --green: #5d55e7;
-  --soft: #eeebff;
+  --os-canvas: #f7f6fb;
+  --os-surface: #ffffff;
+  --os-ink: #0d123b;
+  --os-muted: #565879;
+  --os-border: #dcd8fa;
+  --os-shadow: #e5e1f4;
+  --os-accent: #5d55e7;
+  --os-accent-hover: #5049cf;
+  --os-accent-soft: #ddd7ff;
+  --os-accent-pale: #eeebff;
+  --os-card-start: #eae6ff;
+  --os-card-end: #d9d2ff;
+  --os-focus: #423aba;
+  --os-on-accent: #ffffff;
+  --canvas: var(--os-canvas);
+  --paper: var(--os-surface);
+  --ink: var(--os-ink);
+  --muted: var(--os-muted);
+  --wood: var(--os-border);
+  --shadow: var(--os-shadow);
+  --green: var(--os-accent);
+  --soft: var(--os-accent-pale);
+}
+html[data-os-theme='ocean'] {
+  --os-canvas: #f5f9fc; --os-surface: #ffffff; --os-ink: #0b2940; --os-muted: #526a7b;
+  --os-border: #cce3ef; --os-shadow: #dceaf2; --os-accent: #167da8; --os-accent-hover: #096b92;
+  --os-accent-soft: #c5eafa; --os-accent-pale: #e8f6fc; --os-card-start: #e8f7ff;
+  --os-card-end: #ccecfb; --os-focus: #075a85; --os-on-accent: #ffffff;
+}
+html[data-os-theme='rose'] {
+  --os-canvas: #fcf7f9; --os-surface: #ffffff; --os-ink: #3c1c37; --os-muted: #73596b;
+  --os-border: #efd5e5; --os-shadow: #f1e2eb; --os-accent: #ac4c83; --os-accent-hover: #913a6c;
+  --os-accent-soft: #f6d9e9; --os-accent-pale: #faeaf2; --os-card-start: #fff0f7;
+  --os-card-end: #f7d9e9; --os-focus: #88315e; --os-on-accent: #ffffff;
 }
 body { background: radial-gradient(circle at 50% 0, #fff 0, #f7f6fb 60%); }
 button:not([class*="mantine-"]) { border-radius: 16px; box-shadow: none; }
@@ -681,3 +707,114 @@ button.secondary:hover:not(:disabled) { background: #e0dcfc; }
   .menu-toggle { min-width: 0; padding-inline: .55rem; }
   .current-view { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+/* Controles compartidos del tema. Las paletas se definen arriba en --os-*. */
+label, .mantine-InputWrapper-label { color: var(--os-ink); }
+input:not([type=checkbox]):not([type=hidden]), textarea, .mantine-Input-input, .mantine-Select-input,
+.mantine-DateInput-input, .mantine-DateTimePicker-input, .mantine-TimePicker-input, .mantine-FileInput-input {
+  border-color: var(--os-border); border-radius: 13px; background: var(--os-surface); color: var(--os-ink);
+}
+.mantine-Input-input:focus, .mantine-Select-input:focus { border-color: var(--os-accent); outline-color: var(--os-focus); }
+.mantine-Select-dropdown, .mantine-DateInput-dropdown, .mantine-DateTimePicker-dropdown,
+.mantine-TimePicker-dropdown, .pixel-select-dropdown { border-color: var(--os-border); border-radius: 15px; background: var(--os-surface); box-shadow: 0 10px 24px color-mix(in srgb, var(--os-ink) 10%, transparent); }
+.mantine-Select-option[data-combobox-selected], .mantine-Select-option:hover,
+.pixel-select-option:hover, .pixel-select-option[data-combobox-selected] { background: var(--os-accent-pale); color: var(--os-ink); }
+.mantine-Checkbox-input { border-color: var(--os-border); border-radius: 6px; background: var(--os-surface); }
+.mantine-Checkbox-input:checked { border-color: var(--os-accent); background: var(--os-accent); }
+body { background: radial-gradient(circle at 50% 0, var(--os-surface) 0, var(--os-canvas) 60%); }
+:focus-visible { outline-color: var(--os-focus); }
+button:not([class*='mantine-']):hover:not(:disabled) { background: var(--os-accent-hover); }
+button.secondary:hover:not(:disabled) { background: var(--os-accent-soft); }
+.lav-brand, .lav-home, .lav-hub, .lav-movements, .lav-appearance { color: var(--os-ink); }
+.lav-brand-mark i { background: linear-gradient(140deg, var(--os-accent-soft), var(--os-accent)); }
+.lav-brand-mark i + i { background: linear-gradient(120deg, var(--os-accent), var(--os-accent-soft)); }
+.lav-month { border-color: var(--os-border); background: color-mix(in srgb, var(--os-surface) 75%, var(--os-accent-pale)); box-shadow: inset 0 1px var(--os-surface), 0 5px 18px color-mix(in srgb, var(--os-ink) 4%, transparent); }
+.lav-month button { color: var(--os-focus); }
+.lav-month button:hover:not(:disabled) { background: var(--os-accent-pale); }
+.lav-balance { border-color: var(--os-border); background: radial-gradient(circle at 65% 15%, var(--os-surface), transparent 48%), linear-gradient(135deg, var(--os-card-start), var(--os-card-end)); box-shadow: 0 14px 30px color-mix(in srgb, var(--os-accent) 12%, transparent); }
+.lav-balance-breakdown p, .lav-balance small { color: var(--os-muted); }
+.lav-balance-breakdown p + p { border-color: var(--os-accent-soft); }
+.lav-balance-breakdown strong { color: var(--os-ink); }
+.lav-courier-card { border-color: var(--os-border) !important; color: var(--os-accent) !important; background: var(--os-surface) !important; box-shadow: 0 7px 20px color-mix(in srgb, var(--os-accent) 8%, transparent) !important; }
+.lav-courier-card > span { color: var(--os-ink); }
+.lav-courier-card small { color: var(--os-muted); }
+.lav-heading h2 span, .lav-movement-dot { background: var(--os-accent-pale); color: var(--os-accent); }
+.lav-heading button { color: var(--os-focus) !important; }
+.lav-movement-list button { border-color: var(--os-border) !important; background: var(--os-surface) !important; color: var(--os-ink) !important; box-shadow: 0 5px 15px color-mix(in srgb, var(--os-ink) 5%, transparent) !important; }
+.lav-tasks, .lav-house-card { border-color: var(--os-border); background: linear-gradient(135deg, var(--os-surface), var(--os-accent-pale)); }
+.lav-tasks li + li { border-color: var(--os-border); }
+.lav-task-check { border-color: var(--os-accent) !important; background: var(--os-surface) !important; }
+.lav-tasks li small, .lav-hub-link small { color: var(--os-muted); }
+.lav-empty, .lav-inline-status, .lav-preview-detail { border-color: var(--os-border); background: var(--os-surface); color: var(--os-muted); }
+.lav-skeleton { background: linear-gradient(90deg, var(--os-accent-pale) 20%, var(--os-surface) 50%, var(--os-accent-pale) 80%); background-size: 200% 100%; }
+.lav-house-card button { border-color: var(--os-border); background: var(--os-surface); color: var(--os-ink); }
+.lav-hub-links, .lav-hub-pair .lav-hub-link { border-color: var(--os-border) !important; background: var(--os-surface) !important; }
+.lav-hub-link { color: var(--os-accent) !important; }
+.lav-hub-link + .lav-hub-link { border-color: var(--os-border) !important; }
+.lav-hub-link > span { color: var(--os-ink); }
+.lav-preview-enter, .lav-preview-badge { border-color: var(--os-border); color: var(--os-focus); }
+.lav-preview-badge { background: var(--os-accent-pale); }
+.lav-preview-detail a { color: var(--os-focus); }
+.lav-scope-tabs { border-color: var(--os-border); background: var(--os-accent-pale); }
+.lav-scope-tabs button { color: var(--os-muted); }
+.lav-scope-tabs button[aria-current=page] { background: var(--os-accent-soft); color: var(--os-ink); }
+.lav-quick-actions button { border-color: var(--os-accent); background: var(--os-accent-soft); color: var(--os-ink); box-shadow: 0 5px 18px color-mix(in srgb, var(--os-accent) 18%, transparent); }
+.lav-quick-actions button + button { background: var(--os-accent); color: var(--os-on-accent); }
+.lav-tabbar { border-color: var(--os-border); background: color-mix(in srgb, var(--os-surface) 88%, var(--os-accent-pale)); box-shadow: 0 8px 30px color-mix(in srgb, var(--os-ink) 12%, transparent), inset 0 1px var(--os-surface); }
+.lav-tab { color: var(--os-ink) !important; }
+.lav-tab[aria-current=page] { background: var(--os-accent-soft) !important; color: var(--os-ink) !important; }
+@supports not (backdrop-filter: blur(1px)) { .lav-tabbar { background: var(--os-surface); } }
+.lav-page-heading { display: grid; gap: .35rem; }
+.lav-page-heading h1, .lav-page-heading h2 { color: var(--os-ink); font-family: system-ui, sans-serif; font-size: clamp(1.45rem, 5vw, 2rem); font-weight: 800; letter-spacing: -.04em; }
+.lav-page-heading p { color: var(--os-muted); font-size: .9rem; }
+.lav-expenses { display: grid; gap: 1rem; min-width: 0; max-width: 40rem; width: 100%; margin: 0 auto; padding: clamp(1rem, 4vw, 1.5rem); border: 1px solid var(--os-border); border-radius: 26px; background: var(--os-surface); box-shadow: 0 10px 28px color-mix(in srgb, var(--os-ink) 7%, transparent); }
+.lav-expenses > button { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; }
+.lav-expenses .lav-month { min-width: 0; }
+.lav-expenses .lav-month strong { text-align: center; }
+.lav-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem; padding: .25rem; border: 1px solid var(--os-border); border-radius: 18px; background: var(--os-accent-pale); }
+.lav-switch button, .lav-expenses .entry-kind-switch button { min-width: 0; border: 0; border-radius: 14px; background: transparent; color: var(--os-muted); box-shadow: none; }
+.lav-switch button[aria-current=page], .lav-expenses .entry-kind-switch button[aria-pressed=true] { background: var(--os-accent); color: var(--os-on-accent); }
+.lav-expense-tools { min-width: 0; }
+.lav-expenses .expense-totals { display: grid; grid-template-columns: 1fr; gap: .5rem; margin: 0; }
+.lav-expenses .expense-totals p { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-width: 0; padding: .85rem 1rem; border: 1px solid var(--os-border); border-radius: 17px; background: var(--os-accent-pale); color: var(--os-muted); }
+.lav-expenses .expense-totals strong { font-weight: 650; }
+.lav-expenses .expense-totals span { color: var(--os-ink); white-space: nowrap; }
+.lav-expense-list { display: grid; gap: .65rem; margin: 0; padding: 0; list-style: none; }
+.lav-expense-list li { display: grid; gap: .6rem; min-width: 0; padding: .85rem; border: 1px solid var(--os-border); border-radius: 18px; background: var(--os-surface); }
+.lav-expense-row { display: grid; grid-template-columns: 2.15rem minmax(0, 1fr) auto; align-items: start; gap: .55rem; min-width: 0; }
+.lav-expense-icon { display: grid; place-items: center; width: 2.15rem; height: 2.15rem; border-radius: 12px; background: var(--os-accent-pale); color: var(--os-accent); font-size: 1.35rem; font-weight: 700; }
+.lav-expense-description { display: grid; gap: .12rem; min-width: 0; overflow-wrap: anywhere; }
+.lav-expense-description strong { color: var(--os-ink); }
+.lav-expense-description small { color: var(--os-muted); }
+.lav-expense-amount { color: var(--os-ink); font-variant-numeric: tabular-nums; white-space: nowrap; font-size: .9rem; }
+.lav-expenses .expense-actions { justify-content: flex-end; padding-top: .45rem; border-top: 1px solid var(--os-border); }
+.lav-expenses .expense-actions button { min-height: 2.2rem; padding: .25rem .65rem; border: 0; border-radius: 9px; background: var(--os-accent-pale); color: var(--os-focus); font-size: .82rem; box-shadow: none; }
+.lav-expenses .expense-actions button:hover:not(:disabled) { background: var(--os-accent-soft); }
+.lav-expense-empty { display: grid; justify-items: start; gap: .75rem; padding: 1.4rem; border: 1px dashed var(--os-border); border-radius: 18px; background: var(--os-accent-pale); }
+.lav-expense-loading { display: grid; gap: .6rem; }
+.lav-expenses .entry-kind-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem; padding: .25rem; border: 1px solid var(--os-border); border-radius: 18px; background: var(--os-accent-pale); }
+.lav-expenses .expense-form { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.lav-expenses .expense-form > :first-child, .lav-expenses .expense-more, .lav-expenses .expense-form > button { grid-column: 1 / -1; }
+.lav-expenses .expense-form > button { justify-self: stretch; }
+.lav-expenses .expense-more { padding: .8rem; border: 1px solid var(--os-border); border-radius: 14px; }
+.lav-expenses .expense-edit-panel { border: 1px solid var(--os-border); border-radius: 18px; background: var(--os-accent-pale); }
+.lav-expenses .expense-edit { padding: 0; background: transparent; }
+.lav-expenses .mantine-InputWrapper-label, .lav-expenses label { color: var(--os-ink); font-weight: 650; }
+.lav-expenses .mantine-Input-input, .lav-expenses .mantine-Select-input, .lav-expenses .mantine-DateInput-input, .lav-expenses input:not([type=hidden]):not([type=checkbox]) { border: 1px solid var(--os-border); border-radius: 13px; background: var(--os-surface); color: var(--os-ink); }
+.lav-expenses .mantine-Input-input:focus, .lav-expenses .mantine-Select-input:focus { border-color: var(--os-accent); outline-color: var(--os-focus); }
+.lav-expenses button:not([class*='mantine-']):focus-visible, .lav-appearance button:focus-visible { outline: 3px solid var(--os-focus); outline-offset: 2px; }
+.lav-appearance { display: grid; gap: 1.2rem; max-width: 40rem; margin: 0 auto; }
+.lav-appearance-options { display: grid; gap: .7rem; }
+.lav-appearance-options button { display: flex; align-items: center; gap: .85rem; width: 100%; min-height: 5.25rem; padding: .8rem; border: 1px solid var(--os-border); border-radius: 20px; background: var(--os-surface); color: var(--os-ink); text-align: left; box-shadow: 0 6px 18px color-mix(in srgb, var(--os-ink) 7%, transparent); }
+.lav-appearance-options button[aria-pressed=true] { border-color: var(--os-accent); background: var(--os-accent-pale); }
+.lav-appearance-options button > span:nth-child(2) { display: grid; gap: .1rem; flex: 1; }
+.lav-appearance-options small, .lav-appearance-note { color: var(--os-muted); }
+.lav-appearance-swatch { display: flex; align-items: end; gap: .15rem; width: 3.5rem; height: 3.5rem; flex: none; padding: .35rem; border-radius: 15px; background: var(--palette-pale); }
+.lav-appearance-swatch i { width: 32%; height: 62%; border-radius: 6px; background: var(--palette-accent); }
+.lav-appearance-swatch i:nth-child(2) { height: 85%; opacity: .75; }
+.lav-appearance-swatch i:nth-child(3) { height: 45%; opacity: .5; }
+.lav-appearance-options [data-palette='lavender'] { --palette-accent: #5d55e7; --palette-pale: #eeebff; }
+.lav-appearance-options [data-palette='ocean'] { --palette-accent: #167da8; --palette-pale: #e8f6fc; }
+.lav-appearance-options [data-palette='rose'] { --palette-accent: #ac4c83; --palette-pale: #faeaf2; }
+.lav-appearance-check { color: var(--os-accent); font-size: 1.25rem; font-weight: 800; }
+@media (max-width: 42rem) { .lav-expenses .expense-form, .lav-expenses .expense-more > div { grid-template-columns: 1fr; } .lav-expense-row { grid-template-columns: 2rem minmax(0, 1fr); } .lav-expense-amount { grid-column: 2; } }

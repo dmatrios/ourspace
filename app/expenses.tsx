@@ -1,7 +1,8 @@
 'use client';
 
-import { AppDateInput, AppInput, AppLabel, AppTable } from './ui-fields';
+import { AppDateInput, AppInput, AppLabel } from './ui-fields';
 import AppToast from './app-toast';
+import { LavenderMonthPicker } from './lavender-ui';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import PixelSelect, { type PixelSelectOption } from './pixel-select';
@@ -54,6 +55,8 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editCategory, setEditCategory] = useState('food');
   const [editPaidBy, setEditPaidBy] = useState(userId);
+  const [month, setMonth] = useState(() => todayInLima().slice(0, 7));
+  const [categoryFilter, setCategoryFilter] = useState('all');
 
   const refresh = useCallback(async () => {
     const [list, household] = await Promise.all([
@@ -77,9 +80,14 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
 
   const payerOptions: PixelSelectOption[] = members.map((id) => ({ value: id, label: id === userId ? 'Yo (esta cuenta)' : 'Mi pareja (la otra cuenta)' }));
   const payerName = (id: string) => id === userId ? 'Yo' : members.includes(id) ? 'Mi pareja' : 'Mi expareja';
-  const totalPersonal = expenses.filter((item) => !item.space_id).reduce((sum, item) => sum + cents(item.amount) * (item.entry_kind === 'income' ? 1 : -1), 0);
-  const totalShared = expenses.filter((item) => item.space_id).reduce((sum, item) => sum + cents(item.amount) * (item.entry_kind === 'income' ? 1 : -1), 0);
-  const visibleExpenses = expenses.filter((item) => viewScope === 'all' || (viewScope === 'personal' ? !item.space_id : Boolean(item.space_id)));
+  const monthlyExpenses = expenses.filter((item) => item.occurred_on.startsWith(month));
+  const totalPersonal = monthlyExpenses.filter((item) => !item.space_id).reduce((sum, item) => sum + cents(item.amount) * (item.entry_kind === 'income' ? 1 : -1), 0);
+  const totalShared = monthlyExpenses.filter((item) => item.space_id).reduce((sum, item) => sum + cents(item.amount) * (item.entry_kind === 'income' ? 1 : -1), 0);
+  const visibleExpenses = monthlyExpenses.filter((item) =>
+    (viewScope === 'all' || (viewScope === 'personal' ? !item.space_id : Boolean(item.space_id))) &&
+    (categoryFilter === 'all' || item.category === categoryFilter));
+  const filterOptions: PixelSelectOption[] = [{ value: 'all', label: 'Todas las categorías' },
+    ...[...categories, ...incomeCategories.filter((item) => !categories.some((category) => category.value === item.value))]];
 
   async function act(operation: () => Promise<void>) {
     setBusy(true);
@@ -107,6 +115,8 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
       });
       if (error) throw error;
       form.reset();
+      setMonth(String(data.get('occurred_on')).slice(0, 7));
+      setCategoryFilter('all');
       setScope(initialScope); setCategory(entryKind === 'income' ? 'salary' : 'food'); setPaidBy(userId); setScreen('list');
       setMessage(entryKind === 'income' ? 'Ingreso registrado.' : 'Gasto registrado.');
     });
@@ -126,22 +136,29 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
         description: String(data.get('description') ?? '').trim(),
       }).eq('id', item.id).select('id').maybeSingle();
       if (error || !saved) throw error ?? new Error('Expense unavailable');
+      setMonth(String(data.get('occurred_on')).slice(0, 7));
+      setCategoryFilter('all');
       setEditingId(null);
       setMessage('Movimiento actualizado.');
     });
   }
 
-  return <section className="panel expenses-panel">
-    <h1>Gastos e ingresos</h1>
+  return <section className="expenses-panel lav-expenses">
+    <div className="lav-page-heading"><h2>Gastos e ingresos</h2><p>Consulta y corrige tus movimientos de cada mes.</p></div>
     {message && <AppToast message={message} setMessage={setMessage} />}
-    <nav className="section-tabs" aria-label="Pantallas de movimientos">
-      <button type="button" className="secondary" aria-current={screen === 'list' ? 'page' : undefined} onClick={() => setScreen('list')}>Historial</button>
-      <button type="button" className="secondary" aria-current={screen === 'new' ? 'page' : undefined} onClick={() => setScreen('new')}>+ Registrar</button>
+    <nav className="lav-switch" aria-label="Pantallas de movimientos">
+      <button type="button" aria-current={screen === 'list' ? 'page' : undefined} onClick={() => setScreen('list')}>Historial</button>
+      <button type="button" aria-current={screen === 'new' ? 'page' : undefined} onClick={() => setScreen('new')}>+ Registrar</button>
     </nav>
-    {screen === 'list' && <div className="expense-totals">
-      {(viewScope === 'all' || viewScope === 'personal') && <p><strong>Balance personal</strong><span>{money.format(totalPersonal / 100)}</span></p>}
-      {(viewScope === 'all' || viewScope === 'shared') && <p><strong>Balance en pareja</strong><span>{money.format(totalShared / 100)}</span></p>}
-    </div>}
+    {screen === 'list' && <>
+      <LavenderMonthPicker month={month} onMonth={(next) => { setMonth(next); setEditingId(null); }} />
+      <div className="lav-expense-tools"><PixelSelect label="Categoría" name="category_filter" value={categoryFilter}
+        options={filterOptions} onValueChange={setCategoryFilter} /></div>
+      <div className="expense-totals">
+        {(viewScope === 'all' || viewScope === 'personal') && <p><strong>Balance personal del mes</strong><span>{money.format(totalPersonal / 100)}</span></p>}
+        {(viewScope === 'all' || viewScope === 'shared') && <p><strong>Balance en pareja del mes</strong><span>{money.format(totalShared / 100)}</span></p>}
+      </div>
+    </>}
     {screen === 'new' && <><div className="entry-kind-switch" role="group" aria-label="Tipo de movimiento">
       <button type="button" className={entryKind === 'expense' ? '' : 'secondary'} aria-pressed={entryKind === 'expense'} onClick={() => { setEntryKind('expense'); setCategory('food'); }}>Gasto</button>
       <button type="button" className={entryKind === 'income' ? '' : 'secondary'} aria-pressed={entryKind === 'income'} onClick={() => { setEntryKind('income'); setCategory('salary'); }}>Ingreso</button>
@@ -156,27 +173,28 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
       </div></details>
       <button disabled={busy}>Guardar {entryKind === 'income' ? 'ingreso' : 'gasto'}</button>
     </form></>}
-    {screen === 'list' && (!loaded ? <p role="status">Cargando movimientos…</p> : visibleExpenses.length === 0 ? <div className="empty-state"><p>Aún no hay movimientos {viewScope === 'shared' ? 'en pareja' : viewScope === 'personal' ? 'personales' : ''}.</p>
+    {screen === 'list' && (!loaded ? <div role="status" className="lav-expense-loading"><div className="lav-skeleton" /><div className="lav-skeleton" /><span className="visually-hidden">Cargando movimientos…</span></div>
+      : visibleExpenses.length === 0 ? <div className="lav-expense-empty"><p>No hay movimientos {viewScope === 'shared' ? 'en pareja' : viewScope === 'personal' ? 'personales' : ''} en este mes.</p>
       <button type="button" onClick={() => setScreen('new')}>Registrar el primero</button></div> :
-      <div className="table-scroll"><AppTable className="data-table"><thead><tr><th>Fecha</th><th>Concepto</th><th>Tipo</th><th>Persona</th><th>Importe</th><th>Acciones</th></tr></thead><tbody>{visibleExpenses.map((item) => <tr key={item.id}>
-        <td data-label="Fecha">{dateFormat.format(new Date(`${item.occurred_on}T00:00:00Z`))}</td>
-        <td data-label="Concepto"><strong>{item.description}</strong><small>{(item.entry_kind === 'income' ? incomeCategories : categories).find((option) => option.value === item.category)?.label ?? 'Otro'}</small></td>
-        <td data-label="Tipo">{item.entry_kind === 'income' ? 'Ingreso' : 'Gasto'} · {item.space_id ? 'En pareja' : 'Personal'}</td><td data-label={item.entry_kind === 'income' ? 'Recibió' : 'Pagó'}>{payerName(item.paid_by)}</td>
-        <td data-label="Importe" className="numeric">{item.entry_kind === 'income' ? '+' : '−'}{money.format(cents(item.amount) / 100)}</td><td data-label="Acciones"><div className="expense-actions">
-          <button type="button" className="text-button" disabled={busy || Boolean(item.space_id && !canEditHome)}
-            aria-expanded={editingId === item.id} onClick={() => {
-              if (editingId === item.id) setEditingId(null);
-              else { setEditingId(item.id); setEditCategory(item.category); setEditPaidBy(item.paid_by); }
-            }}>{editingId === item.id ? 'Cerrar edición' : 'Editar'}</button>
-          <button type="button" className="text-button" disabled={busy || Boolean(item.space_id && !canEditHome)} onClick={() => {
+      <ul className="lav-expense-list">{visibleExpenses.map((item) => <li key={item.id}>
+        <div className="lav-expense-row"><span className="lav-expense-icon" aria-hidden="true">{item.entry_kind === 'income' ? '+' : '−'}</span>
+          <div className="lav-expense-description"><strong>{item.description}</strong><small>{dateFormat.format(new Date(`${item.occurred_on}T00:00:00Z`))} · {(item.entry_kind === 'income' ? incomeCategories : categories).find((option) => option.value === item.category)?.label ?? 'Otro'}</small>
+            {item.space_id && <small>{item.entry_kind === 'income' ? 'Recibió' : 'Pagó'}: {payerName(item.paid_by)}</small>}</div>
+          <strong className="lav-expense-amount">{item.entry_kind === 'income' ? '+' : '−'}{money.format(cents(item.amount) / 100)}</strong></div>
+        <div className="expense-actions"><button type="button" disabled={busy || Boolean(item.space_id && !canEditHome)}
+          aria-expanded={editingId === item.id} onClick={() => {
+            if (editingId === item.id) setEditingId(null);
+            else { setEditingId(item.id); setEditCategory(item.category); setEditPaidBy(item.paid_by); }
+          }}>{editingId === item.id ? 'Cerrar edición' : 'Editar'}</button>
+          <button type="button" disabled={busy || Boolean(item.space_id && !canEditHome)} onClick={() => {
             if (!window.confirm(`¿Eliminar este ${item.entry_kind === 'income' ? 'ingreso' : 'gasto'}?`)) return;
             void act(async () => {
               const { data, error } = await client.from('expenses').delete().eq('id', item.id).select('id').maybeSingle();
               if (error || !data) throw error ?? new Error('Expense unavailable');
               setMessage('Movimiento eliminado.');
             });
-          }}>Eliminar</button>
-        </div></td></tr>)}</tbody></AppTable></div>)}
+          }}>Eliminar</button></div>
+      </li>)}</ul>)}
     {screen === 'list' && editingId && expenses.filter((item) => item.id === editingId).map((item) =>
       <section key={item.id} className="expense-edit-panel"><h2>Editar: {item.description}</h2>
         <form className="expense-form expense-edit" onSubmit={(event) => saveExpense(event, item)}>

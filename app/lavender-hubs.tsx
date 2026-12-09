@@ -44,8 +44,16 @@ export function MoreHub({ onNavigate }: { onNavigate: Navigate }) {
       <HubLink icon="sparkles" title="Recordatorios" onClick={() => onNavigate('reminders')} />
     </div>
     <h2 className="lav-section-title">Personal</h2><div className="lav-hub-links">
-      <HubLink icon="calendar" title="Mi calendario" onClick={() => onNavigate('cycle')} />
+      <HubLink icon="calendar" title="Mi calendario privado" onClick={() => onNavigate('cycle')} />
       <HubLink icon="wallet" title="Mi cuenta" onClick={() => onNavigate('account')} />
+      <HubLink icon="sparkles" title="Apariencia" detail="Colores de la app" onClick={() => onNavigate('appearance')} />
     </div>
   </div>;
+}
+
+export function WorkMovementsHub({ onNavigate }: { onNavigate: () => void }) {
+  return <section className="lav-expenses">
+    <div className="lav-page-heading"><h2>Reparto</h2><p>Consulta tus jornadas, cobros, gastos y reportes con sus propios períodos.</p></div>
+    <button type="button" onClick={onNavigate}>Ver jornadas y reportes <LavenderIcon name="chevron" size={18} /></button>
+  </section>;
 }
