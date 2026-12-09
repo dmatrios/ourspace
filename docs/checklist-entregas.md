@@ -11,7 +11,7 @@ Hay **12 entregas** si el inventario inicial y los dos grupos de la entrega 2 se
 | 3 | Nueva casa pixel art 2.5D, conservando la casa actual como respaldo | 🟡 En curso |
 | 4 | Calendario propio y jornada real | ✅ Interfaz y vínculo con jornada listos; migración aplicada y verificada en OurSpace el 09/12/2026. Falta recorrer el flujo con datos de una cuenta |
 | 5 | Sincronización de avisos con Google Calendar | 🟡 En curso: vínculo por turno, anticipación elegible, estados pendientes y actualización/cancelación del evento implementados; falta configurar o confirmar el cliente OAuth y validar con un calendario de prueba autorizado |
-| 6 | Registros rápidos asociados a la jornada real | ⬜ Pendiente |
+| 6 | Registros rápidos asociados a la jornada real | ✅ Selector Personal/Pareja/Reparto; preselecciona sólo una jornada real activa o pausada, permite gastos de Reparto sin turno y mantiene ingresos de plataforma separados de los cobros. |
 | 7 | Cierre semanal manual e historial de ajustes | ⬜ Pendiente |
 | 8 | Importar capturas con OCR local y confirmación manual | ⬜ Pendiente |
 | 9 | Retirar estilos pixelados de pantallas, formularios, calendario y avisos; respetar el tema activo | 🟡 Implementado y compilado en Preview; falta revisión visual |

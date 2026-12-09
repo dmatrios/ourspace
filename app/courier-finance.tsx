@@ -140,9 +140,9 @@ function CategoryRemoval({ item, categories, busy, onRemove }: {
   </details>;
 }
 
-export default function CourierFinance({ client, userId, platforms, shifts, earningMode, ruc, initialSection = 'earnings', onSaved }: {
+export default function CourierFinance({ client, userId, platforms, shifts, earningMode, ruc, initialSection = 'earnings', initialShiftId = '', forceDailyEarning = false, onSaved }: {
   client: Client; userId: string; platforms: Platform[]; shifts: Shift[]; earningMode: 'daily' | 'shift'; ruc: string | null;
-  initialSection?: 'earnings' | 'receipts' | 'expenses' | 'fuel'; onSaved: () => Promise<void>;
+  initialSection?: 'earnings' | 'receipts' | 'expenses' | 'fuel'; initialShiftId?: string; forceDailyEarning?: boolean; onSaved: () => Promise<void>;
 }) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [earnings, setEarnings] = useState<Earning[]>([]);
@@ -162,13 +162,13 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
   const [financeScreen, setFinanceScreen] = useState<'register' | 'history'>('register');
   const [expenseScreen, setExpenseScreen] = useState<'register' | 'history' | 'rules' | 'categories'>('register');
   const [platformId, setPlatformId] = useState('');
-  const [shiftId, setShiftId] = useState('');
+  const [shiftId, setShiftId] = useState(initialShiftId);
   const [receiptPlatformId, setReceiptPlatformId] = useState(receiptDraft?.platform ?? '');
   const [receiptShiftId, setReceiptShiftId] = useState(receiptDraft?.shift ?? '');
   const [receiptMethod, setReceiptMethod] = useState(receiptDraft?.method ?? 'cash');
   const [receiptAt, setReceiptAt] = useState(receiptDraft?.occurred_at ?? limaDateTime(new Date()));
   const [expenseCategoryId, setExpenseCategoryId] = useState(expenseDraft?.category ?? '');
-  const [expenseShiftId, setExpenseShiftId] = useState(expenseDraft?.shift ?? '');
+  const [expenseShiftId, setExpenseShiftId] = useState(expenseDraft?.shift ?? initialShiftId);
   const [expenseMethod, setExpenseMethod] = useState(expenseDraft?.method ?? 'cash');
   const [fuelShiftId, setFuelShiftId] = useState('');
   const [fuelMethod, setFuelMethod] = useState('cash');
@@ -212,13 +212,14 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
 
   function addEarning(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = event.currentTarget; const data = new FormData(form);
+    const formEarningMode = initialShiftId ? 'shift' : forceDailyEarning ? 'daily' : earningMode;
     const selectedShift = shifts.find((item) => item.id === shiftId);
     const selectedPlatform = (selectedShift?.platform_id ?? platformId) || platforms[0]?.id;
-    if (!selectedPlatform || (earningMode === 'shift' && !selectedShift)) { setMessage('Elige plataforma o jornada.'); return; }
+    if (!selectedPlatform || (formEarningMode === 'shift' && !selectedShift)) { setMessage('Elige plataforma o jornada.'); return; }
     void act(async () => {
       const { error } = await client.from('courier_earnings').insert({
-        user_id: userId, platform_id: selectedPlatform, shift_id: earningMode === 'shift' ? selectedShift?.id : null,
-        mode: earningMode, earned_on: earningMode === 'shift' ? new Date(selectedShift!.started_at).toISOString().slice(0, 10) : data.get('earned_on'),
+        user_id: userId, platform_id: selectedPlatform, shift_id: formEarningMode === 'shift' ? selectedShift?.id : null,
+        mode: formEarningMode, earned_on: formEarningMode === 'shift' ? new Date(selectedShift!.started_at).toISOString().slice(0, 10) : data.get('earned_on'),
         reported_amount: moneyInput(data.get('reported_amount')), tips: moneyInput(data.get('tips')),
         bonuses: moneyInput(data.get('bonuses')), tips_included: data.get('tips_included') === 'on',
         bonuses_included: data.get('bonuses_included') === 'on', orders: Number(data.get('orders') ?? 0), notes: String(data.get('notes') ?? ''),
@@ -251,7 +252,7 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
       {financeScreen === 'register' && <>
       <p>Registra el importe que informa la plataforma. Propinas y bonos sólo se agregan al bruto cuando no están incluidos.</p>
       <form className="courier-form" onSubmit={addEarning}>
-        {earningMode === 'daily' ? <>
+        {(earningMode === 'daily' || forceDailyEarning) && !initialShiftId ? <>
           <PixelSelect label="Plataforma" name="platform" value={platformId || platforms[0]?.id || ''}
             options={platforms.map((item) => ({ value: item.id, label: item.name }))} onValueChange={setPlatformId} />
           <AppLabel>Fecha<AppDateInput name="earned_on" defaultValue={today()} required /></AppLabel>

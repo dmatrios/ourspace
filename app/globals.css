@@ -88,6 +88,14 @@ button.app-toast-close { flex: none; min-width: 32px; min-height: 32px; padding:
 .workspace-menu-group > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem; }
 .workspace-menu button { text-align: left; }
 .workspace-menu button[aria-current=page] { background: var(--green); color: white; }
+.movement-choice-backdrop { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; padding: 1rem; background: color-mix(in srgb, var(--os-ink, var(--ink)) 45%, transparent); animation: movement-choice-fade .16s ease-out; }
+.movement-choice { width: min(100%, 30rem); gap: 1rem; border-color: var(--os-border, var(--wood)); background: var(--os-surface, var(--paper)); color: var(--os-ink, var(--ink)); box-shadow: 0 18px 55px color-mix(in srgb, var(--os-ink, var(--ink)) 22%, transparent); animation: movement-choice-enter .18s ease-out; }
+.movement-choice h2 { font-size: 1.25rem; }
+.movement-choice-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .6rem; }
+.movement-choice-options button { min-height: 3.5rem; border-radius: 1rem; }
+@keyframes movement-choice-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes movement-choice-enter { from { opacity: 0; transform: translateY(.45rem) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .movement-choice-backdrop, .movement-choice { animation: none; } }
 .section-tabs { display: flex; gap: .5rem; overflow-x: auto; padding: 0 0 .7rem; border-bottom: 2px solid #d9c79a; scrollbar-width: thin; }
 .section-tabs button { flex: none; box-shadow: none; }
 .section-tabs button[aria-current=page] { background: var(--green); color: white; }

@@ -41,8 +41,9 @@ function localDateTime(value: string) {
     day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value)).replace(' ', 'T').slice(0, 16);
 }
 
-export default function CourierWork({ client, userId, paired, onRoleChange, initialSection = 'jornadas' }: {
-  client: Client; userId: string; paired: boolean; onRoleChange: () => Promise<void>; initialSection?: 'jornadas' | 'agenda';
+export default function CourierWork({ client, userId, paired, onRoleChange, initialSection = 'jornadas', initialFinanceEntry = 'earnings', initialShiftId = '', forceDailyEarning = false }: {
+  client: Client; userId: string; paired: boolean; onRoleChange: () => Promise<void>;
+  initialSection?: 'jornadas' | 'agenda' | 'finanzas'; initialFinanceEntry?: 'earnings' | 'expenses'; initialShiftId?: string; forceDailyEarning?: boolean;
 }) {
   const [account, setAccount] = useState<Account | null>(null);
   const [platforms, setPlatforms] = useState<Platform[]>([]);
@@ -59,7 +60,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
   const [settingsScreen, setSettingsScreen] = useState<'profile' | 'ruc' | 'platforms' | 'vehicle'>('profile');
   const [onboardingStep, setOnboardingStep] = useState<'welcome' | 'vehicle' | 'platform' | 'start'>('welcome');
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
-  const [financeEntry, setFinanceEntry] = useState<'earnings' | 'receipts' | 'expenses' | 'fuel'>('earnings');
+  const [financeEntry, setFinanceEntry] = useState<'earnings' | 'receipts' | 'expenses' | 'fuel'>(initialFinanceEntry);
   const [startPlatform, setStartPlatform] = useState('');
   const [startPlanId, setStartPlanId] = useState<string | null>(null);
   const [earningMode, setEarningMode] = useState('daily');
@@ -265,7 +266,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
     {message && <AppToast message={message} setMessage={setMessage} />}
   </section>;
 
-  if (loaded && shifts.length === 0 && !onboardingDismissed && section !== 'ayuda') {
+  if (loaded && shifts.length === 0 && !onboardingDismissed && section !== 'ayuda' && section !== 'finanzas') {
     const step = account?.enabled ? onboardingStep : 'welcome';
     const steps = [
       { id: 'welcome', label: 'Bienvenida' },
@@ -527,8 +528,10 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
             </li>;
           })}</ul>}
         </div>}
-        {section === 'finanzas' && <CourierFinance client={client} userId={userId} platforms={platforms} shifts={shifts}
+        {section === 'finanzas' && <CourierFinance key={`${financeEntry}:${initialShiftId}`} client={client} userId={userId} platforms={platforms} shifts={shifts}
           ruc={account.ruc} initialSection={financeEntry}
+          initialShiftId={initialShiftId}
+          forceDailyEarning={forceDailyEarning}
           earningMode={account.earning_mode} onSaved={async () => { await refresh(); setSummaryReload((count) => count + 1); }} />}
         {section === 'reportes' && <CourierReports client={client} platforms={platforms} weeklyGoal={account.weekly_goal} />}
         {section === 'ajustes' && <div className="courier-section">

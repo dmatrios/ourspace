@@ -300,6 +300,9 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   const [movementScope, setMovementScope] = useState<'personal' | 'shared' | 'work'>('personal');
   const [taskScopeFilter, setTaskScopeFilter] = useState<'all' | 'shared'>('all');
   const [quickAction, setQuickAction] = useState<DashboardQuickAction | null>(null);
+  const [quickMovementChoice, setQuickMovementChoice] = useState<{ action: 'expense' | 'income'; loading: boolean;
+    suggestedShiftId: string; workEnabled: boolean; shiftCheckError: boolean } | null>(null);
+  const [workQuickContext, setWorkQuickContext] = useState<{ action: 'expense' | 'income'; shiftId: string; forceDailyEarning: boolean } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [loaded, setLoaded] = useState(false);
@@ -526,6 +529,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     if (destination === 'tasks' || destination === 'taskNew') setSelectedTaskId(null);
     if (destination === 'tasks') setTaskScopeFilter(scope === 'shared' ? 'shared' : 'all');
     if (destination === 'movements') setMovementScope(scope === 'shared' || scope === 'work' ? scope : 'personal');
+    if (destination === 'courier' && scope === 'work') setMovementScope('work');
     if (destination === 'overview' || destination === 'movements' || destination === 'couple' || destination === 'more') setMainTab(destination);
     setQuickAction(action);
     const url = new URL(window.location.href);
@@ -542,7 +546,19 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     setTab(destination); setMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
-  function openQuickAction(action: DashboardQuickAction) {
+  async function openQuickAction(action: DashboardQuickAction) {
+    if (action === 'expense' || action === 'income') {
+      setQuickMovementChoice({ action, loading: true, suggestedShiftId: '', workEnabled: false, shiftCheckError: false });
+      const [accountResult, shiftResult] = await Promise.all([
+        client.from('courier_accounts').select('enabled').eq('user_id', userId).maybeSingle(),
+        client.from('courier_shifts').select('id').in('status', ['active', 'paused']).order('started_at', { ascending: false }).limit(1).maybeSingle(),
+      ]);
+      const workEnabled = accountResult.data?.enabled === true;
+      setQuickMovementChoice({ action, loading: false,
+        suggestedShiftId: workEnabled && !shiftResult.error ? shiftResult.data?.id ?? '' : '', workEnabled,
+        shiftCheckError: Boolean(shiftResult.error) });
+      return;
+    }
     const destination: Record<DashboardQuickAction, WorkspaceTab> = {
       task: 'taskNew', expense: 'movements', income: 'movements', goal: 'goals',
       craving: 'lists', wish: 'wishes', reminder: 'reminders',
@@ -552,6 +568,18 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
       setNewTaskPriority('medium'); setNewTaskStatus('pending');
     }
     navigate(destination[action], action);
+  }
+  function chooseQuickMovement(scope: 'personal' | 'shared' | 'work') {
+    if (!quickMovementChoice) return;
+    const { action, suggestedShiftId } = quickMovementChoice;
+    setQuickMovementChoice(null);
+    if (scope === 'work') {
+      setWorkQuickContext({ action, shiftId: suggestedShiftId, forceDailyEarning: action === 'income' && !suggestedShiftId });
+      navigate('courier', action, 'work');
+    } else {
+      setWorkQuickContext(null);
+      navigate('movements', action, scope);
+    }
   }
   function openHubDestination(destination: string) {
     if (destination === 'coupleTasks') { setMainTab('couple'); setTaskScope('home'); setTaskView('backlog'); navigate('tasks', null, 'shared'); return; }
@@ -584,6 +612,24 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         </nav>
       </div>
       {message && <AppToast message={message} setMessage={setMessage} />}
+      {quickMovementChoice && <div className="movement-choice-backdrop" role="presentation">
+        <section className="movement-choice panel" role="dialog" aria-modal="true" aria-labelledby="movement-choice-title">
+          <h2 id="movement-choice-title">¿Dónde quieres registrar {quickMovementChoice.action === 'income' ? 'el ingreso' : 'el gasto'}?</h2>
+          <p>{quickMovementChoice.loading ? 'Revisando si tienes una jornada abierta…' : quickMovementChoice.shiftCheckError
+            ? 'No pudimos comprobar tu jornada. Si eliges Reparto, revisa el vínculo antes de guardar.' : quickMovementChoice.suggestedShiftId
+            ? 'Hay una jornada real abierta. Puedes asociar este movimiento a ella.'
+            : 'Elige dónde guardar este movimiento. Los importes de cada espacio se mantienen separados.'}</p>
+          {quickMovementChoice.loading ? <p role="status">Cargando opciones…</p> : <div className="movement-choice-options">
+            <button type="button" className="secondary" onClick={() => chooseQuickMovement('personal')}>Personal</button>
+            {canEditHome && <button type="button" className="secondary" onClick={() => chooseQuickMovement('shared')}>Pareja</button>}
+            {quickMovementChoice.workEnabled && <button type="button" onClick={() => chooseQuickMovement('work')}>
+              {quickMovementChoice.suggestedShiftId ? 'Reparto · jornada actual' : 'Reparto · sin jornada'}
+            </button>}
+          </div>}
+          <button type="button" className="text-button" disabled={quickMovementChoice.loading}
+            onClick={() => setQuickMovementChoice(null)}>Cancelar</button>
+        </section>
+      </div>}
       {readError && <p role="status" className="notice">No se pudieron actualizar los datos. Comprueba tu conexión.</p>}
       {avatarReadError && <p role="status" className="notice">No se pudo cargar la personalización del avatar. Comprueba si está aplicada la migración de avatares.</p>}
       <Reminders key={quickAction === 'reminder' ? 'quick-new' : 'normal'} client={client} userId={userId}
@@ -916,7 +962,11 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
           startNew={quickAction === 'craving' || quickAction === 'wish'}
           view={tab === 'wishes' ? 'wishes' : 'cravings'} onViewChange={(view) => navigate(view === 'wishes' ? 'wishes' : 'lists')} />
       ) : (
-        <CourierWork key={tab === 'courierAgenda' ? 'courier-agenda' : 'courier-work'} initialSection={tab === 'courierAgenda' ? 'agenda' : 'jornadas'}
+        <CourierWork key={tab === 'courierAgenda' ? 'courier-agenda' : 'courier-work'}
+          initialSection={tab === 'courierAgenda' ? 'agenda' : quickAction === 'income' || quickAction === 'expense' ? 'finanzas' : 'jornadas'}
+          initialFinanceEntry={quickAction === 'expense' ? 'expenses' : 'earnings'}
+          initialShiftId={workQuickContext?.shiftId ?? ''}
+          forceDailyEarning={workQuickContext?.forceDailyEarning ?? false}
           client={client} userId={userId} paired={space?.state === 'paired'} onRoleChange={refreshAvatar} />
       )}
       <section className="panel calendar-panel" hidden={tab !== 'calendar' || !loaded || readError}>
