@@ -18,6 +18,7 @@ import { CoupleHub, MoreHub, WorkMovementsHub } from './lavender-hubs';
 import Appearance from './appearance';
 import { LavenderBrand, LavenderIcon, LavenderTabBar, type MainTab } from './lavender-ui';
 import GoogleCalendar from './google-calendar';
+import { GoogleCalendarAuthProvider } from './google-calendar-auth';
 import { defaultAvatar, type AvatarAppearance, type MemberAvatar } from './avatar';
 import InvitationActions from './invitation-actions';
 import MissYou from './miss-you';
@@ -217,7 +218,9 @@ export default function SpaceApp() {
             </form>
           </section>
         ) : session ? (
-          <Workspace key={session.user.id} client={client} userId={session.user.id} email={session.user.email ?? ''} />
+          <GoogleCalendarAuthProvider>
+            <Workspace key={session.user.id} client={client} userId={session.user.id} email={session.user.email ?? ''} />
+          </GoogleCalendarAuthProvider>
         ) : forgotPassword ? (
           <section className="panel welcome">
             <h1>Recupera tu cuenta</h1>

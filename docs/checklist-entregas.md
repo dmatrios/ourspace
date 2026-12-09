@@ -9,8 +9,8 @@ Hay **12 entregas** si el inventario inicial y los dos grupos de la entrega 2 se
 | 2A | Movimientos, Más y temas personalizables | ✅ Completada y desplegada |
 | 2B | Estilo Lavanda para las vistas hijas | ✅ Completada y desplegada |
 | 3 | Nueva casa pixel art 2.5D, conservando la casa actual como respaldo | 🟡 En curso |
-| 4 | Calendario propio y jornada real | 🟡 En curso: interfaz y vínculo con jornada implementados; Preview compilado; falta aplicar la migración en OurSpace y validar el flujo con datos |
-| 5 | Sincronización de avisos con Google Calendar | ⬜ Pendiente |
+| 4 | Calendario propio y jornada real | ✅ Interfaz y vínculo con jornada listos; migración aplicada y verificada en OurSpace el 09/12/2026. Falta recorrer el flujo con datos de una cuenta |
+| 5 | Sincronización de avisos con Google Calendar | 🟡 En curso: vínculo por turno, anticipación elegible, estados pendientes y actualización/cancelación del evento implementados; falta configurar o confirmar el cliente OAuth y validar con un calendario de prueba autorizado |
 | 6 | Registros rápidos asociados a la jornada real | ⬜ Pendiente |
 | 7 | Cierre semanal manual e historial de ajustes | ⬜ Pendiente |
 | 8 | Importar capturas con OCR local y confirmación manual | ⬜ Pendiente |

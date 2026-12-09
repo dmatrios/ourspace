@@ -3,26 +3,16 @@
 import { useEffect, useRef, useState } from 'react';
 import AppToast from './app-toast';
 import StatusBadge from './status-badge';
+import { useGoogleCalendarAuth } from './google-calendar-auth';
 
 type CalendarTask = { id: string; title: string; due_on: string | null; due_time: string | null; requirements: string | null; completed: boolean };
-type TokenResponse = { access_token?: string; expires_in?: number; error?: string };
-type GoogleOAuth = {
-  initTokenClient: (options: { client_id: string; scope: string; callback: (response: TokenResponse) => void }) =>
-    { requestAccessToken: (options?: { prompt?: string }) => void };
-  revoke: (token: string, callback: (response: { successful?: boolean; error?: string }) => void) => void;
-};
 type CalendarEvent = {
   id: string; summary?: string; description?: string; start?: { dateTime?: string };
   extendedProperties?: { private?: { ourspace_task?: string } };
 };
 
-const scope = 'https://www.googleapis.com/auth/calendar.events.owned';
 const endpoint = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-
-function oauth(): GoogleOAuth | undefined {
-  return (window as Window & { google?: { accounts?: { oauth2?: GoogleOAuth } } }).google?.accounts?.oauth2;
-}
 
 async function calendarRequest<T>(token: string, url: string, method = 'GET', body?: unknown): Promise<T> {
   const response = await fetch(url, {
@@ -98,36 +88,13 @@ async function syncEvents(token: string, userId: string, tasks: CalendarTask[]):
 }
 
 export default function GoogleCalendar({ userId, tasks }: { userId: string; tasks: CalendarTask[] }) {
-  const [ready, setReady] = useState(() => typeof window !== 'undefined' && Boolean(oauth()));
-  const [token, setToken] = useState<string | null>(null);
-  const [expiresAt, setExpiresAt] = useState(0);
+  const { ready, token, connect, revoke: revokeAccess, expire, error: authError } = useGoogleCalendarAuth();
   const [syncRequest, setSyncRequest] = useState(0);
   const [syncing, setSyncing] = useState(false);
   const [message, setMessage] = useState('');
   const lastSync = useRef('');
   const fingerprint = JSON.stringify(tasks.map(({ id, title, due_on, due_time, requirements, completed }) =>
     [id, title, due_on, due_time, requirements, completed]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
-
-  useEffect(() => {
-    if (!clientId) return;
-    if (oauth()) return;
-    const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.async = true;
-    script.onload = () => setReady(Boolean(oauth()));
-    script.onerror = () => setMessage('No se pudo cargar la conexión con Google. Inténtalo de nuevo.');
-    document.head.appendChild(script);
-    return () => { script.onload = null; script.onerror = null; };
-  }, []);
-
-  useEffect(() => {
-    if (!token) return;
-    const timer = window.setTimeout(() => {
-      setToken(null);
-      setMessage('La conexión temporal caducó. Conecta Google Calendar otra vez para sincronizar.');
-    }, Math.max(0, expiresAt - Date.now()));
-    return () => window.clearTimeout(timer);
-  }, [token, expiresAt]);
 
   useEffect(() => {
     if (!token || syncing) return;
@@ -139,40 +106,21 @@ export default function GoogleCalendar({ userId, tasks }: { userId: string; task
       setMessage(`${count} ${count === 1 ? 'tarea pendiente sincronizada' : 'tareas pendientes sincronizadas'} con Google Calendar.`);
     }).catch((error: unknown) => {
       if (error instanceof Error && error.message === 'expired') {
-        setToken(null);
+        expire();
         setMessage('La sesión de Google caducó. Vuelve a conectar el calendario.');
       } else setMessage('No se pudieron sincronizar las tareas. Revisa los permisos de Calendar y vuelve a intentar.');
       lastSync.current = key;
     }).finally(() => setSyncing(false));
-  }, [token, syncing, fingerprint, syncRequest, userId, tasks]);
+  }, [token, syncing, fingerprint, syncRequest, userId, tasks, expire]);
 
-  function connect() {
-    if (!clientId || !oauth()) return;
-    setMessage('');
-    oauth()?.initTokenClient({
-      client_id: clientId, scope,
-      callback: (response) => {
-        if (!response.access_token) {
-          setMessage('Google no concedió acceso a Calendar. Puedes intentarlo otra vez.');
-          return;
-        }
-        setExpiresAt(Date.now() + Math.max(0, (response.expires_in ?? 3600) - 60) * 1000);
-        setToken(response.access_token);
-      },
-    }).requestAccessToken({ prompt: 'select_account' });
-  }
-
-  function revoke() {
-    if (!token || !oauth()) return;
-    oauth()?.revoke(token, (result) => {
-      if (!result.successful) {
-        setMessage('Google no confirmó la revocación. Inténtalo otra vez.');
-        return;
-      }
-      setToken(null);
+  async function revoke() {
+    try {
+      await revokeAccess();
       lastSync.current = '';
       setMessage('Acceso a Google Calendar revocado. Los eventos ya creados permanecen en tu calendario.');
-    });
+    } catch {
+      setMessage('Google no confirmó la revocación. Inténtalo otra vez.');
+    }
   }
 
   function downloadCalendar() {
@@ -193,7 +141,7 @@ export default function GoogleCalendar({ userId, tasks }: { userId: string; task
         <button type="button" className="secondary" disabled={!tasks.some((task) => !task.completed && task.due_on)} onClick={downloadCalendar}>
           Descargar tareas para Google Calendar (.ics)
         </button></div> : <div className="calendar-actions">
-        {!token ? <button type="button" className="secondary" disabled={!ready} onClick={connect}>
+        {!token ? <button type="button" className="secondary" disabled={!ready} onClick={() => { setMessage(''); connect(); }}>
           {ready ? 'Conectar mi Google Calendar' : 'Preparando Google Calendar…'}
         </button> : <>
           <button type="button" disabled={syncing} onClick={() => setSyncRequest((value) => value + 1)}>
@@ -202,6 +150,7 @@ export default function GoogleCalendar({ userId, tasks }: { userId: string; task
           <button type="button" className="secondary" disabled={syncing} onClick={revoke}>Revocar acceso</button>
         </>}
       </div>}
+      {authError && <p className="notice" role="status">{authError}</p>}
       {message && <AppToast message={message} setMessage={setMessage} />}
     </section>
   );

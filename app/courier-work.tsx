@@ -78,7 +78,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
       client.from('courier_vehicles').select('name,odometer_km').eq('user_id', userId).maybeSingle(),
       allRows<Shift>(client, 'courier_shifts', 'id,platform_id,status,started_at,ended_at,odometer_start,odometer_end,opening_cash,cash_counted'),
       allRows<Pause>(client, 'courier_pauses', 'id,shift_id,started_at,ended_at,odometer_pause,odometer_resume'),
-      allRows<ShiftPlan>(client, 'courier_shift_plans', 'id,platform_id,scheduled_start_at,scheduled_end_at,status,started_shift_id')
+      allRows<ShiftPlan>(client, 'courier_shift_plans', 'id,platform_id,scheduled_start_at,scheduled_end_at,status,started_shift_id,google_sync_enabled,google_reminder_minutes,google_event_id,google_sync_status')
         .then((data) => ({ data, error: null as unknown }))
         .catch((error: unknown) => ({ data: [] as ShiftPlan[], error })),
     ]);
@@ -249,7 +249,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
   const openShift = shifts.find((item) => item.status !== 'completed');
   const activePlatforms = platforms.filter((item) => item.active);
   const nextPlan = shiftPlans.find((item) => item.status === 'scheduled' && !item.started_shift_id
-    && new Date(item.scheduled_end_at).getTime() >= Date.now()
+    && new Date(item.scheduled_end_at).getTime() >= clockNow
     && activePlatforms.some((platform) => platform.id === item.platform_id));
   function startPlannedShift(plan: ShiftPlan) {
     if (openShift) { setMessage('Finaliza o pausa tu jornada actual antes de iniciar otra.'); return; }

@@ -1,10 +1,11 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { connect } from '../lib/supabase';
 import { AppInput, AppLabel, AppTimeInput } from './ui-fields';
 import PixelSelect from './pixel-select';
 import StatusBadge from './status-badge';
+import { useGoogleCalendarAuth } from './google-calendar-auth';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
 type Platform = { id: string; name: string; active: boolean };
@@ -16,12 +17,33 @@ export type ShiftPlan = {
   scheduled_end_at: string;
   status: 'scheduled' | 'cancelled';
   started_shift_id: string | null;
+  google_sync_enabled: boolean;
+  google_reminder_minutes: number;
+  google_event_id: string | null;
+  google_sync_status: 'not_requested' | 'pending' | 'synced' | 'error';
 };
 
 const dateLabel = new Intl.DateTimeFormat('es-PE', { dateStyle: 'full', timeZone: 'America/Lima' });
 const timeLabel = new Intl.DateTimeFormat('es-PE', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Lima' });
 const monthLabel = new Intl.DateTimeFormat('es-PE', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const weekdays = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+const googleEndpoint = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+
+async function googleRequest<T>(token: string, url: string, method = 'GET', body?: unknown): Promise<T> {
+  const response = await fetch(url, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined });
+  if (!response.ok) throw new Error(response.status === 401 ? 'expired' : `calendar-${response.status}`);
+  return response.status === 204 ? undefined as T : await response.json() as T;
+}
+
+function eventId(planId: string) { return `os${planId.replaceAll('-', '')}`; }
+function planEvent(plan: ShiftPlan, platform: string) {
+  return { id: eventId(plan.id), summary: `Our Space · Reparto · ${platform}`,
+    description: 'Turno agendado en Our Space. Inicia la jornada desde la app para comenzar a contar el tiempo trabajado.',
+    start: { dateTime: plan.scheduled_start_at, timeZone: 'America/Lima' }, end: { dateTime: plan.scheduled_end_at, timeZone: 'America/Lima' },
+    reminders: { useDefault: false, overrides: plan.google_reminder_minutes === 0 ? [] : [{ method: 'popup', minutes: plan.google_reminder_minutes }] },
+    extendedProperties: { private: { ourspace_shift_plan: plan.id } } };
+}
 
 function limaParts(value: Date) {
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit',
@@ -81,8 +103,11 @@ export default function CourierShiftCalendar({ client, userId, platforms, plans,
   const [platformId, setPlatformId] = useState(platforms.find((item) => item.active)?.id ?? '');
   const [startTime, setStartTime] = useState('18:00');
   const [endTime, setEndTime] = useState('22:00');
+  const [googleSyncEnabled, setGoogleSyncEnabled] = useState(false);
+  const [reminderMinutes, setReminderMinutes] = useState(30);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const syncRunning = useRef(false);
   const days = useMemo(() => calendarMonth(month), [month]);
   const plansByDate = useMemo(() => plans.reduce<Record<string, ShiftPlan[]>>((all, plan) => {
     const key = limaParts(new Date(plan.scheduled_start_at)).date;
@@ -91,17 +116,67 @@ export default function CourierShiftCalendar({ client, userId, platforms, plans,
   }, {}), [plans]);
   const selectedPlans = plansByDate[selectedDate] ?? [];
   const selectedLabel = dateLabel.format(new Date(`${selectedDate}T12:00:00Z`));
+  const { ready: googleReady, token: googleToken, connect: connectGoogle, expire: expireGoogle, error: googleError } = useGoogleCalendarAuth();
+
+  useEffect(() => {
+    if (!googleToken || unavailable || syncRunning.current) return;
+    syncRunning.current = true;
+    const sync = async () => {
+      let changed = false;
+      for (const plan of plans) {
+        const shouldHaveEvent = plan.google_sync_enabled && plan.status === 'scheduled';
+        if (shouldHaveEvent && plan.google_sync_status === 'synced' && plan.google_event_id) continue;
+        if (!shouldHaveEvent && !plan.google_event_id && plan.google_sync_status === 'not_requested') continue;
+        if (plan.google_sync_status === 'error') continue;
+        try {
+          if (!shouldHaveEvent) {
+            if (plan.google_event_id) {
+              try { await googleRequest(googleToken, `${googleEndpoint}/${encodeURIComponent(plan.google_event_id)}`, 'DELETE'); }
+              catch (error) { if (!(error instanceof Error && error.message === 'calendar-404')) throw error; }
+            }
+            const { error } = await client.from('courier_shift_plans').update({ google_event_id: null,
+              google_sync_status: 'not_requested' }).eq('id', plan.id).eq('user_id', userId);
+            if (error) throw error;
+            changed = true;
+            continue;
+          }
+
+          const id = plan.google_event_id ?? eventId(plan.id);
+          const body = planEvent(plan, platforms.find((item) => item.id === plan.platform_id)?.name ?? 'Plataforma');
+          let exists = false;
+          try { await googleRequest(googleToken, `${googleEndpoint}/${encodeURIComponent(id)}`); exists = true; }
+          catch (error) { if (!(error instanceof Error && error.message === 'calendar-404')) throw error; }
+          const event = exists
+            ? await googleRequest<{ id: string }>(googleToken, `${googleEndpoint}/${encodeURIComponent(id)}`, 'PATCH', body)
+            : await googleRequest<{ id: string }>(googleToken, googleEndpoint, 'POST', body);
+          const { error } = await client.from('courier_shift_plans').update({ google_event_id: event.id,
+            google_sync_status: 'synced' }).eq('id', plan.id).eq('user_id', userId);
+          if (error) throw error;
+          changed = true;
+        } catch (error) {
+          const expired = error instanceof Error && error.message === 'expired';
+          if (expired) expireGoogle();
+          await client.from('courier_shift_plans').update({ google_sync_status: expired ? 'pending' : 'error' })
+            .eq('id', plan.id).eq('user_id', userId);
+          changed = true;
+        }
+      }
+      if (changed) await onSaved();
+    };
+    void sync().catch(() => undefined).finally(() => { syncRunning.current = false; });
+  }, [googleToken, unavailable, plans, client, userId, platforms, onSaved, expireGoogle]);
 
   function resetForm(date = selectedDate) {
     setEditingId(null); setPlatformId(platforms.find((item) => item.active)?.id ?? '');
-    setSelectedDate(date); setStartTime('18:00'); setEndTime('22:00'); setMessage('');
+    setSelectedDate(date); setStartTime('18:00'); setEndTime('22:00'); setGoogleSyncEnabled(false); setReminderMinutes(30); setMessage('');
   }
 
   function editPlan(plan: ShiftPlan) {
     const start = limaParts(new Date(plan.scheduled_start_at));
     const end = limaParts(new Date(plan.scheduled_end_at));
     setEditingId(plan.id); setSelectedDate(start.date); setPlatformId(plan.platform_id);
-    setStartTime(start.time); setEndTime(end.time); setMessage('');
+    setStartTime(start.time); setEndTime(end.time); setGoogleSyncEnabled(plan.google_sync_enabled);
+    setReminderMinutes(plan.google_reminder_minutes); setMessage('');
   }
 
   async function savePlan(event: FormEvent<HTMLFormElement>) {
@@ -111,12 +186,16 @@ export default function CourierShiftCalendar({ client, userId, platforms, plans,
     try {
       const times = localSchedule(selectedDate, startTime, endTime);
       if (editingId) {
-        const { data, error } = await client.from('courier_shift_plans').update({ platform_id: platformId, ...times })
+        const { data, error } = await client.from('courier_shift_plans').update({ platform_id: platformId, ...times,
+          google_sync_enabled: googleSyncEnabled, google_reminder_minutes: reminderMinutes,
+          google_sync_status: googleSyncEnabled || plans.find((plan) => plan.id === editingId)?.google_event_id ? 'pending' : 'not_requested' })
           .eq('id', editingId).eq('user_id', userId).eq('status', 'scheduled').is('started_shift_id', null).select('id').maybeSingle();
         if (error || !data) throw error ?? new Error('Este turno ya inició y no se puede cambiar.');
         setMessage('Turno actualizado.');
       } else {
-        const { error } = await client.from('courier_shift_plans').insert({ user_id: userId, platform_id: platformId, ...times });
+        const { error } = await client.from('courier_shift_plans').insert({ user_id: userId, platform_id: platformId, ...times,
+          google_sync_enabled: googleSyncEnabled, google_reminder_minutes: reminderMinutes,
+          google_sync_status: googleSyncEnabled ? 'pending' : 'not_requested' });
         if (error) throw error;
         setMessage('Turno agendado.');
       }
@@ -132,7 +211,8 @@ export default function CourierShiftCalendar({ client, userId, platforms, plans,
   async function cancelPlan(plan: ShiftPlan) {
     setBusy(true); setMessage('');
     try {
-      const { data, error } = await client.from('courier_shift_plans').update({ status: 'cancelled' })
+      const { data, error } = await client.from('courier_shift_plans').update({ status: 'cancelled',
+        google_sync_status: plan.google_event_id ? 'pending' : 'not_requested' })
         .eq('id', plan.id).eq('user_id', userId).eq('status', 'scheduled').is('started_shift_id', null).select('id').maybeSingle();
       if (error || !data) throw error ?? new Error('Este turno ya inició o fue cancelado.');
       if (editingId === plan.id) resetForm();
@@ -161,7 +241,12 @@ export default function CourierShiftCalendar({ client, userId, platforms, plans,
     <div className="courier-agenda-heading">
       <div><p className="field-hint">Tus planes de trabajo</p><h2 id="courier-agenda-title">Calendario de turnos</h2>
         <p>Agenda el horario que tienes previsto. El tiempo trabajado empieza cuando inicias la jornada.</p></div>
+      <div className="courier-actions" aria-label="Conexión con Google Calendar">
+        <StatusBadge tone={googleToken ? 'done' : googleReady ? 'paused' : 'pending'}>{googleToken ? 'Google conectado' : googleReady ? 'Google sin conectar' : 'Google no disponible'}</StatusBadge>
+        {!googleToken && <button type="button" className="secondary" disabled={!googleReady} onClick={connectGoogle}>Conectar Google Calendar</button>}
+      </div>
     </div>
+    {googleError && <p className="notice" role="status">{googleError}</p>}
     {unavailable ? <p className="notice" role="status">El calendario de turnos necesita actualizarse antes de poder guardar cambios.</p> : <>
       <section className="courier-calendar-panel" aria-label="Calendario mensual de turnos">
         <div className="courier-calendar-month">
@@ -174,7 +259,7 @@ export default function CourierShiftCalendar({ client, userId, platforms, plans,
           {days.map((day) => {
             const count = (plansByDate[day.date] ?? []).filter((plan) => plan.status === 'scheduled').length;
             return <button key={day.date} type="button" role="gridcell" aria-label={`${day.day} ${monthLabel.format(new Date(`${day.date}T12:00:00Z`))}${count ? `, ${count} turnos` : ''}`}
-              aria-pressed={selectedDate === day.date} data-in-month={day.inMonth} data-today={day.date === today} data-has-plans={count > 0}
+              aria-selected={selectedDate === day.date} data-in-month={day.inMonth} data-today={day.date === today} data-has-plans={count > 0}
               className="courier-calendar-day" onClick={() => { setSelectedDate(day.date); setMonth(day.date.slice(0, 7)); setMessage(''); }}>
               <span>{day.day}</span>{count > 0 && <small>{count} {count === 1 ? 'turno' : 'turnos'}</small>}
             </button>;
@@ -194,6 +279,16 @@ export default function CourierShiftCalendar({ client, userId, platforms, plans,
               <div className="courier-plan-title"><strong>{platforms.find((item) => item.id === plan.platform_id)?.name ?? 'Plataforma'}</strong>
                 <StatusBadge tone={state.tone}>{state.label}</StatusBadge></div>
               <p>{timeLabel.format(start)}–{timeLabel.format(end)}{nextDay ? ' · termina al día siguiente' : ''}</p>
+              {plan.google_sync_enabled || plan.google_event_id ? <p role="status">
+                <StatusBadge tone={plan.google_sync_status === 'synced' ? 'done' : plan.google_sync_status === 'error' ? 'paused' : 'pending'}>
+                  {plan.google_sync_status === 'synced' ? 'Aviso sincronizado' : plan.google_sync_status === 'error' ? 'No se pudo sincronizar' : 'Pendiente de sincronizar'}
+                </StatusBadge>{plan.google_sync_enabled && plan.google_sync_status !== 'synced'
+                  ? ` · Aviso ${plan.google_reminder_minutes ? `${plan.google_reminder_minutes} min antes` : 'desactivado'}` : ''}
+                {plan.google_sync_status === 'error' && <button type="button" className="text-button" disabled={busy} onClick={() => {
+                  void client.from('courier_shift_plans').update({ google_sync_status: 'pending' }).eq('id', plan.id).eq('user_id', userId)
+                    .then(({ error }) => { if (error) setMessage('No se pudo reintentar el aviso.'); else return onSaved(); });
+                }}>Reintentar aviso</button>}
+              </p> : null}
               {!plan.started_shift_id && plan.status === 'scheduled' && <div className="courier-actions">
                 <button type="button" disabled={busy || activeShift || !platforms.some((item) => item.id === plan.platform_id && item.active)}
                   onClick={() => onStartPlan(plan)}>{activeShift ? 'Termina la jornada actual primero' : 'Iniciar jornada'}</button>
@@ -211,6 +306,13 @@ export default function CourierShiftCalendar({ client, userId, platforms, plans,
         <AppLabel>Fecha<AppInput type="date" value={selectedDate} onChange={(event) => setSelectedDate(event.currentTarget.value)} required /></AppLabel>
         <AppTimeInput label="Hora de inicio" value={startTime} onChange={setStartTime} required />
         <AppTimeInput label="Hora prevista de fin" value={endTime} onChange={setEndTime} required />
+        <AppLabel className="courier-check"><input type="checkbox" checked={googleSyncEnabled} onChange={(event) => setGoogleSyncEnabled(event.currentTarget.checked)} />
+          Sincronizar con Google Calendar</AppLabel>
+        {googleSyncEnabled && <PixelSelect label="Avisarme con anticipación" name="google_reminder_minutes" value={String(reminderMinutes)}
+          options={[{ value: '0', label: 'Sin aviso' }, { value: '5', label: '5 minutos antes' }, { value: '10', label: '10 minutos antes' },
+            { value: '15', label: '15 minutos antes' }, { value: '30', label: '30 minutos antes' }, { value: '60', label: '1 hora antes' },
+            { value: '120', label: '2 horas antes' }]} onValueChange={(value) => setReminderMinutes(Number(value))} />}
+        {googleSyncEnabled && !googleToken && <p role="status" className="courier-plan-help">El turno se guardará. Conecta Google Calendar para programar el aviso; todavía no está sincronizado.</p>}
         <p className="courier-plan-help">Si terminas después de medianoche, elige una hora de fin anterior a la de inicio. Agendar no inicia el cronómetro ni cierra tu jornada.</p>
         <div className="courier-actions"><button disabled={busy || activePlatforms.length === 0 || unavailable}>{busy ? 'Guardando…' : editingId ? 'Guardar cambios' : 'Agendar turno'}</button>
           {editingId && <button type="button" className="secondary" disabled={busy} onClick={() => resetForm()}>Dejar de editar</button>}</div>
