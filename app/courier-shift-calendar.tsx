@@ -36,6 +36,16 @@ async function googleRequest<T>(token: string, url: string, method = 'GET', body
   return response.status === 204 ? undefined as T : await response.json() as T;
 }
 
+type GoogleEvent = {
+  id: string;
+  summary?: string;
+  description?: string;
+  start?: { dateTime?: string };
+  end?: { dateTime?: string };
+  reminders?: { useDefault?: boolean; overrides?: { method: string; minutes: number }[] };
+  extendedProperties?: { private?: { ourspace_shift_plan?: string } };
+};
+
 function eventId(planId: string) { return `os${planId.replaceAll('-', '')}`; }
 function planEvent(plan: ShiftPlan, platform: string) {
   return { id: eventId(plan.id), summary: `Our Space · Reparto · ${platform}`,
@@ -43,6 +53,22 @@ function planEvent(plan: ShiftPlan, platform: string) {
     start: { dateTime: plan.scheduled_start_at, timeZone: 'America/Lima' }, end: { dateTime: plan.scheduled_end_at, timeZone: 'America/Lima' },
     reminders: { useDefault: false, overrides: plan.google_reminder_minutes === 0 ? [] : [{ method: 'popup', minutes: plan.google_reminder_minutes }] },
     extendedProperties: { private: { ourspace_shift_plan: plan.id } } };
+}
+
+function matchesPlanEvent(existing: GoogleEvent, expected: ReturnType<typeof planEvent>) {
+  const sameTime = (actual: string | undefined, wanted: string) =>
+    actual !== undefined && new Date(actual).getTime() === new Date(wanted).getTime();
+  const actualReminders = existing.reminders?.overrides ?? [];
+  const wantedReminders = expected.reminders.overrides;
+  return existing.summary === expected.summary
+    && existing.description === expected.description
+    && sameTime(existing.start?.dateTime, expected.start.dateTime)
+    && sameTime(existing.end?.dateTime, expected.end.dateTime)
+    && existing.reminders?.useDefault === false
+    && actualReminders.length === wantedReminders.length
+    && wantedReminders.every((reminder, index) => actualReminders[index]?.method === reminder.method
+      && actualReminders[index]?.minutes === reminder.minutes)
+    && existing.extendedProperties?.private?.ourspace_shift_plan === expected.extendedProperties.private.ourspace_shift_plan;
 }
 
 function limaParts(value: Date) {
@@ -108,6 +134,7 @@ export default function CourierShiftCalendar({ client, userId, platforms, plans,
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const syncRunning = useRef(false);
+  const verifiedEvents = useRef<{ token: string | null; plans: Map<string, string> }>({ token: null, plans: new Map() });
   const days = useMemo(() => calendarMonth(month), [month]);
   const plansByDate = useMemo(() => plans.reduce<Record<string, ShiftPlan[]>>((all, plan) => {
     const key = limaParts(new Date(plan.scheduled_start_at)).date;
@@ -120,12 +147,18 @@ export default function CourierShiftCalendar({ client, userId, platforms, plans,
 
   useEffect(() => {
     if (!googleToken || unavailable || syncRunning.current) return;
+    if (verifiedEvents.current.token !== googleToken) {
+      verifiedEvents.current = { token: googleToken, plans: new Map() };
+    }
     syncRunning.current = true;
     const sync = async () => {
       let changed = false;
       for (const plan of plans) {
         const shouldHaveEvent = plan.google_sync_enabled && plan.status === 'scheduled';
-        if (shouldHaveEvent && plan.google_sync_status === 'synced' && plan.google_event_id) continue;
+        const version = JSON.stringify([plan.platform_id, plan.scheduled_start_at, plan.scheduled_end_at,
+          plan.google_reminder_minutes, plan.google_event_id]);
+        if (shouldHaveEvent && plan.google_sync_status === 'synced' && plan.google_event_id
+          && verifiedEvents.current.plans.get(plan.id) === version) continue;
         if (!shouldHaveEvent && !plan.google_event_id && plan.google_sync_status === 'not_requested') continue;
         if (plan.google_sync_status === 'error') continue;
         try {
@@ -137,23 +170,33 @@ export default function CourierShiftCalendar({ client, userId, platforms, plans,
             const { error } = await client.from('courier_shift_plans').update({ google_event_id: null,
               google_sync_status: 'not_requested' }).eq('id', plan.id).eq('user_id', userId);
             if (error) throw error;
+            verifiedEvents.current.plans.delete(plan.id);
             changed = true;
             continue;
           }
 
           const id = plan.google_event_id ?? eventId(plan.id);
           const body = planEvent(plan, platforms.find((item) => item.id === plan.platform_id)?.name ?? 'Plataforma');
-          let exists = false;
-          try { await googleRequest(googleToken, `${googleEndpoint}/${encodeURIComponent(id)}`); exists = true; }
+          let existing: GoogleEvent | null = null;
+          try { existing = await googleRequest<GoogleEvent>(googleToken, `${googleEndpoint}/${encodeURIComponent(id)}`); }
           catch (error) { if (!(error instanceof Error && error.message === 'calendar-404')) throw error; }
-          const event = exists
-            ? await googleRequest<{ id: string }>(googleToken, `${googleEndpoint}/${encodeURIComponent(id)}`, 'PATCH', body)
-            : await googleRequest<{ id: string }>(googleToken, googleEndpoint, 'POST', body);
+          if (existing && matchesPlanEvent(existing, body) && plan.google_sync_status === 'synced'
+            && plan.google_event_id === existing.id) {
+            verifiedEvents.current.plans.set(plan.id, version);
+            continue;
+          }
+          let event = existing;
+          if (!event) event = await googleRequest<GoogleEvent>(googleToken, googleEndpoint, 'POST', body);
+          else if (!matchesPlanEvent(event, body)) {
+            event = await googleRequest<GoogleEvent>(googleToken, `${googleEndpoint}/${encodeURIComponent(id)}`, 'PATCH', body);
+          }
           const { error } = await client.from('courier_shift_plans').update({ google_event_id: event.id,
             google_sync_status: 'synced' }).eq('id', plan.id).eq('user_id', userId);
           if (error) throw error;
+          verifiedEvents.current.plans.set(plan.id, version);
           changed = true;
         } catch (error) {
+          verifiedEvents.current.plans.delete(plan.id);
           const expired = error instanceof Error && error.message === 'expired';
           if (expired) expireGoogle();
           await client.from('courier_shift_plans').update({ google_sync_status: expired ? 'pending' : 'error' })
