@@ -1138,9 +1138,11 @@ button:not([class*='mantine-']), .button-link {
 .notification-inbox li { border-width: 1px; border-style: solid; border-radius: 14px; }
 .status-badge { border-radius: 999px; animation: status-badge-appear .18s ease-out; }
 .shopping-page { display: grid; gap: 1rem; width: min(100%, 56rem); margin-inline: auto; padding-bottom: 6rem; }
-.shopping-home-card { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; padding: 1rem; border: 1px solid var(--os-border); border-radius: 18px; background: var(--os-surface); color: var(--os-ink); text-align: left; }
+button.shopping-home-card { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; padding: 1rem; border: 1px solid var(--os-border); border-radius: 18px; background: var(--os-surface); color: var(--os-ink); text-align: left; }
 .shopping-home-card span:first-child { display: grid; gap: .2rem; }
-.shopping-home-card small { color: var(--os-muted); }
+.shopping-home-card small { color: var(--os-muted); font-weight: 500; }
+.shopping-home-card svg { flex: none; color: var(--os-focus); }
+@media (hover: hover) and (pointer: fine) { button.shopping-home-card:hover { border-color: var(--os-accent); background: var(--os-accent-pale); color: var(--os-ink); } }
 .shopping-page > .section-tabs { display: flex; }
 .shopping-form, .shopping-summary { display: grid; gap: .8rem; min-width: 0; padding: clamp(1rem, 3vw, 1.4rem); border: 1px solid var(--os-border); border-radius: 20px; background: var(--os-surface); }
 .shopping-form h2, .shopping-form h3, .shopping-summary h2, .shopping-summary h3 { margin: 0; }
@@ -1182,6 +1184,20 @@ button:not([class*='mantine-']), .button-link {
 .lav-expenses .expense-category-kind button { min-height: 2.5rem; border: 0; border-radius: 12px; background: transparent; color: var(--os-muted); box-shadow: none; }
 .lav-expenses .expense-category-kind button[aria-pressed=true] { background: var(--os-accent); color: var(--os-on-accent); }
 .lav-expenses .expense-category-defaults { padding: .75rem; border-radius: 14px; background: var(--os-accent-pale); }
+.lav-expenses .expense-category-defaults { display: grid; gap: .55rem; border: 1px solid var(--os-border); }
+.lav-expenses .expense-category-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.lav-expenses .expense-category-chips span { padding: .35rem .6rem; border: 1px solid var(--os-border); border-radius: 999px; background: var(--os-surface); color: var(--os-ink); font-size: .85rem; }
+.lav-expenses .expense-category-scopes { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .35rem; padding: .25rem; border: 1px solid var(--os-border); border-radius: 14px; background: var(--os-accent-pale); }
+.lav-expenses .expense-category-scopes button { border: 1px solid transparent; background: transparent; color: var(--os-ink); }
+.lav-expenses .expense-category-scopes button[aria-pressed=true] { border-color: var(--os-accent); background: var(--os-accent); color: var(--os-on-accent); }
+.lav-expenses .expense-extras { grid-column: 1 / -1; border: 1px solid var(--os-border); border-radius: 14px; background: var(--os-surface); }
+.lav-expenses .expense-extras summary { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 44px; padding: .6rem .8rem; cursor: pointer; font-weight: 650; }
+.lav-expenses .expense-extras summary::before { content: '⌄'; color: var(--os-focus); font-size: 1.25rem; line-height: 1; }
+.lav-expenses .expense-extras[open] summary::before { transform: rotate(180deg); }
+.lav-expenses .expense-extras summary span { color: var(--os-muted); font-size: .85rem; font-weight: 500; }
+.lav-expenses .expense-extras .expense-date-category { margin: .35rem; }
+.lav-expenses .expense-screen-link button { width: 100%; border-color: var(--os-border); background: var(--os-surface); color: var(--os-focus); }
+.lav-expenses .expense-screen-link button:hover { border-color: var(--os-accent); }
 .lav-expenses .expense-category-defaults h3, .lav-expenses .expense-category-list-heading h3 { font-size: .95rem; }
 .lav-expenses .expense-category-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .6rem; }
 .lav-expenses .expense-category-list-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
@@ -1194,6 +1210,9 @@ button:not([class*='mantine-']), .button-link {
 .lav-expenses .expense-category-rename { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: .4rem; width: 100%; }
 .lav-expenses .expense-category-empty { padding: .8rem; border: 1px dashed var(--os-border); border-radius: 14px; background: var(--os-accent-pale); }
 @media (max-width: 42rem) { .lav-expenses .expense-category-add { grid-template-columns: 1fr; } .lav-expenses .expense-category-add > button { width: 100%; } .lav-expenses .expense-category-item { align-items: start; flex-direction: column; } .lav-expenses .expense-category-item-actions { justify-content: start; } .lav-expenses .expense-category-rename { grid-template-columns: 1fr 1fr; } .lav-expenses .expense-category-rename .app-field { grid-column: 1 / -1; } }
+.lav-scope-tabs button[aria-current=page] { background: var(--os-accent); color: var(--os-on-accent); box-shadow: 0 3px 10px color-mix(in srgb, var(--os-accent) 18%, transparent); }
+.lav-child .section-tabs button:not([aria-current=page]), .lav-child .task-views button:not([aria-pressed=true]) { color: var(--os-ink); }
+.lav-child .section-tabs button[aria-current=page], .lav-child .task-views button[aria-pressed=true] { box-shadow: 0 3px 10px color-mix(in srgb, var(--os-accent) 18%, transparent); }
 /* UX audit: recovery, touch targets and shared surfaces. */
 .app-loading { display:grid; gap:.8rem; min-height:12rem; padding:1rem; }
 .app-loading .lav-skeleton { min-height:3.5rem; }

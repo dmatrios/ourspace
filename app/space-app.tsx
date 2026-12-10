@@ -45,11 +45,11 @@ type Space = { id: string; owner_id: string; state: 'waiting' | 'paired' | 'sepa
 type TaskPriority = 'high' | 'medium' | 'low';
 type TaskStatus = 'pending' | 'in_progress' | 'done';
 type TaskView = 'backlog' | 'today' | 'tomorrow' | 'date' | 'history' | 'calendar';
-type WorkspaceTab = MainTab | 'home' | 'story' | 'avatar' | 'decor' | 'tasks' | 'taskNew' | 'calendar'
+type WorkspaceTab = MainTab | 'movementHistory' | 'home' | 'story' | 'avatar' | 'decor' | 'tasks' | 'taskNew' | 'calendar'
   | 'goals' | 'chat' | 'expenses' | 'courier' | 'courierAgenda' | 'cycle' | 'lists' | 'wishes' | 'shopping' | 'reminders' | 'account' | 'appearance';
 const navigationGroups: { label: string; items: { tab: WorkspaceTab; label: string }[] }[] = [
   { label: 'Tu día', items: [
-    { tab: 'overview', label: 'Inicio' }, { tab: 'movements', label: 'Movimientos' }, { tab: 'couple', label: 'Pareja' }, { tab: 'more', label: 'Más' }, { tab: 'tasks', label: 'Tareas' },
+    { tab: 'overview', label: 'Inicio' }, { tab: 'movements', label: 'Movimientos' }, { tab: 'movementHistory', label: 'Historial de movimientos' }, { tab: 'couple', label: 'Pareja' }, { tab: 'more', label: 'Más' }, { tab: 'tasks', label: 'Tareas' },
     { tab: 'taskNew', label: 'Agendar' }, { tab: 'calendar', label: 'Google Calendar' },
     { tab: 'reminders', label: 'Recordatorios' },
     { tab: 'cycle', label: 'Mi calendario' },
@@ -334,7 +334,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
       const scope = new URLSearchParams(window.location.search).get('scope');
       const origin = new URLSearchParams(window.location.search).get('from');
       setTab(restored);
-      setMainTab(origin === 'couple' ? 'couple' : restored === 'overview' || restored === 'movements' || restored === 'couple' || restored === 'more' ? restored
+      setMainTab(origin === 'couple' ? 'couple' : restored === 'movementHistory' ? 'movements' : restored === 'overview' || restored === 'movements' || restored === 'couple' || restored === 'more' ? restored
         : ['home', 'story', 'avatar', 'decor', 'goals', 'chat', 'lists', 'wishes'].includes(restored) ? 'couple'
           : restored === 'expenses' || restored === 'courier' ? 'movements' : 'more');
       setMovementScope(scope === 'shared' || scope === 'work' ? scope : 'personal');
@@ -537,7 +537,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   function navigate(destination: WorkspaceTab, action: DashboardQuickAction | null = null, scope?: 'shared' | 'personal' | 'work') {
     if (destination === 'tasks' || destination === 'taskNew') setSelectedTaskId(null);
     if (destination === 'tasks') setTaskScopeFilter(scope === 'shared' ? 'shared' : 'all');
-    if (destination === 'movements') setMovementScope(scope === 'shared' || scope === 'work' ? scope : 'personal');
+    if (destination === 'movements' || destination === 'movementHistory') setMovementScope(scope === 'shared' || scope === 'work' ? scope : 'personal');
     if (destination === 'courier' && scope === 'work') setMovementScope('work');
     if (destination === 'overview' || destination === 'movements' || destination === 'couple' || destination === 'more') setMainTab(destination);
     setQuickAction(action);
@@ -600,7 +600,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     setQuickAction(null);
     setMainTab('movements');
     const url = new URL(window.location.href);
-    url.searchParams.set('view', 'movements');
+    url.searchParams.set('view', tab === 'movementHistory' ? 'movementHistory' : 'movements');
     if (scope === 'personal') url.searchParams.delete('scope'); else url.searchParams.set('scope', scope);
     url.searchParams.delete('from');
     window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
@@ -666,15 +666,17 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
       ) : tab === 'shopping' ? (
         <Shopping client={client} userId={userId} spaceId={space?.id ?? null} canShare={canEditHome}
           initialScope={mainTab === 'couple' ? 'shared' : 'personal'} />
-      ) : tab === 'movements' ? (
-        <div className="lav-movements"><h1>Movimientos</h1><nav className="lav-scope-tabs" aria-label="Ámbito de movimientos">
+      ) : tab === 'movements' || tab === 'movementHistory' ? (
+        <div className="lav-movements"><h1>{tab === 'movementHistory' ? 'Historial de movimientos' : 'Registrar movimiento'}</h1><nav className="lav-scope-tabs" aria-label="Ámbito de movimientos">
           {([{ value: 'personal', label: 'Personal' }, { value: 'shared', label: 'Pareja' }, { value: 'work', label: 'Reparto' }] as const).map((item) =>
             <button key={item.value} type="button" aria-current={movementScope === item.value ? 'page' : undefined}
               onClick={() => chooseMovementScope(item.value)}>{item.label}</button>)}
         </nav>{movementScope === 'work' ? <WorkMovementsHub onNavigate={() => navigate('courier', null, 'work')} />
           : movementScope === 'shared' && !canEditHome ? <div className="lav-inline-status">Vincúlense o resuelvan el estado de su casa para registrar movimientos compartidos.</div>
-          : <Expenses key={`${movementScope}:${quickAction ?? 'list'}`} client={client} userId={userId} spaceId={space?.id ?? null} canEditHome={canEditHome}
+          : <Expenses key={`${tab}:${movementScope}:${quickAction ?? 'list'}`} client={client} userId={userId} spaceId={space?.id ?? null} canEditHome={canEditHome}
             initialKind={quickAction === 'expense' || quickAction === 'income' ? quickAction : null}
+            mode={tab === 'movementHistory' ? 'history' : 'register'}
+            onHistory={() => navigate('movementHistory', null, movementScope)} onRegister={() => navigate('movements', null, movementScope)}
             viewScope={movementScope} initialScope={movementScope} />}</div>
       ) : tab === 'home' || tab === 'avatar' || tab === 'decor' ? (
         <section className="house-screen">

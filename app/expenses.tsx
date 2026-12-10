@@ -44,9 +44,10 @@ function todayInLima(): string {
   return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
-export default function Expenses({ client, userId, spaceId, canEditHome, initialKind = null, viewScope = 'all', initialScope = 'personal' }: {
+export default function Expenses({ client, userId, spaceId, canEditHome, initialKind = null, viewScope = 'all', initialScope = 'personal', mode = 'history', onHistory, onRegister }: {
   client: Client; userId: string; spaceId: string | null; canEditHome: boolean;
   initialKind?: 'expense' | 'income' | null; viewScope?: 'all' | 'personal' | 'shared'; initialScope?: 'personal' | 'shared';
+  mode?: 'register' | 'history'; onHistory?: () => void; onRegister?: () => void;
 }) {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [customCategories, setCustomCategories] = useState<CustomCategory[]>([]);
@@ -57,7 +58,7 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
   const [busy, setBusy] = useState(false);
   const operationRunning = useRef(false);
   const [message, setMessage] = useState('');
-  const [screen, setScreen] = useState<'list' | 'new' | 'categories' | 'edit'>(initialKind ? 'new' : 'list');
+  const [screen, setScreen] = useState<'list' | 'new' | 'categories' | 'edit'>(mode === 'register' || initialKind ? 'new' : 'list');
   const [manageKind, setManageKind] = useState<'expense' | 'income'>('expense');
   const [manageScope, setManageScope] = useState<'personal' | 'shared'>('personal');
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
@@ -243,7 +244,7 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
       form.reset(); draft.clear();
       setMonth(String(data.get('occurred_on')).slice(0, 7));
       setCategoryFilter('all');
-      setScope(initialScope); setCategory(entryKind === 'income' ? 'salary' : 'food'); setPaidBy(userId); setScreen('list');
+      setScope(initialScope); setCategory(entryKind === 'income' ? 'salary' : 'food'); setPaidBy(userId); setScreen(mode === 'register' ? 'new' : 'list');
       setMessage(entryKind === 'income' ? 'Ingreso registrado.' : 'Gasto registrado.');
     });
   }
@@ -270,13 +271,11 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
   }
 
   return <section className="expenses-panel lav-expenses">
-    <div className="lav-page-heading"><h2>Gastos e ingresos</h2><p>Consulta y corrige tus movimientos de cada mes.</p></div>
+    <div className="lav-page-heading"><h2>{mode === 'register' ? 'Ingreso o gasto' : 'Tu historial'}</h2><p>{mode === 'register' ? 'Registra el importe en pocos pasos.' : 'Consulta y corrige tus movimientos de cada mes.'}</p></div>
     {loadError && <LoadError busy={retrying} onRetry={() => { setRetrying(true); void refresh().catch(() => setLoadError(true)).finally(() => setRetrying(false)); }} />}
     {message && <AppToast message={message} setMessage={setMessage} />}
-    <nav className="lav-switch" aria-label="Pantallas de movimientos">
-      <button type="button" aria-current={screen === 'list' ? 'page' : undefined} onClick={() => setScreen('list')}>Historial</button>
-      <button type="button" aria-current={screen !== 'list' ? 'page' : undefined} onClick={() => setScreen('new')}>+ Registrar</button>
-    </nav>
+    <div className="expense-screen-link">{mode === 'register' ? <button type="button" className="secondary" onClick={() => onHistory ? onHistory() : setScreen('list')}>Ver historial completo →</button>
+      : <button type="button" className="secondary" onClick={() => onRegister ? onRegister() : setScreen('new')}>+ Registrar movimiento</button>}</div>
     {categoriesUnavailable && <LoadError onRetry={() => { void refresh().catch(() => setLoadError(true)); }}>Tus movimientos están disponibles, pero no pudimos cargar las categorías personalizadas.</LoadError>}
     {screen === 'list' && <>
       <LavenderMonthPicker month={month} onMonth={(next) => { setMonth(next); setEditingId(null); }} />
@@ -297,13 +296,13 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
         <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={draft.values.amount ?? ''} required /></AppLabel>
         <AppSelect label="Ámbito" name="scope" value={scope} options={viewScope === 'personal' ? scopes.slice(0, 1) : viewScope === 'shared' ? scopes.slice(1) : canEditHome ? scopes : scopes.slice(0, 1)} onValueChange={(value) => chooseScope(value as 'personal' | 'shared')} />
         {scope === 'shared' && canEditHome && <AppSelect label={entryKind === 'income' ? '¿Quién recibió?' : '¿Quién pagó?'} name="paid_by" value={paidBy} options={payerOptions} onValueChange={(value) => { setPaidBy(value); saveDraft({paid_by:value}); }} />}
-        <div className="expense-date-category" aria-label="Fecha y categoría">
+        <details className="expense-extras"><summary>Fecha y categoría <span>{categoryLabel(category, entryKind)}</span></summary><div className="expense-date-category" aria-label="Fecha y categoría">
           <AppLabel>Fecha<AppDateInput name="occurred_on" defaultValue={draft.values.occurred_on ?? todayInLima()} onChange={(value) => saveDraft({occurred_on: value ?? ''})} required /></AppLabel>
           <div className="expense-category-control">
             <AppSelect label="Categoría" name="category" value={category} options={categoryOptions(entryKind, scope)} onValueChange={(value) => { setCategory(value); saveDraft({category:value}); }} />
             <button type="button" className="expense-manage-categories" onClick={openCategoryManager}>+ Administrar categorías</button>
           </div>
-        </div>
+        </div></details>
         <button disabled={busy}>Guardar {entryKind === 'income' ? 'ingreso' : 'gasto'}</button>
         <p className="app-field-description">El borrador se conserva en esta sesión del navegador hasta que guardes el movimiento.</p>
       </form>}
@@ -314,17 +313,18 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
           <button type="button" className={manageKind === 'expense' ? '' : 'secondary'} aria-pressed={manageKind === 'expense'} onClick={() => setManageKind('expense')}>Gastos</button>
           <button type="button" className={manageKind === 'income' ? '' : 'secondary'} aria-pressed={manageKind === 'income'} onClick={() => setManageKind('income')}>Ingresos</button>
         </div>
-        <AppSelect label="Se usa en" name="category_scope" value={manageScope}
-          options={canEditHome && spaceId ? scopes : scopes.slice(0, 1)}
-          onValueChange={(value) => { setManageScope(value as 'personal' | 'shared'); setEditingCategoryId(null); }} />
+        <div className="expense-category-scopes" role="group" aria-label="Categorías para">
+          <button type="button" aria-pressed={manageScope === 'personal'} onClick={() => { setManageScope('personal'); setEditingCategoryId(null); }}>Solo para mí</button>
+          {canEditHome && spaceId && <button type="button" aria-pressed={manageScope === 'shared'} onClick={() => { setManageScope('shared'); setEditingCategoryId(null); }}>En pareja</button>}
+        </div>
         <section className="expense-category-defaults" aria-label="Categorías incluidas">
-          <h3>Incluidas</h3><p>{(manageKind === 'income' ? incomeCategories : categories).map((item) => item.label).join(' · ')}</p>
+          <h3>Categorías incluidas</h3><p>Ya puedes usarlas al registrar.</p><div className="expense-category-chips">{(manageKind === 'income' ? incomeCategories : categories).map((item) => <span key={item.value}>{item.label}</span>)}</div>
         </section>
         <form className="expense-category-add" onSubmit={addCustomCategory}>
           <AppLabel>Nueva categoría<AppInput name="name" maxLength={40} required placeholder={manageKind === 'income' ? 'Ej. Reembolso' : 'Ej. Mascotas'} /></AppLabel>
           <button disabled={busy || categoriesUnavailable}>+ Agregar</button>
         </form>
-        <div className="expense-category-list-heading"><h3>Tus categorías</h3><span>{customCategories.filter((item) => item.entry_kind === manageKind && item.space_id === (manageScope === 'shared' ? spaceId : null)).length}</span></div>
+        <div className="expense-category-list-heading"><h3>{manageScope === 'shared' ? 'Creadas en pareja' : 'Creadas por ti'}</h3><span>{customCategories.filter((item) => item.entry_kind === manageKind && item.space_id === (manageScope === 'shared' ? spaceId : null)).length}</span></div>
         {customCategories.filter((item) => item.entry_kind === manageKind && item.space_id === (manageScope === 'shared' ? spaceId : null))
           .sort((a, b) => a.name.localeCompare(b.name, 'es'))
           .map((item) => <article className="expense-category-item" key={item.id}>
@@ -334,7 +334,7 @@ export default function Expenses({ client, userId, spaceId, canEditHome, initial
             </form> : <>
               <div><strong>{item.name}</strong><small>{item.active ? 'Disponible en el selector' : 'Archivada · se conserva en el historial'}</small></div>
               <div className="expense-category-item-actions">
-                <button type="button" className="secondary" disabled={!item.active} onClick={() => { setEditingCategoryId(item.id); setEditingCategoryName(item.name); }}>Renombrar</button>
+                <button type="button" className="secondary" disabled={!item.active} onClick={() => { setEditingCategoryId(item.id); setEditingCategoryName(item.name); }}>Editar nombre</button>
                 <button type="button" className="secondary" disabled={busy} onClick={() => { void toggleCustomCategory(item); }}>{item.active ? 'Archivar' : 'Restaurar'}</button>
               </div>
             </>}

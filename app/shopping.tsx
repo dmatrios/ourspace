@@ -5,6 +5,7 @@ import type { connect } from '../lib/supabase';
 import { allRows } from '../lib/supabase-pages';
 import { moneyFromCents } from './lavender-money';
 import { AppInput, AppLabel, AppSelect } from './ui-fields';
+import { LavenderIcon } from './lavender-ui';
 import { LoadingState, LoadError } from './load-state';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
@@ -166,6 +167,6 @@ export function ShoppingHomeSummary({ client, userId, onOpen }: { client: Client
   }, [client, userId]);
   return <button type="button" className="shopping-home-card" onClick={onOpen}>
     <span><strong>Mis compras</strong><small>{summary ? `${summary.count} por comprar · ${moneyFromCents(summary.remaining)} sin asignar` : 'Organiza tu próxima compra'}</small></span>
-    <span aria-hidden="true">›</span>
+    <LavenderIcon name="chevron" size={24} />
   </button>;
 }
