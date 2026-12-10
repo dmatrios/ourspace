@@ -37,6 +37,7 @@ const CycleCalendar = dynamic(() => import('./cycle-calendar'), { ssr: false, lo
 const CoupleLists = dynamic(() => import('./couple-lists'), { ssr: false, loading: () => <LoadingState /> });
 const Reminders = dynamic(() => import('./reminders'), { ssr: false, loading: () => <LoadingState /> });
 const CourierWork = dynamic(() => import('./courier-work'), { ssr: false, loading: () => <LoadingState /> });
+const Shopping = dynamic(() => import('./shopping'), { ssr: false, loading: () => <LoadingState label="Cargando compras…" /> });
 const AccountSettings = dynamic(() => import('./account-settings'), { ssr: false, loading: () => <LoadingState /> });
 
 type Client = NonNullable<ReturnType<typeof connect>>;
@@ -45,7 +46,7 @@ type TaskPriority = 'high' | 'medium' | 'low';
 type TaskStatus = 'pending' | 'in_progress' | 'done';
 type TaskView = 'backlog' | 'today' | 'tomorrow' | 'date' | 'history' | 'calendar';
 type WorkspaceTab = MainTab | 'home' | 'story' | 'avatar' | 'decor' | 'tasks' | 'taskNew' | 'calendar'
-  | 'goals' | 'chat' | 'expenses' | 'courier' | 'courierAgenda' | 'cycle' | 'lists' | 'wishes' | 'reminders' | 'account' | 'appearance';
+  | 'goals' | 'chat' | 'expenses' | 'courier' | 'courierAgenda' | 'cycle' | 'lists' | 'wishes' | 'shopping' | 'reminders' | 'account' | 'appearance';
 const navigationGroups: { label: string; items: { tab: WorkspaceTab; label: string }[] }[] = [
   { label: 'Tu día', items: [
     { tab: 'overview', label: 'Inicio' }, { tab: 'movements', label: 'Movimientos' }, { tab: 'couple', label: 'Pareja' }, { tab: 'more', label: 'Más' }, { tab: 'tasks', label: 'Tareas' },
@@ -57,7 +58,7 @@ const navigationGroups: { label: string; items: { tab: WorkspaceTab; label: stri
     { tab: 'home', label: 'Casa' }, { tab: 'story', label: 'Su historia' },
     { tab: 'avatar', label: 'Mi avatar' }, { tab: 'decor', label: 'Decoración' },
     { tab: 'goals', label: 'Metas' }, { tab: 'chat', label: 'Chat' },
-    { tab: 'lists', label: 'Antojos' }, { tab: 'wishes', label: 'Wishlist' },
+    { tab: 'lists', label: 'Antojos' }, { tab: 'wishes', label: 'Wishlist' }, { tab: 'shopping', label: 'Compras' },
   ] },
   { label: 'Dinero y cuenta', items: [
     { tab: 'expenses', label: 'Gastos' }, { tab: 'courier', label: 'Reparto' }, { tab: 'courierAgenda', label: 'Calendario de reparto' },
@@ -662,6 +663,9 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         <MoreHub onNavigate={openHubDestination} />
       ) : tab === 'appearance' ? (
         <Appearance />
+      ) : tab === 'shopping' ? (
+        <Shopping client={client} userId={userId} spaceId={space?.id ?? null} canShare={canEditHome}
+          initialScope={mainTab === 'couple' ? 'shared' : 'personal'} />
       ) : tab === 'movements' ? (
         <div className="lav-movements"><h1>Movimientos</h1><nav className="lav-scope-tabs" aria-label="Ámbito de movimientos">
           {([{ value: 'personal', label: 'Personal' }, { value: 'shared', label: 'Pareja' }, { value: 'work', label: 'Reparto' }] as const).map((item) =>

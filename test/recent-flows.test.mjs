@@ -209,3 +209,22 @@ test("crear tarea con estado y hora desde el formulario respeta permisos", async
     await value(a, "select completed_at from tasks where id=$1", [second]),
   );
 });
+
+test("compras privadas y compartidas protegen datos y no duplican el gasto", async () => {
+  const personal = await value(a,
+    "insert into shopping_plans(owner_id,cadence,starts_on,budget) values ($1,'fortnightly','2026-12-01',100) returning id", [a]);
+  const item = await value(a,
+    "insert into shopping_items(plan_id,title,estimated_amount) values ($1,'Mercado',30) returning id", [personal]);
+  assert.deepEqual(await as(b, "select * from shopping_plans where id=$1", [personal]), []);
+  assert.deepEqual(await as(b, "select * from shopping_items where id=$1", [item]), []);
+  await assert.rejects(as(b, "select purchase_shopping_item($1,25,'food')", [item]));
+  const expense = await value(a, "select purchase_shopping_item($1,25,'food')", [item]);
+  assert.equal(await value(a, "select purchase_shopping_item($1,25,'food')", [item]), expense);
+  assert.equal(await value(a, "select count(*) from expenses where id=$1", [expense]), 1);
+  assert.equal(Number(await value(a, "select amount from expenses where id=$1", [expense])), 25);
+  assert.deepEqual(await as(b, "select * from expenses where id=$1", [expense]), []);
+  const home = await value(a, "select id from spaces");
+  const shared = await value(a,
+    "insert into shopping_plans(owner_id,space_id,cadence,starts_on,budget) values ($1,$2,'monthly','2026-12-01',80) returning id", [a, home]);
+  assert.equal(await value(b, "select budget from shopping_plans where id=$1", [shared]), '80.00');
+});

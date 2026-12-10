@@ -6,6 +6,7 @@ import { readPages } from '../lib/supabase-pages';
 import { LoadingState, LoadError } from './load-state';
 import { LavenderIcon } from './lavender-ui';
 import { moneyFromCents } from './lavender-money';
+import { ShoppingHomeSummary } from './shopping';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
 type Movement = { id: string; description: string; amount: string | number; entry_kind: 'income' | 'expense'; occurred_on: string; category: string };
@@ -39,10 +40,10 @@ function monthLabel(month: string) {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-export function LavenderHomeView({ month, summary, tasks, taskCount, loading = false, error = false, onMonth, onNavigate, onTask, busy = false, onRetry }: {
+export function LavenderHomeView({ month, summary, tasks, taskCount, loading = false, error = false, onMonth, onNavigate, onTask, busy = false, onRetry, shoppingCard }: {
   month: string; summary: HomeSummary | null; tasks: HomeTask[]; taskCount: number; loading?: boolean; error?: boolean;
   onMonth: (month: string) => void; onNavigate: (destination: string) => void;
-  onTask: (id: string) => void; busy?: boolean; onRetry?: () => void;
+  onTask: (id: string) => void; busy?: boolean; onRetry?: () => void; shoppingCard?: React.ReactNode;
 }) {
   return <div className="lav-home">
     <div className="lav-month" aria-label="Mes del resumen">
@@ -60,6 +61,7 @@ export function LavenderHomeView({ month, summary, tasks, taskCount, loading = f
     <button type="button" className="lav-courier-card" onClick={() => onNavigate('courier')}>
       <LavenderIcon name="scooter" size={38} /><span><strong>Reparto</strong><small>{loading ? 'Cargando tu semana…' : error ? 'Ganancia semanal no disponible' : `${moneyFromCents(summary?.workNet ?? 0)} neto esta semana`}</small></span><LavenderIcon name="chevron" />
     </button>
+    {shoppingCard}
     <section className="lav-recent"><div className="lav-heading"><h2>Últimos movimientos</h2><button type="button" onClick={() => onNavigate('movements')}>Ver todos <LavenderIcon name="chevron" size={16} /></button></div>
       {error && <LoadError onRetry={() => onRetry?.()} />}
       {loading ? <LoadingState label="Cargando movimientos…" /> : summary?.recent.length ? <div className="lav-movement-list">{summary.recent.map((item) =>
@@ -123,5 +125,6 @@ export default function LavenderHome({ client, userId, tasks, taskCount, onNavig
     const invalidate = () => { generation.current++; };
     return () => { invalidate(); window.clearTimeout(timer); window.removeEventListener('focus', onFocus); };
   }, [refresh]);
-  return <LavenderHomeView month={month} summary={summary} tasks={tasks} taskCount={taskCount} loading={loading || (!error && summaryMonth !== month)} error={error} onRetry={() => { void refresh(true); }} onMonth={setMonth} onNavigate={onNavigate} onTask={onTask} busy={busy} />;
+  return <LavenderHomeView month={month} summary={summary} tasks={tasks} taskCount={taskCount} loading={loading || (!error && summaryMonth !== month)} error={error} onRetry={() => { void refresh(true); }} onMonth={setMonth} onNavigate={onNavigate} onTask={onTask} busy={busy}
+    shoppingCard={<ShoppingHomeSummary client={client} userId={userId} onOpen={() => onNavigate('shopping')} />} />;
 }
