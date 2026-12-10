@@ -27,7 +27,7 @@ export function CoupleHub({ state, goalCount, onNavigate, onMissYou }: { state: 
     {state === 'separated' && <p className="lav-inline-status">Hay una decisión pendiente sobre la casa y sus recuerdos.</p>}
     <div className="lav-hub-pair"><HubLink icon="goal" title="Metas" detail={goalCount ? `${goalCount} en seguimiento` : 'Sus objetivos'} onClick={() => onNavigate('goals')} />
       <HubLink icon="list" title="Listas" detail="Antojos · Wishlist" onClick={() => onNavigate('lists')} /></div>
-    <HubLink icon="wallet" title="Compras" detail="Planeen las compras quincenales o mensuales" onClick={() => onNavigate('shopping')} />
+    <div className="lav-hub-links"><HubLink icon="wallet" title="Compras" detail="Planeen las compras quincenales o mensuales" onClick={() => onNavigate('shopping')} /></div>
     <h2 className="lav-section-title">Compartido</h2>
     <div className="lav-hub-links">
       <HubLink icon="tasks" title="Tareas" onClick={() => onNavigate('coupleTasks')} />

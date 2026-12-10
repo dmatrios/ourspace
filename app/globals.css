@@ -27,7 +27,7 @@ body {
   background-size: 8px 8px;
 }
 button, input, select, textarea { font: inherit; }
-button:not([class*="mantine-"]) {
+button:where(:not([class*="mantine-"])) {
   padding: .62rem .95rem;
   min-height: 44px;
   border: 1px solid var(--os-border, var(--ink));
@@ -579,7 +579,7 @@ html[data-os-theme='custom'] {
   --green: var(--os-accent); --soft: var(--os-accent-pale);
 }
 body { background: radial-gradient(circle at 50% 0, #fff 0, #f7f6fb 60%); }
-button:not([class*="mantine-"]) { border-radius: 16px; box-shadow: none; }
+button:where(:not([class*="mantine-"])) { border-radius: 16px; box-shadow: none; }
 .panel { border-radius: 22px; box-shadow: 0 10px 28px #25205c0d; }
 .shell:has(.lav-bottom-dock) { padding-bottom: calc(10.5rem + env(safe-area-inset-bottom)); }
 .topbar { min-height: 5.5rem; }
@@ -1071,7 +1071,7 @@ html[data-os-theme='custom'] .lav-month { border-color: var(--os-border); backgr
 .dashboard-shortcuts { border: 1px solid var(--os-border); border-radius: 16px; background: var(--os-accent-pale); }
 
 @media (hover: hover) and (pointer: fine) {
-  button:not(:disabled):not([aria-pressed=true]):not([aria-current=page]):hover,
+  button:where(:not(:disabled):not([aria-pressed=true]):not([aria-current=page]):hover),
   .workspace-menu button:not(:disabled):hover,
   .notification-inbox button:not(:disabled):hover {
     border-color: var(--os-accent);
@@ -1277,3 +1277,18 @@ input.mantine-TimePicker-field.app-time-segment { width:2.6ch; min-width:2.6ch; 
 .task-day-heading h2::first-letter { text-transform:uppercase; }
 
 .house-image-loading { position:absolute; inset:3rem 1rem 4rem; pointer-events:none; }
+
+/* Responsive audit: predictable navigation groups and readable form fields. */
+@media (min-width: 601px) {
+  .lav-bottom-dock { width: min(100%, 40rem); }
+}
+@media (max-width: 42rem) {
+  .lav-child nav[aria-label='Secciones de tareas'],
+  .lav-child .task-views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lav-child nav[aria-label='Secciones de tareas'] button,
+  .lav-child .task-views button { min-width: 0; padding: .5rem .25rem; line-height: 1.15; white-space: normal; }
+  .lav-child .task-views button span { margin-left: .15rem; }
+  .lav-expenses .expense-date-category { grid-template-columns: minmax(0, 1fr); }
+  .lav-expenses .expense-category-scopes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lav-expenses .expense-category-scopes > :only-child { grid-column: 1 / -1; }
+}
