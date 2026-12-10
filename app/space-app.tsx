@@ -970,14 +970,14 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         <CoupleLists client={client} userId={userId} spaceId={space?.id ?? null} canEdit={canEditHome}
           startNew={quickAction === 'craving' || quickAction === 'wish'}
           view={tab === 'wishes' ? 'wishes' : 'cravings'} onViewChange={(view) => navigate(view === 'wishes' ? 'wishes' : 'lists')} />
-      ) : (
+      ) : tab === 'courier' || tab === 'courierAgenda' ? (
         <CourierWork key={tab === 'courierAgenda' ? 'courier-agenda' : 'courier-work'}
           initialSection={tab === 'courierAgenda' ? 'agenda' : quickAction === 'income' || quickAction === 'expense' ? 'finanzas' : 'jornadas'}
           initialFinanceEntry={quickAction === 'expense' ? 'expenses' : 'earnings'}
           initialShiftId={workQuickContext?.shiftId ?? ''}
           forceDailyEarning={workQuickContext?.forceDailyEarning ?? false}
           client={client} userId={userId} paired={space?.state === 'paired'} onRoleChange={refreshAvatar} />
-      )}
+      ) : null}
       <section className="panel calendar-panel" hidden={tab !== 'calendar' || !loaded}>
         <h1>Google Calendar</h1>
         <nav className="section-tabs" aria-label="Secciones de tareas">
