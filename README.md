@@ -96,6 +96,12 @@ En **Más → Mis finanzas** puedes preparar ingresos fijos o variables y gastos
 
 La migración incremental `20261211154914_financial_planning.sql` se aplicó al proyecto OurSpace el 11/12/2026 mediante `supabase db query --remote --file`. Se verificaron `finance_plans` y `finance_budgets` con RLS, cuatro políticas cada una, sin lectura anónima ni edición de `owner_id`. La aplicación directa no registra la versión en `supabase_migrations.schema_migrations`; reconciliar el historial antes de usar `db push`, sin repetir el SQL. Un pago previsto permanece pendiente de confirmación: los pagos reales se registran en Movimientos o Reparto. La vinculación explícita de un pago a una obligación queda para la gestión de cuotas.
 
+## Deudas y fondos
+
+En **Más → Deudas y fondos** puedes registrar cuotas personales o compartidas, ver cuánto queda pendiente, consultar vencimientos y vincular pagos a gastos ya registrados. Un vínculo de pago no crea otro gasto, y quitar el vínculo conserva el movimiento original. Un gasto sólo puede vincularse a una deuda y debe pertenecer al mismo ámbito. Los pagos parciales reducen el saldo pendiente sin marcar una cuota incompleta como cubierta.
+
+Los fondos son apartados virtuales con meta e historial de aportes y liberaciones. No modifican el balance real ni comprueban el saldo bancario. El servidor impide liberar más de lo apartado. La migración `20261211160530_debts_and_funds.sql` se aplicó al proyecto OurSpace el 11/12/2026 mediante `supabase db query --remote --file`, después de la migración financiera. Se verificaron RLS y políticas en las cuatro tablas, ausencia de lectura anónima, protección de `owner_id` y el trigger del saldo. Esta aplicación directa tampoco registra la versión en `supabase_migrations.schema_migrations`; reconciliar el historial antes de usar `db push`, sin repetir el SQL.
+
 En **Más → Mi agenda** puedes recorrer los días o abrir el mes, tocar una hora para crear una actividad y asignarle inicio y fin. Las actividades sin hora aparecen por separado; las personales y las de pareja conservan sus permisos actuales. Esta agenda funciona dentro de OurSpace aunque no conectes Google. La migración `20261211013212_scheduled_task_time_range.sql` se aplicó al proyecto vinculado el 10/12/2026 mediante `supabase db query --linked --file`. Se verificaron columna, permisos autenticados y regla de intervalo. Esa aplicación no registra la versión en el historial de migraciones; reconciliarlo antes de usar `db push` y no volver a aplicar el SQL.
 
 ## Google Calendar

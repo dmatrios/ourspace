@@ -282,3 +282,30 @@ test("planes y presupuestos separan cuentas personales, pareja y reparto", async
   await assert.rejects(as(a,
     "insert into finance_budgets(owner_id,scope,category_key,cadence,limit_amount) values ($1,'personal','food','month',500)" , [a]));
 });
+
+test("pagos de deuda reutilizan gastos y los fondos impiden liberar más de lo apartado", async () => {
+  const home = await value(a, "select id from spaces");
+  const debt = await value(a,
+    "insert into finance_debts(owner_id,scope,creditor,concept,principal_amount,installment_amount,installment_count,first_due_on) values ($1,'personal','Banco','Moto',200,100,2,'2026-12-31') returning id", [a]);
+  assert.deepEqual(await as(b, "select id from finance_debts where id=$1", [debt]), []);
+  const expense = await value(a,
+    "insert into expenses(owner_id,paid_by,occurred_on,amount,category,description,entry_kind) values ($1,$1,'2026-12-11',100,'transport','Cuota moto','expense') returning id", [a]);
+  const payment = await value(a,
+    "insert into finance_debt_payments(debt_id,expense_id,author_id) values ($1,$2,$3) returning id", [debt, expense, a]);
+  assert.deepEqual(await as(b, "select id from finance_debt_payments where id=$1", [payment]), []);
+  await assert.rejects(as(a,
+    "insert into finance_debt_payments(debt_id,expense_id,author_id) values ($1,$2,$3)", [debt, expense, a]));
+  const sharedDebt = await value(a,
+    "insert into finance_debts(owner_id,space_id,scope,creditor,concept,principal_amount,installment_amount,installment_count,first_due_on) values ($1,$2,'shared','Tienda','Hogar',100,100,1,'2026-12-31') returning id", [a, home]);
+  assert.equal(await value(b, "select concept from finance_debts where id=$1", [sharedDebt]), 'Hogar');
+  await assert.rejects(as(b,
+    "insert into finance_debt_payments(debt_id,expense_id,author_id) values ($1,$2,$3)", [sharedDebt, expense, b]));
+  const fund = await value(a,
+    "insert into finance_funds(owner_id,scope,name,target_amount) values ($1,'personal','Mudanza',1000) returning id", [a]);
+  assert.deepEqual(await as(b, "select id from finance_funds where id=$1", [fund]), []);
+  await as(a, "insert into finance_fund_entries(fund_id,author_id,amount) values ($1,$2,100)", [fund, a]);
+  await assert.rejects(as(a, "insert into finance_fund_entries(fund_id,author_id,amount) values ($1,$2,-120)", [fund, a]));
+  await as(a, "insert into finance_fund_entries(fund_id,author_id,amount) values ($1,$2,-40)", [fund, a]);
+  assert.equal(Number(await value(a, "select sum(amount) from finance_fund_entries where fund_id=$1", [fund])), 60);
+  await assert.rejects(as(b, "insert into finance_fund_entries(fund_id,author_id,amount) values ($1,$2,10)", [fund, b]));
+});
