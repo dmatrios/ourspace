@@ -51,6 +51,7 @@ export function MoreHub({ onNavigate }: { onNavigate: Navigate }) {
       <HubLink icon="sparkles" title="Recordatorios" onClick={() => onNavigate('reminders')} />
     </div>
     <h2 className="lav-section-title">Personal</h2><div className="lav-hub-links">
+      <HubLink icon="wallet" title="Mis finanzas" detail="Planes, gastos y presupuestos" onClick={() => onNavigate('financePlanning')} />
       <HubLink icon="wallet" title="Mis compras" onClick={() => onNavigate('shopping')} />
       <HubLink icon="calendar" title="Calendario del ciclo" onClick={() => onNavigate('cycle')} />
       <HubLink icon="wallet" title="Mi cuenta" onClick={() => onNavigate('account')} />

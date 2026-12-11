@@ -257,3 +257,28 @@ test("bloques, categorías y plantillas conservan los permisos personales y de p
   await assert.rejects(as(a,
     "insert into planner_entries(owner_id,title,starts_on,start_time,end_time) values ($1,'Horas inválidas','2026-12-12','12:00','11:00')", [a]));
 });
+
+test("planes y presupuestos separan cuentas personales, pareja y reparto", async () => {
+  const home = await value(a, "select id from spaces");
+  const personal = await value(a,
+    "insert into finance_plans(owner_id,scope,kind,variability,name,expected_amount,frequency,starts_on) values ($1,'personal','income','fixed','Sueldo',1200,'monthly','2026-12-01') returning id", [a]);
+  const work = await value(a,
+    "insert into finance_plans(owner_id,scope,kind,variability,name,expected_amount,frequency,starts_on) values ($1,'work','income','variable','Reparto',100,'weekly','2026-12-07') returning id", [a]);
+  assert.deepEqual(await as(b, "select id from finance_plans where id in ($1,$2)", [personal, work]), []);
+  const shared = await value(a,
+    "insert into finance_plans(owner_id,space_id,scope,kind,variability,name,expected_amount,frequency,starts_on) values ($1,$2,'shared','expense','fixed','Internet',80,'monthly','2026-12-10') returning id", [a, home]);
+  assert.equal(await value(b, "select name from finance_plans where id=$1", [shared]), 'Internet');
+  await as(b, "update finance_plans set expected_amount=90 where id=$1", [shared]);
+  assert.equal(Number(await value(a, "select expected_amount from finance_plans where id=$1", [shared])), 90);
+  await assert.rejects(as(b, "update finance_plans set owner_id=$1 where id=$2", [b, shared]));
+  await assert.rejects(as(b,
+    "insert into finance_budgets(owner_id,scope,category_key,cadence,limit_amount) values ($1,'personal','food','month',200)", [a]));
+  const budget = await value(a,
+    "insert into finance_budgets(owner_id,scope,category_key,cadence,limit_amount) values ($1,'personal','food','month',200) returning id", [a]);
+  assert.deepEqual(await as(b, "select id from finance_budgets where id=$1", [budget]), []);
+  const coupleBudget = await value(a,
+    "insert into finance_budgets(owner_id,space_id,scope,category_key,cadence,limit_amount) values ($1,$2,'shared','food','month',300) returning id", [a, home]);
+  assert.equal(Number(await value(b, "select limit_amount from finance_budgets where id=$1", [coupleBudget])), 300);
+  await assert.rejects(as(a,
+    "insert into finance_budgets(owner_id,scope,category_key,cadence,limit_amount) values ($1,'personal','food','month',500)" , [a]));
+});

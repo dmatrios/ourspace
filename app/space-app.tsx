@@ -39,6 +39,7 @@ const Reminders = dynamic(() => import('./reminders'), { ssr: false, loading: ()
 const CourierWork = dynamic(() => import('./courier-work'), { ssr: false, loading: () => <LoadingState /> });
 const Shopping = dynamic(() => import('./shopping'), { ssr: false, loading: () => <LoadingState label="Cargando compras…" /> });
 const Planner = dynamic(() => import('./planner'), { ssr: false, loading: () => <LoadingState label="Cargando planificador…" /> });
+const FinancePlanning = dynamic(() => import('./finance-planning'), { ssr: false, loading: () => <LoadingState label="Cargando tus finanzas…" /> });
 const AccountSettings = dynamic(() => import('./account-settings'), { ssr: false, loading: () => <LoadingState /> });
 
 type Client = NonNullable<ReturnType<typeof connect>>;
@@ -47,7 +48,7 @@ type TaskPriority = 'high' | 'medium' | 'low';
 type TaskStatus = 'pending' | 'in_progress' | 'done';
 type TaskView = 'backlog' | 'today' | 'tomorrow' | 'date' | 'history' | 'calendar';
 type WorkspaceTab = MainTab | 'movementHistory' | 'home' | 'story' | 'avatar' | 'decor' | 'tasks' | 'taskNew' | 'calendar'
-  | 'goals' | 'chat' | 'expenses' | 'courier' | 'courierAgenda' | 'cycle' | 'lists' | 'wishes' | 'shopping' | 'planner' | 'reminders' | 'account' | 'appearance';
+  | 'goals' | 'chat' | 'expenses' | 'courier' | 'courierAgenda' | 'cycle' | 'lists' | 'wishes' | 'shopping' | 'planner' | 'financePlanning' | 'reminders' | 'account' | 'appearance';
 const navigationGroups: { label: string; items: { tab: WorkspaceTab; label: string }[] }[] = [
   { label: 'Tu día', items: [
     { tab: 'overview', label: 'Inicio' }, { tab: 'movements', label: 'Movimientos' }, { tab: 'movementHistory', label: 'Historial de movimientos' }, { tab: 'couple', label: 'Pareja' }, { tab: 'more', label: 'Más' }, { tab: 'tasks', label: 'Tareas' },
@@ -62,7 +63,7 @@ const navigationGroups: { label: string; items: { tab: WorkspaceTab; label: stri
     { tab: 'lists', label: 'Antojos' }, { tab: 'wishes', label: 'Wishlist' }, { tab: 'shopping', label: 'Compras' },
   ] },
   { label: 'Dinero y cuenta', items: [
-    { tab: 'expenses', label: 'Gastos' }, { tab: 'courier', label: 'Reparto' }, { tab: 'courierAgenda', label: 'Calendario de reparto' },
+    { tab: 'expenses', label: 'Gastos' }, { tab: 'financePlanning', label: 'Mis finanzas' }, { tab: 'courier', label: 'Reparto' }, { tab: 'courierAgenda', label: 'Calendario de reparto' },
     { tab: 'account', label: 'Mi cuenta' }, { tab: 'appearance', label: 'Apariencia' },
   ] },
 ];
@@ -678,6 +679,12 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         <Planner client={client} userId={userId} spaceId={space?.id ?? null} canShare={canEditHome} tasks={tasks}
           onOpenTask={(id) => { navigate('tasks'); setSelectedTaskId(id); }}
           onOpenWork={(section) => navigate(section === 'agenda' ? 'courierAgenda' : 'courier', null, 'work')} />
+      ) : tab === 'financePlanning' ? (
+        <FinancePlanning client={client} userId={userId} spaceId={space?.id ?? null} canShare={canEditHome}
+          onNewMovement={(scope, kind) => {
+            if (scope === 'work') { setWorkQuickContext(null); navigate('courier', kind, 'work'); }
+            else navigate('movements', kind, scope);
+          }} onWorkReports={() => navigate('courier', null, 'work')} />
       ) : tab === 'movements' || tab === 'movementHistory' ? (
         <div className="lav-movements"><h1>{tab === 'movementHistory' ? 'Historial de movimientos' : 'Registrar movimiento'}</h1><nav className="lav-scope-tabs" aria-label="Ámbito de movimientos">
           {([{ value: 'personal', label: 'Personal' }, { value: 'shared', label: 'Pareja' }, { value: 'work', label: 'Reparto' }] as const).map((item) =>

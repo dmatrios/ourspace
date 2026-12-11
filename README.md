@@ -90,6 +90,12 @@ El selector **Personal / Pareja / Reparto** muestra tareas y turnos de sus regis
 
 La migración incremental `20261211064623_planner_base.sql` se aplicó al proyecto OurSpace el 11/12/2026 con `supabase db query --remote --file`. Se verificaron las dos tablas, RLS, cuatro políticas por tabla, ausencia de lectura anónima y bloqueo de actualización del propietario. La aplicación directa no registra esta versión en `supabase_migrations.schema_migrations`; reconciliar el historial antes de usar `db push`, sin repetir el SQL.
 
+## Planificación financiera
+
+En **Más → Mis finanzas** puedes preparar ingresos fijos o variables y gastos u obligaciones de una vez, semanales o mensuales. El resumen compara lo previsto con los movimientos reales sin convertir una previsión en dinero disponible. El selector Personal, Pareja y Reparto mantiene los importes separados; en Reparto se usan las ganancias confirmadas por día cuando existen, y los cobros no se suman como ingreso extra. Los límites diarios, semanales y mensuales muestran el gasto registrado y un aviso al porcentaje elegido.
+
+La migración incremental `20261211154914_financial_planning.sql` se aplicó al proyecto OurSpace el 11/12/2026 mediante `supabase db query --remote --file`. Se verificaron `finance_plans` y `finance_budgets` con RLS, cuatro políticas cada una, sin lectura anónima ni edición de `owner_id`. La aplicación directa no registra la versión en `supabase_migrations.schema_migrations`; reconciliar el historial antes de usar `db push`, sin repetir el SQL. Un pago previsto permanece pendiente de confirmación: los pagos reales se registran en Movimientos o Reparto. La vinculación explícita de un pago a una obligación queda para la gestión de cuotas.
+
 En **Más → Mi agenda** puedes recorrer los días o abrir el mes, tocar una hora para crear una actividad y asignarle inicio y fin. Las actividades sin hora aparecen por separado; las personales y las de pareja conservan sus permisos actuales. Esta agenda funciona dentro de OurSpace aunque no conectes Google. La migración `20261211013212_scheduled_task_time_range.sql` se aplicó al proyecto vinculado el 10/12/2026 mediante `supabase db query --linked --file`. Se verificaron columna, permisos autenticados y regla de intervalo. Esa aplicación no registra la versión en el historial de migraciones; reconciliarlo antes de usar `db push` y no volver a aplicar el SQL.
 
 ## Google Calendar
