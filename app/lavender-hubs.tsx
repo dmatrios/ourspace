@@ -42,6 +42,7 @@ export function CoupleHub({ state, goalCount, onNavigate, onMissYou }: { state: 
 export function MoreHub({ onNavigate }: { onNavigate: Navigate }) {
   return <div className="lav-hub lav-more-hub"><h1>Más</h1>
     <h2 className="lav-section-title">Organización</h2><div className="lav-hub-links">
+      <HubLink icon="calendar" title="Mi planificador" detail="Organiza tu mes, semana y día" onClick={() => onNavigate('planner')} />
       <HubLink icon="tasks" title="Mis tareas" onClick={() => onNavigate('tasks')} />
       <HubLink icon="calendar" title="Mi agenda" detail="Actividades por día y hora" onClick={() => onNavigate('taskAgenda')} />
       <HubLink icon="calendar" title="Agendar" onClick={() => onNavigate('taskNew')} />

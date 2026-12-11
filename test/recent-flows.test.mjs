@@ -228,3 +228,32 @@ test("compras privadas y compartidas protegen datos y no duplican el gasto", asy
     "insert into shopping_plans(owner_id,space_id,cadence,starts_on,budget) values ($1,$2,'monthly','2026-12-01',80) returning id", [a, home]);
   assert.equal(await value(b, "select budget from shopping_plans where id=$1", [shared]), '80.00');
 });
+
+test("bloques, categorías y plantillas conservan los permisos personales y de pareja", async () => {
+  const home = await value(a, "select id from spaces");
+  const personalCategory = await value(a,
+    "insert into planner_categories(owner_id,name) values ($1,'Privada') returning id", [a]);
+  const sharedCategory = await value(a,
+    "insert into planner_categories(owner_id,space_id,name) values ($1,$2,'Hogar') returning id", [a, home]);
+  assert.deepEqual(await as(b, "select id from planner_categories where id=$1", [personalCategory]), []);
+  assert.equal(await value(b, "select name from planner_categories where id=$1", [sharedCategory]), 'Hogar');
+  const personal = await value(a,
+    "insert into planner_entries(owner_id,category_id,title,starts_on,start_time,end_time,recurrence) values ($1,$2,'Estudio','2026-12-12','09:00','10:00','weekly') returning id",
+    [a, personalCategory]);
+  assert.deepEqual(await as(b, "select id from planner_entries where id=$1", [personal]), []);
+  await assert.rejects(as(b,
+    "insert into planner_entries(owner_id,category_id,title,starts_on,start_time,end_time) values ($1,$2,'No permitido','2026-12-12','09:00','10:00')",
+    [b, personalCategory]));
+  const shared = await value(a,
+    "insert into planner_entries(owner_id,space_id,category_id,title,starts_on,start_time,end_time) values ($1,$2,$3,'Compras','2026-12-12','11:00','12:00') returning id",
+    [a, home, sharedCategory]);
+  assert.equal(await value(b, "select title from planner_entries where id=$1", [shared]), 'Compras');
+  await as(b, "update planner_entries set title='Compras de ambos' where id=$1", [shared]);
+  assert.equal(await value(a, "select title from planner_entries where id=$1", [shared]), 'Compras de ambos');
+  await assert.rejects(as(b, "update planner_entries set owner_id=$1 where id=$2", [b, shared]));
+  const template = await value(a,
+    "insert into planner_entries(owner_id,title,start_time,end_time,is_template) values ($1,'Rutina','08:00','09:00',true) returning id", [a]);
+  assert.equal(await value(a, "select starts_on is null from planner_entries where id=$1", [template]), true);
+  await assert.rejects(as(a,
+    "insert into planner_entries(owner_id,title,starts_on,start_time,end_time) values ($1,'Horas inválidas','2026-12-12','12:00','11:00')", [a]));
+});
