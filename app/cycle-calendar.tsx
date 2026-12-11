@@ -74,7 +74,7 @@ export default function CycleCalendar({ client, userId }: { client: Client; user
   const recorded = (day: string) => entries.some((entry) => entry.period_start <= day && (entry.period_end ?? entry.period_start) >= day);
 
   return <section className="panel cycle-calendar">
-    <h1>Mi calendario</h1>
+    <h1>Calendario del ciclo</h1>
     <p className="field-hint">Solo tú puedes ver estas fechas y notas.</p>
     {loadError && <LoadError busy={retrying} onRetry={() => { setRetrying(true); void refresh().catch(() => setLoadError(true)).finally(() => setRetrying(false)); }} />}
     {message && <AppToast message={message} setMessage={setMessage} />}

@@ -82,6 +82,10 @@ Si la otra persona activa **Avisos del navegador**, la app muestra una notificac
 
 En **Chat**, los integrantes vinculados pueden conversar desde sus cuentas. Los mensajes quedan guardados en la casa y aparecen en vivo cuando ambas pantallas están conectadas; si el canal en vivo falla, la app consulta el historial cada pocos segundos. Se pueden cargar mensajes anteriores en bloques de 100. Al desvincularse, quien sale pierde acceso al chat; quien conserva la casa mantiene el historial y puede incluirlo en su copia. La migración `20261129000300_couple_chat.sql` añade los mensajes, permisos y canal privado. Esta versión no envía notificaciones push de chat cuando la app está cerrada.
 
+## Agenda nativa
+
+En **Más → Mi agenda** puedes recorrer los días o abrir el mes, tocar una hora para crear una actividad y asignarle inicio y fin. Las actividades sin hora aparecen por separado; las personales y las de pareja conservan sus permisos actuales. Esta agenda funciona dentro de OurSpace aunque no conectes Google. La migración `20261211013212_scheduled_task_time_range.sql` se aplicó al proyecto vinculado el 10/12/2026 mediante `supabase db query --linked --file`. Se verificaron columna, permisos autenticados y regla de intervalo. Esa aplicación no registra la versión en el historial de migraciones; reconciliarlo antes de usar `db push` y no volver a aplicar el SQL.
+
 ## Google Calendar
 
 La conexión de Calendar es individual. En Google Cloud, habilita **Google Calendar API**, configura la pantalla de consentimiento OAuth y crea un cliente OAuth de tipo **Aplicación web**. Añade `http://localhost:3000` y `https://ourspace-amber.vercel.app` como orígenes JavaScript autorizados. Si la app OAuth está en modo de prueba, añade las dos cuentas como usuarios de prueba. Copia el ID público del cliente a `NEXT_PUBLIC_GOOGLE_CLIENT_ID` en `.env.local` y en las variables de entorno de Vercel; reinicia el servidor local y redespliega producción.

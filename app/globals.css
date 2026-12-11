@@ -1292,3 +1292,40 @@ input.mantine-TimePicker-field.app-time-segment { width:2.6ch; min-width:2.6ch; 
   .lav-expenses .expense-category-scopes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lav-expenses .expense-category-scopes > :only-child { grid-column: 1 / -1; }
 }
+
+/* Agenda nativa: bloques horarios y navegación diaria. */
+.task-agenda-header, .task-agenda-nav, .task-agenda-view { display:flex; align-items:center; gap:.7rem; }
+.task-agenda-header { justify-content:space-between; flex-wrap:wrap; }
+.task-agenda-header h2 { margin:0; }
+.task-agenda-header p, .task-day-heading p { margin:.25rem 0; color:var(--os-muted); }
+.task-agenda-view { padding:.25rem; border:1px solid var(--os-border); border-radius:999px; background:var(--os-accent-pale); }
+.task-agenda-view button { min-width:3.6rem; min-height:2.4rem; padding:.4rem .8rem; border:0; border-radius:999px; background:transparent; color:var(--os-ink); box-shadow:none; }
+.task-agenda-view button[aria-pressed=true] { background:var(--os-accent); color:var(--os-on-accent); }
+.task-agenda-nav { flex-wrap:wrap; padding:.7rem; border:1px solid var(--os-border); border-radius:16px; background:var(--os-surface); }
+.task-agenda-nav strong { flex:1; min-width:10rem; text-align:center; text-transform:capitalize; }
+.task-agenda-nav button { min-width:2.6rem; min-height:2.6rem; padding:.25rem .7rem; border-radius:12px; }
+.task-timeline-scroll { max-height:min(68vh, 680px); overflow:auto; overscroll-behavior:contain; border:1px solid var(--os-border); border-radius:16px; background:var(--os-surface); }
+.task-timeline { position:relative; min-width:0; }
+.task-timeline-hour { position:absolute; display:flex; width:100%; height:54px; border-top:1px solid var(--os-border); }
+.task-timeline-hour time { width:4.1rem; flex:none; padding:.25rem .4rem; color:var(--os-muted); font-size:.75rem; font-variant-numeric:tabular-nums; text-align:center; }
+.task-timeline-hour button { flex:1; border:0; border-radius:0; background:transparent; color:var(--os-muted); box-shadow:none; text-align:left; }
+.task-timeline-hour button span { opacity:0; }
+.task-timeline-hour button:hover, .task-timeline-hour button:focus-visible { background:var(--os-accent-pale); }
+.task-timeline-hour button:hover span, .task-timeline-hour button:focus-visible span { opacity:1; }
+.task-timeline-events { position:absolute; top:0; bottom:0; left:4.1rem; right:.3rem; pointer-events:none; }
+.task-timeline-event { position:absolute; z-index:1; display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; gap:.1rem; min-width:0; padding:.35rem .45rem; overflow:hidden; border:1px solid var(--os-accent); border-left-width:4px; border-radius:10px; background:var(--os-accent-pale); color:var(--os-ink); box-shadow:0 2px 8px color-mix(in srgb, var(--os-ink) 8%, transparent); text-align:left; pointer-events:auto; }
+.task-timeline-event[data-scope=shared] { background:var(--os-accent-soft); }
+.task-timeline-event[data-status=done] { opacity:.65; }
+.task-timeline-event:hover, .task-timeline-event:focus-visible { z-index:2; filter:brightness(.97); outline:2px solid var(--os-focus); outline-offset:-2px; }
+.task-timeline-event strong, .task-timeline-event small { display:block; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.task-timeline-event strong { font-size:.82rem; }
+.task-timeline-event small { color:var(--os-muted); font-size:.7rem; font-variant-numeric:tabular-nums; }
+.task-unscheduled h3 { margin:1rem 0 .5rem; }
+.task-unscheduled ul { list-style:none; display:grid; gap:.45rem; padding:0; margin:0; }
+.task-unscheduled button { width:100%; display:flex; justify-content:space-between; gap:.5rem; border:1px solid var(--os-border); border-radius:12px; background:var(--os-accent-pale); color:var(--os-ink); text-align:left; }
+.task-unscheduled small { color:var(--os-muted); }
+@media (max-width:42rem) { .task-agenda-header { align-items:flex-start; } .task-agenda-nav strong { order:-1; flex-basis:100%; } .task-timeline-scroll { max-height:60vh; } .task-timeline-event small { font-size:.64rem; } }
+
+@media (hover:none) { .task-timeline-hour button span { opacity:.55; font-size:.7rem; } }
+.task-plan-datetime { grid-template-columns:repeat(3,minmax(0,1fr)); }
+@media (max-width:42rem) { .task-plan-datetime { grid-template-columns:1fr; } }

@@ -43,6 +43,7 @@ export function MoreHub({ onNavigate }: { onNavigate: Navigate }) {
   return <div className="lav-hub lav-more-hub"><h1>Más</h1>
     <h2 className="lav-section-title">Organización</h2><div className="lav-hub-links">
       <HubLink icon="tasks" title="Mis tareas" onClick={() => onNavigate('tasks')} />
+      <HubLink icon="calendar" title="Mi agenda" detail="Actividades por día y hora" onClick={() => onNavigate('taskAgenda')} />
       <HubLink icon="calendar" title="Agendar" onClick={() => onNavigate('taskNew')} />
       <HubLink icon="calendar" title="Calendario de reparto" detail="Turnos previstos y jornadas reales" onClick={() => onNavigate('courierAgenda')} />
       <HubLink icon="calendar" title="Google Calendar" onClick={() => onNavigate('calendar')} />
@@ -50,7 +51,7 @@ export function MoreHub({ onNavigate }: { onNavigate: Navigate }) {
     </div>
     <h2 className="lav-section-title">Personal</h2><div className="lav-hub-links">
       <HubLink icon="wallet" title="Mis compras" onClick={() => onNavigate('shopping')} />
-      <HubLink icon="calendar" title="Mi calendario privado" onClick={() => onNavigate('cycle')} />
+      <HubLink icon="calendar" title="Calendario del ciclo" onClick={() => onNavigate('cycle')} />
       <HubLink icon="wallet" title="Mi cuenta" onClick={() => onNavigate('account')} />
       <HubLink icon="sparkles" title="Apariencia" detail="Colores de la app" onClick={() => onNavigate('appearance')} />
     </div>
