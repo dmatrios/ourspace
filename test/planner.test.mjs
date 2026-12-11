@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findConflicts, occurrences, weekStart } from '../lib/planner.ts';
+import { agendaItems } from '../lib/planner-sources.ts';
 
 const block = (overrides = {}) => ({ id: 'first', owner_id: 'owner', space_id: null, category_id: null,
   title: 'Actividad', starts_on: '2026-12-07', start_time: '10:00', end_time: '11:00',
@@ -23,4 +24,20 @@ test('las plantillas no ocupan tiempo y los cruces se detectan sin bloquearlos',
     block({ id: 'template', starts_on: null, is_template: true }),
     block({ id: 'separate', start_time: '11:00', end_time: '12:00' })];
   assert.deepEqual(findConflicts(candidate, existing).map((item) => item.entry.id), ['other']);
+});
+
+test('el calendario distingue turnos previstos de jornadas reales y divide medianoche en Lima', () => {
+  const items = agendaItems({ entries: [], tasks: [{ id: 'task', title: 'Ordenar la casa', space_id: 'home',
+    due_on: '2026-12-12', due_time: null, end_time: null, status: 'pending' }],
+    plans: [{ id: 'plan', platform_id: 'platform', scheduled_start_at: '2026-12-13T04:00:00Z',
+      scheduled_end_at: '2026-12-13T06:00:00Z', status: 'scheduled', started_shift_id: 'shift' }],
+    shifts: [{ id: 'shift', platform_id: 'platform', started_at: '2026-12-13T04:25:00Z',
+      ended_at: '2026-12-13T06:10:00Z', status: 'completed' }],
+    platforms: [{ id: 'platform', name: 'PedidosYa' }], start: '2026-12-12', end: '2026-12-14',
+    now: '2026-12-13T06:10:00Z' });
+  assert.equal(items.filter((item) => item.source === 'task').length, 1);
+  assert.deepEqual(items.filter((item) => item.source === 'plan').map((item) => [item.day, item.start, item.end]),
+    [['2026-12-12', '23:00', '24:00'], ['2026-12-13', '00:00', '01:00']]);
+  assert.deepEqual(items.filter((item) => item.source === 'shift').map((item) => [item.day, item.start, item.end]),
+    [['2026-12-12', '23:25', '24:00'], ['2026-12-13', '00:00', '01:10']]);
 });

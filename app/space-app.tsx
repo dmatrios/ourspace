@@ -675,7 +675,9 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         <Shopping client={client} userId={userId} spaceId={space?.id ?? null} canShare={canEditHome}
           initialScope={mainTab === 'couple' ? 'shared' : 'personal'} />
       ) : tab === 'planner' ? (
-        <Planner client={client} userId={userId} spaceId={space?.id ?? null} canShare={canEditHome} />
+        <Planner client={client} userId={userId} spaceId={space?.id ?? null} canShare={canEditHome} tasks={tasks}
+          onOpenTask={(id) => { navigate('tasks'); setSelectedTaskId(id); }}
+          onOpenWork={(section) => navigate(section === 'agenda' ? 'courierAgenda' : 'courier', null, 'work')} />
       ) : tab === 'movements' || tab === 'movementHistory' ? (
         <div className="lav-movements"><h1>{tab === 'movementHistory' ? 'Historial de movimientos' : 'Registrar movimiento'}</h1><nav className="lav-scope-tabs" aria-label="Ámbito de movimientos">
           {([{ value: 'personal', label: 'Personal' }, { value: 'shared', label: 'Pareja' }, { value: 'work', label: 'Reparto' }] as const).map((item) =>

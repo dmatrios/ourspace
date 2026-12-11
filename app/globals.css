@@ -1358,6 +1358,12 @@ input.mantine-TimePicker-field.app-time-segment { width:2.6ch; min-width:2.6ch; 
 .planner-block time { flex-basis:100%; color:var(--os-muted); font-size:.78rem; font-variant-numeric:tabular-nums; }
 .planner-block strong { min-width:0; overflow-wrap:anywhere; }
 .planner-block small { color:var(--os-muted); }
+.planner-block[data-source=task] { border-inline-start-color:var(--os-focus); }
+.planner-block[data-source=plan] { border-inline-start-color:var(--os-warning); }
+.planner-block[data-source=shift] { border-inline-start-color:var(--os-success); }
+.planner-month-day i[data-source=task] { background:var(--os-focus); }
+.planner-month-day i[data-source=plan] { background:var(--os-warning); }
+.planner-month-day i[data-source=shift] { background:var(--os-success); }
 .planner-day { display:grid; gap:.55rem; max-width:42rem; }
 .planner-day > p { color:var(--os-muted); }
 .planner-day-head { margin-bottom:.3rem; }
