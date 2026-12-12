@@ -1429,6 +1429,15 @@ input.mantine-TimePicker-field.app-time-segment { width:2.6ch; min-width:2.6ch; 
 .finance-modal-form { display:grid; gap:.75rem; }
 .finance-modal-form .planner-time-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
 @media (max-width:42rem) { .finance-summary-grid { grid-template-columns:1fr; } .finance-section-head > button { width:100%; } .finance-modal-form .planner-time-row { grid-template-columns:1fr; } }
+.income-target-page { display: grid; gap: .9rem; }
+.income-target-breakdown { padding: .6rem 1rem; border: 1px solid var(--os-border); border-radius: 18px; background: var(--os-surface); }
+.income-target-breakdown .finance-row { justify-content: space-between; border-bottom: 1px solid var(--os-border); padding: .55rem 0; }
+.income-target-breakdown .finance-row:last-child { border-bottom: 0; }
+.income-target-form { display: grid; gap: 1rem; margin-block: 1rem; padding: 1rem; border: 1px solid var(--os-border); border-radius: 20px; background: var(--os-accent-pale); }
+.income-target-form h2 { margin: 0; color: var(--os-ink); }
+.income-target-form > button { justify-self: start; }
+.income-target-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+@media (max-width:42rem) { .income-target-fields { grid-template-columns: 1fr; } .income-target-form > button { width: 100%; } }
 
 /* Cuotas y fondos: historial legible en móvil, sin columnas recortadas. */
 .debt-fund-page .debt-back { justify-self:start; }

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import type { connect } from '../lib/supabase';
 import { allRows } from '../lib/supabase-pages';
 import { budgetStatus, cents, nextDay, periodBounds, planDates, plannedTotals, type FinanceBudget, type FinancePlan, type FinanceScope } from '../lib/finance-plan';
+import type { Debt } from '../lib/finance-debt';
 import { AppInput, AppLabel, AppSelect, type AppSelectOption } from './ui-fields';
 import { LavenderMonthPicker } from './lavender-ui';
 import { moneyFromCents } from './lavender-money';
@@ -40,10 +41,11 @@ function validMoney(value: string, allowZero = true) {
   return /^\d{1,10}(?:\.\d{1,2})?$/.test(value) && (allowZero || Number(value) > 0);
 }
 
-export default function FinancePlanning({ client, userId, spaceId, canShare, onNewMovement, onWorkReports }: {
+export default function FinancePlanning({ client, userId, spaceId, canShare, onNewMovement, onWorkReports, onIncomeTarget }: {
   client: Client; userId: string; spaceId: string | null; canShare: boolean;
   onNewMovement: (scope: FinanceScope, kind: 'income' | 'expense') => void;
   onWorkReports: () => void;
+  onIncomeTarget: () => void;
 }) {
   const [scope, setScope] = useState<FinanceScope>('personal');
   const [month, setMonth] = useState(() => todayLima().slice(0, 7));
@@ -54,6 +56,7 @@ export default function FinancePlanning({ client, userId, spaceId, canShare, onN
   const [actual, setActual] = useState<Record<FinanceScope, Actual[]>>({ personal: [], shared: [], work: [] });
   const [customCategories, setCustomCategories] = useState<CustomCategory[]>([]);
   const [workCategories, setWorkCategories] = useState<WorkCategory[]>([]);
+  const [debts, setDebts] = useState<Debt[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -64,7 +67,7 @@ export default function FinancePlanning({ client, userId, spaceId, canShare, onN
   const [budgetId, setBudgetId] = useState<string | null>(null);
   const refresh = useCallback(async () => {
     try {
-      const [nextPlans, nextBudgets, movements, earnings, confirmations, workExpenses, fuel, categories, workCats] = await Promise.all([
+      const [nextPlans, nextBudgets, movements, earnings, confirmations, workExpenses, fuel, categories, workCats, nextDebts] = await Promise.all([
         allRows<FinancePlan>(client, 'finance_plans', 'id,owner_id,space_id,scope,kind,variability,name,category_key,expected_amount,low_amount,high_amount,frequency,starts_on,ends_on,active'),
         allRows<FinanceBudget>(client, 'finance_budgets', 'id,owner_id,space_id,scope,category_key,cadence,limit_amount,alert_percent,active'),
         allRows<Movement>(client, 'expenses', 'id,space_id,occurred_on,amount,entry_kind,category'),
@@ -74,6 +77,7 @@ export default function FinancePlanning({ client, userId, spaceId, canShare, onN
         allRows<WorkFuel>(client, 'courier_fuel', 'occurred_at,amount'),
         allRows<CustomCategory>(client, 'expense_categories', 'id,space_id,entry_kind,name,active'),
         allRows<WorkCategory>(client, 'courier_categories', 'id,name'),
+        allRows<Debt>(client, 'finance_debts', 'id,owner_id,space_id,scope,creditor,concept,principal_amount,interest_amount,fee_amount,installment_amount,installment_count,first_due_on,reprogrammed,active'),
       ]);
       const real: Record<FinanceScope, Actual[]> = { personal: [], shared: [], work: [] };
       for (const movement of movements) {
@@ -90,7 +94,7 @@ export default function FinancePlanning({ client, userId, spaceId, canShare, onN
       for (const item of workExpenses) real.work.push({ day: eventDay(item.occurred_at), kind: 'expense',
         category: `work:${item.category_id}`, amount: cents(item.amount) });
       for (const item of fuel) real.work.push({ day: eventDay(item.occurred_at), kind: 'expense', category: 'fuel', amount: cents(item.amount) });
-      setPlans(nextPlans); setBudgets(nextBudgets); setActual(real); setCustomCategories(categories); setWorkCategories(workCats);
+      setPlans(nextPlans); setBudgets(nextBudgets); setActual(real); setCustomCategories(categories); setWorkCategories(workCats); setDebts(nextDebts);
       setError(false);
     } catch { setError(true); } finally { setLoaded(true); }
   }, [client, spaceId]);
@@ -98,8 +102,10 @@ export default function FinancePlanning({ client, userId, spaceId, canShare, onN
   const categories = useMemo(() => scope === 'work'
     ? [{ value: 'fuel', label: 'Combustible' }, ...workCategories.map((item) => ({ value: `work:${item.id}`, label: item.name }))]
     : [...baseExpenses, ...customCategories.filter((item) => item.active && item.entry_kind === 'expense'
-      && item.space_id === (scope === 'shared' ? spaceId : null)).map((item) => ({ value: `custom:${item.id}`, label: item.name }))],
-  [scope, customCategories, spaceId, workCategories]);
+      && item.space_id === (scope === 'shared' ? spaceId : null)).map((item) => ({ value: `custom:${item.id}`, label: item.name })),
+      ...debts.filter((item) => item.active && item.scope === scope && (scope === 'shared' ? item.space_id === spaceId : item.owner_id === userId))
+        .map((item) => ({ value: `debt:${item.id}`, label: `Cuota ya registrada: ${item.concept}` }))],
+  [scope, customCategories, spaceId, workCategories, debts, userId]);
   const currentPlans = plans.filter((item) => item.scope === scope && (scope === 'shared' ? item.space_id === spaceId : item.owner_id === userId));
   const currentBudgets = budgets.filter((item) => item.scope === scope && (scope === 'shared' ? item.space_id === spaceId : item.owner_id === userId));
   const { start, end } = periodBounds(`${month}-01`, 'month');
@@ -191,6 +197,7 @@ export default function FinancePlanning({ client, userId, spaceId, canShare, onN
       </div><p className="finance-note">Los importes previstos no se suman al dinero disponible. {scope === 'work' ? 'Los cobros recibidos no se cuentan como ganancia adicional.' : 'Cada ingreso o gasto real se cuenta una sola vez.'}</p>
       <div className="finance-actions"><button type="button" onClick={() => onNewMovement(scope, 'income')}>+ Registrar ingreso</button>
         <button type="button" className="secondary" onClick={() => onNewMovement(scope, 'expense')}>− Registrar gasto</button></div>
+      {scope !== 'work' && <button type="button" className="text-button" onClick={onIncomeTarget}>Ver cuánto necesito generar</button>}
       {scope === 'work' && <button type="button" className="text-button" onClick={onWorkReports}>Abrir Reparto</button>}
       <h2>Próximas fechas</h2><div className="finance-list">{currentPlans.filter((item) => item.active).flatMap((item) =>
         planDates(item, start, end).map((day) => ({ item, day }))).sort((a, b) => a.day.localeCompare(b.day)).slice(0, 8).map(({ item, day }) =>

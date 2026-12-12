@@ -309,3 +309,21 @@ test("pagos de deuda reutilizan gastos y los fondos impiden liberar más de lo a
   assert.equal(Number(await value(a, "select sum(amount) from finance_fund_entries where fund_id=$1", [fund])), 60);
   await assert.rejects(as(b, "insert into finance_fund_entries(fund_id,author_id,amount) values ($1,$2,10)", [fund, b]));
 });
+
+test("objetivos mensuales preservan la privacidad personal y la edición compartida", async () => {
+  const home = await value(a, "select id from spaces");
+  const personal = await value(a,
+    "insert into finance_monthly_targets(owner_id,scope,month_start,savings_amount) values ($1,'personal','2026-12-01',500) returning id", [a]);
+  assert.deepEqual(await as(b, "select id from finance_monthly_targets where id=$1", [personal]), []);
+  assert.deepEqual(await as(b, "update finance_monthly_targets set savings_amount=600 where id=$1 returning id", [personal]), []);
+  await assert.rejects(as(b,
+    "insert into finance_monthly_targets(owner_id,scope,month_start) values ($1,'personal','2027-01-01')", [a]));
+  const shared = await value(a,
+    "insert into finance_monthly_targets(owner_id,space_id,scope,month_start,savings_amount) values ($1,$2,'shared','2026-12-01',300) returning id", [a, home]);
+  assert.equal(Number(await value(b, "select savings_amount from finance_monthly_targets where id=$1", [shared])), 300);
+  await as(b, "update finance_monthly_targets set savings_amount=350 where id=$1", [shared]);
+  assert.equal(Number(await value(a, "select savings_amount from finance_monthly_targets where id=$1", [shared])), 350);
+  await assert.rejects(as(b, "update finance_monthly_targets set owner_id=$1 where id=$2", [b, shared]));
+  await assert.rejects(as(a,
+    "insert into finance_monthly_targets(owner_id,scope,month_start) values ($1,'personal','2026-12-01')", [a]));
+});
