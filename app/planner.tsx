@@ -6,6 +6,7 @@ import type { connect } from '../lib/supabase';
 import { allRows } from '../lib/supabase-pages';
 import { eachDay, findConflicts, monthStart, nextMonth, shiftDay, weekStart, type PlannerEntry, type Recurrence } from '../lib/planner';
 import { agendaItems, type AgendaItem, type PlannerTask, type ShiftPlan, type WorkShift } from '../lib/planner-sources';
+import PlannerTimeline from './planner-timeline';
 import { AppInput, AppSelect, AppTimeInput } from './ui-fields';
 import { LoadingState, LoadError } from './load-state';
 import { LavenderIcon } from './lavender-ui';
@@ -161,17 +162,18 @@ export default function Planner({ client, userId, spaceId, canShare, tasks, onOp
     else if (view === 'week') setDay(shiftDay(day, distance * 7));
     else setDay(distance > 0 ? nextMonth(day) : shiftDay(monthStart(day), -1));
   }
-  function showEntry(item: AgendaItem) {
-    const category = categories.find((category) => category.id === item.categoryId);
-    const destination = () => item.source === 'block' && item.entry ? openExisting(item.entry)
-      : item.source === 'task' ? onOpenTask(item.id) : onOpenWork(item.source === 'plan' ? 'agenda' : 'jornadas');
-    return <button key={item.key} type="button" className="planner-block" data-source={item.source} onClick={destination}
-      style={category?.color ? { borderInlineStartColor: category.color } : undefined}>
-      <time>{item.start ? `${item.start}${item.end ? `–${item.end}` : ''}` : 'Sin hora'}</time><strong>{item.title}</strong>
-      <small>{item.detail}</small>{category && <small>· {category.name}</small>}
-    </button>;
+  function openAt(date: string, hour: number) {
+    if (scope === 'work') { onOpenWork('agenda'); return; }
+    const startHour = Math.min(hour, 23);
+    setOverlapAcknowledged(false);
+    setDraft({ ...freshDraft(date, scope), start: `${String(startHour).padStart(2, '0')}:00`,
+      end: startHour === 23 ? '23:55' : `${String(startHour + 1).padStart(2, '0')}:00` });
   }
-
+  function openItem(item: AgendaItem) {
+    if (item.source === 'block' && item.entry) openExisting(item.entry);
+    else if (item.source === 'task') onOpenTask(item.id);
+    else onOpenWork(item.source === 'plan' ? 'agenda' : 'jornadas');
+  }
   return <section className="planner-page lav-child">
     <div className="lav-page-heading"><h1>Mi planificador</h1><p>Organiza tus bloques por día y conserva separado lo personal de lo compartido.</p></div>
     <nav className="section-tabs" aria-label="Secciones del planificador">
@@ -202,14 +204,12 @@ export default function Planner({ client, userId, spaceId, canShare, tasks, onOp
           {(byDay.get(date) ?? []).slice(0, 2).map((item) => <i key={item.key} title={item.title} data-source={item.source}
             style={categories.find((category) => category.id === item.categoryId)?.color ? { background: categories.find((category) => category.id === item.categoryId)!.color! } : undefined} />)}
         </button>)}</div>}
-      {view === 'week' && <div className="planner-week" aria-label="Plan semanal">{days.map((date) => <section key={date} className="planner-week-day">
-        <button type="button" className="planner-day-title" onClick={() => { setDay(date); setView('day'); }}>{label(date, fullLabel)}</button>
-        {(byDay.get(date) ?? []).length ? (byDay.get(date) ?? []).map(showEntry) : <p>Sin actividades</p>}
-        <button type="button" className="planner-add-day" onClick={() => openNew(date)}>+ Agendar</button></section>)}</div>}
-      {view === 'day' && <div className="planner-day" aria-label="Plan diario">
-        <div className="planner-day-head"><span>{chosen.length} {chosen.length === 1 ? 'actividad' : 'actividades'}</span><button type="button" onClick={() => openNew(day)}>+ Agendar</button></div>
-        {chosen.length ? chosen.map(showEntry) : <p>Este día no tiene actividades en {scope === 'work' ? 'Reparto' : scope === 'shared' ? 'Pareja' : 'Personal'}.</p>}
-      </div>}
+      {(view === 'week' || view === 'day') && <>
+        {view === 'day' && <div className="planner-day-head"><span>{chosen.length} {chosen.length === 1 ? 'actividad' : 'actividades'}</span>
+          <button type="button" onClick={() => openNew(day)}>+ Agendar</button></div>}
+        <PlannerTimeline days={view === 'week' ? days : [day]} byDay={byDay} categories={categories}
+          onDay={(date) => { setDay(date); setView('day'); }} onCreate={openAt} onItem={openItem} />
+      </>}
     </> : section === 'categories' ? <div className="planner-manage"><h2>Categorías de {scope === 'shared' ? 'Pareja' : 'Personal'}</h2>
       <p>Elige nombres y colores para reconocer tus planes. Si no eliges color, se usa el de tu tema.</p>
       <div className="planner-category-list">{visibleCategories.map((category) => <div key={category.id} className="planner-category-row">

@@ -9,6 +9,36 @@ export type WorkShift = { id: string; platform_id: string; started_at: string; e
 export type AgendaItem = { key: string; id: string; source: 'block' | 'task' | 'plan' | 'shift';
   day: string; start: string | null; end: string | null; title: string; detail: string;
   categoryId?: string | null; entry?: PlannerEntry };
+export type TimedAgendaItem = AgendaItem & { startMinute: number; endMinute: number; column: number; columns: number };
+
+export function layoutAgenda(items: AgendaItem[]): TimedAgendaItem[] {
+  const minute = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+  const sorted: TimedAgendaItem[] = items.filter((item) => item.start).map((item) => {
+    const startMinute = minute(item.start!);
+    return { ...item, startMinute, endMinute: Math.min(1440, Math.max(startMinute + 15, item.end ? minute(item.end) : startMinute + 30)),
+      column: 0, columns: 1 };
+  }).sort((a, b) => a.startMinute - b.startMinute || a.endMinute - b.endMinute);
+  let group: TimedAgendaItem[] = [];
+  let groupEnd = -1;
+  const finish = () => {
+    if (!group.length) return;
+    const occupied: number[] = [];
+    for (const item of group) {
+      let column = occupied.findIndex((end) => end <= item.startMinute);
+      if (column < 0) column = occupied.length;
+      occupied[column] = item.endMinute;
+      item.column = column;
+    }
+    for (const item of group) item.columns = occupied.length;
+    group = [];
+  };
+  for (const item of sorted) {
+    if (item.startMinute >= groupEnd) finish();
+    group.push(item); groupEnd = Math.max(groupEnd, item.endMinute);
+  }
+  finish();
+  return sorted;
+}
 
 const limaDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' });
 const limaTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Lima', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findConflicts, occurrences, weekStart } from '../lib/planner.ts';
-import { agendaItems } from '../lib/planner-sources.ts';
+import { agendaItems, layoutAgenda } from '../lib/planner-sources.ts';
 
 const block = (overrides = {}) => ({ id: 'first', owner_id: 'owner', space_id: null, category_id: null,
   title: 'Actividad', starts_on: '2026-12-07', start_time: '10:00', end_time: '11:00',
@@ -40,4 +40,12 @@ test('el calendario distingue turnos previstos de jornadas reales y divide media
     [['2026-12-12', '23:00', '24:00'], ['2026-12-13', '00:00', '01:00']]);
   assert.deepEqual(items.filter((item) => item.source === 'shift').map((item) => [item.day, item.start, item.end]),
     [['2026-12-12', '23:25', '24:00'], ['2026-12-13', '00:00', '01:10']]);
+});
+
+test('la agenda horaria distribuye eventos solapados y deja libres los consecutivos', () => {
+  const item = (key, start, end) => ({ key, id: key, source: 'block', day: '2026-12-11', start, end, title: key, detail: 'Bloque' });
+  const arranged = layoutAgenda([item('one', '09:00', '11:00'), item('two', '09:30', '10:00'),
+    item('three', '10:00', '10:30'), item('four', '11:00', '12:00'), item('untimed', null, null)]);
+  assert.deepEqual(arranged.map(({ key, column, columns }) => [key, column, columns]),
+    [['one', 0, 2], ['two', 1, 2], ['three', 1, 2], ['four', 0, 1]]);
 });

@@ -1452,3 +1452,36 @@ input.mantine-TimePicker-field.app-time-segment { width:2.6ch; min-width:2.6ch; 
 .debt-link-form .app-select-field { flex:1 1 14rem; min-width:0; }
 @media (hover:hover) { .debt-list-button:hover { border-color:var(--os-accent); background:var(--os-accent-soft); } }
 @media (max-width:42rem) { .debt-list-button { flex-wrap:wrap; } .debt-link-form > button { width:100%; } }
+
+/* Calendario de semana y día: columnas por fecha y horas desplazables. */
+.planner-timeline-wrap { display:grid; gap:.7rem; min-width:0; }
+.planner-untimed { display:grid; gap:.5rem; padding:.75rem; border:1px solid var(--os-border); border-radius:14px; background:var(--os-surface); }
+.planner-untimed h2 { margin:0; font-size:1rem; }
+.planner-untimed > div { display:flex; flex-wrap:wrap; gap:.4rem; }
+.planner-untimed button { display:flex; align-items:center; gap:.4rem; max-width:100%; border:1px solid var(--os-border); border-radius:10px; background:var(--os-accent-pale); color:var(--os-ink); text-align:left; }
+.planner-untimed button small { color:var(--os-muted); }
+.planner-timeline-scroll { max-height:min(68vh,700px); overflow:auto; overscroll-behavior:contain; border:1px solid var(--os-border); border-radius:16px; background:var(--os-surface); }
+.planner-timeline-grid { min-width:0; }
+.planner-timeline-grid[data-week=true] { min-width:790px; }
+.planner-timeline-heading, .planner-timeline-body { display:grid; grid-template-columns:4rem minmax(0,1fr); }
+.planner-timeline-grid[data-week=true] .planner-timeline-heading,
+.planner-timeline-grid[data-week=true] .planner-timeline-body { grid-template-columns:4rem repeat(7,minmax(0,1fr)); }
+.planner-timeline-heading { position:sticky; top:0; z-index:4; border-bottom:1px solid var(--os-border); background:var(--os-surface); }
+.planner-timeline-heading button { min-width:0; min-height:44px; padding:.3rem; border:0; border-inline-start:1px solid var(--os-border); border-radius:0; background:var(--os-surface); color:var(--os-ink); box-shadow:none; text-transform:capitalize; }
+.planner-timeline-heading button:hover, .planner-timeline-heading button:focus-visible { background:var(--os-accent-pale); }
+.planner-time-rail { position:relative; }
+.planner-time-rail time { position:absolute; display:block; width:100%; padding:.15rem .25rem; color:var(--os-muted); font-size:.7rem; text-align:center; font-variant-numeric:tabular-nums; }
+.planner-time-column { position:relative; min-width:0; border-inline-start:1px solid var(--os-border); }
+.planner-hour-slot { position:absolute; inset-inline:0; height:54px; min-height:0; padding:.2rem; border:0; border-top:1px solid var(--os-border); border-radius:0; background:transparent; color:var(--os-muted); box-shadow:none; text-align:left; }
+.planner-hour-slot span { opacity:0; }
+.planner-hour-slot:hover, .planner-hour-slot:focus-visible { background:var(--os-accent-pale); }
+.planner-hour-slot:hover span, .planner-hour-slot:focus-visible span { opacity:1; }
+.planner-time-event { position:absolute; z-index:2; display:flex; flex-direction:column; align-items:flex-start; gap:.1rem; min-width:0; min-height:28px; padding:.25rem .35rem; overflow:hidden; border:1px solid var(--os-border); border-inline-start:4px solid var(--os-accent); border-radius:8px; background:var(--os-accent-pale); color:var(--os-ink); box-shadow:0 2px 6px color-mix(in srgb,var(--os-ink) 10%,transparent); text-align:left; }
+.planner-time-event[data-source=task] { border-inline-start-color:var(--os-focus); }
+.planner-time-event[data-source=plan] { border-inline-start-color:var(--os-warning); }
+.planner-time-event[data-source=shift] { border-inline-start-color:var(--os-success); }
+.planner-time-event:hover, .planner-time-event:focus-visible { z-index:3; outline:2px solid var(--os-focus); outline-offset:-2px; }
+.planner-time-event strong, .planner-time-event small { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.planner-time-event strong { font-size:.75rem; }
+.planner-time-event small { font-size:.65rem; color:var(--os-muted); font-variant-numeric:tabular-nums; }
+@media (hover:none) { .planner-hour-slot span { opacity:.45; font-size:.68rem; } }
