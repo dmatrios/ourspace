@@ -21,9 +21,23 @@ export function LavenderMonthPicker({ month, onMonth }: { month: string; onMonth
   </div>;
 }
 
-export function LavenderIcon({ name, size = 22 }: { name: 'home' | 'list' | 'heart' | 'more' | 'chevron' | 'back' | 'scooter' | 'goal' | 'chat' | 'tasks' | 'book' | 'calendar' | 'wallet' | 'sparkles' | 'finance' | 'profile' | 'sofa'; size?: number }) {
+export function LavenderIcon({ name, size = 22 }: { name: 'home' | 'list' | 'heart' | 'more' | 'chevron' | 'back' | 'scooter' | 'goal' | 'chat' | 'tasks' | 'book' | 'calendar' | 'wallet' | 'sparkles' | 'finance' | 'profile' | 'sofa' | 'cart' | 'plus' | 'play' | 'pie' | 'bell' | 'car' | 'up' | 'down' | 'info' | 'layers' | 'people' | 'odometer' | 'cash' | 'check'; size?: number }) {
   const common = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true as const };
   const paths: Record<typeof name, React.ReactNode> = {
+    cart: <><path d="M2 4h3l3 12h12l2-9H6" /><circle cx="9" cy="20" r="1" /><circle cx="18" cy="20" r="1" /></>,
+    plus: <path d="M4 12h16M12 4v16" />,
+    play: <path d="M6 3v18l15-9z" />,
+    pie: <><circle cx="12" cy="12" r="10" /><path d="M12 2v10h10" /></>,
+    bell: <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4M12 2V1" />,
+    car: <path d="M4 17v3h2v-3h12v3h2v-3h1v-6l-3-6H6l-3 6v6zM4 11h16M6 14h2m8 0h2" />,
+    up: <path d="M12 21V3m-8 8 8-8 8 8" />,
+    down: <path d="M12 3v18m-8-8 8 8 8-8" />,
+    info: <><circle cx="12" cy="12" r="10" /><path d="M12 11v6m0-10v.2" /></>,
+    layers: <path d="m2 8 10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5" />,
+    people: <><circle cx="9" cy="7" r="4" /><path d="M2 21v-2c0-6 14-6 14 0v2M16 3a4 4 0 0 1 0 8m2 3c3 1 4 3 4 7" /></>,
+    odometer: <path d="M3 19a10 10 0 1 1 18 0M12 15l5-6M5 13h1m6-6v1m6 5h1" />,
+    cash: <><rect x="2" y="5" width="20" height="14" rx="2" /><circle cx="12" cy="12" r="3" /><path d="M5 9h1m12 6h1" /></>,
+    check: <path d="m4 12 5 5 11-11" />,
     finance: <path d="M5 20v-6m7 6V9m7 11V4" strokeWidth="3" />,
     profile: <><circle cx="12" cy="7" r="4" /><path d="M4 20v-1c0-4 4-6 8-6s8 2 8 6v1z" /></>,
     sofa: <path d="M5 12V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M5 12a2 2 0 0 0-3 2v4h20v-4a2 2 0 0 0-3-2l-1 3H6zM5 18v2m14-2v2" />,
@@ -48,9 +62,9 @@ export function LavenderIcon({ name, size = 22 }: { name: 'home' | 'list' | 'hea
 const tabs: { id: MainTab; label: string; icon: Parameters<typeof LavenderIcon>[0]['name'] }[] = [
   { id: 'overview', label: 'Inicio', icon: 'home' },
   { id: 'movements', label: 'Finanzas', icon: 'finance' },
-  { id: 'courier', label: 'Reparto', icon: 'scooter' },
+  { id: 'courier', label: 'Reparto', icon: 'layers' },
   { id: 'planner', label: 'Agenda', icon: 'calendar' },
-  { id: 'couple', label: 'Pareja', icon: 'heart' },
+  { id: 'couple', label: 'Pareja', icon: 'people' },
 ];
 
 const houseTabs = [

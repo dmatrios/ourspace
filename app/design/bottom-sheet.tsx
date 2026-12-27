@@ -9,10 +9,11 @@ type SheetProps = {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  busy?: boolean;
 };
 
 /** Mount only while open. Back dismisses the sheet without changing the current view. */
-export function BottomSheet({ title, onClose, children }: SheetProps) {
+export function BottomSheet({ title, onClose, children, busy = false }: SheetProps) {
   const id = useId();
   const reducedMotion = useReducedMotion();
   const close = useRef(onClose);
@@ -37,7 +38,8 @@ export function BottomSheet({ title, onClose, children }: SheetProps) {
   }
 
   return <Drawer opened position="bottom" size="auto" onClose={dismiss}
-    title={title} closeButtonProps={{ 'aria-label': 'Cerrar' }}
+    title={title} closeButtonProps={{ 'aria-label': 'Cerrar', disabled: busy }}
+    closeOnEscape={!busy} closeOnClickOutside={!busy}
     returnFocus={false} trapFocus lockScroll
     overlayProps={{ color: 'var(--os-overlay)', backgroundOpacity: 1 }}
     transitionProps={{ duration: reducedMotion ? 0 : 180 }}

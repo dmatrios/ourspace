@@ -41,16 +41,17 @@ function validMoney(value: string, allowZero = true) {
   return /^\d{1,10}(?:\.\d{1,2})?$/.test(value) && (allowZero || Number(value) > 0);
 }
 
-export default function FinancePlanning({ client, userId, spaceId, canShare, onNewMovement, onWorkReports, onIncomeTarget }: {
+export default function FinancePlanning({ client, userId, spaceId, canShare, onNewMovement, onWorkReports, onIncomeTarget, initialBudgets = false, initialScope = 'personal', newBudget = false }: {
+  initialBudgets?: boolean; initialScope?: 'personal' | 'shared'; newBudget?: boolean;
   client: Client; userId: string; spaceId: string | null; canShare: boolean;
   onNewMovement: (scope: FinanceScope, kind: 'income' | 'expense') => void;
   onWorkReports: () => void;
   onIncomeTarget: () => void;
 }) {
-  const [scope, setScope] = useState<FinanceScope>('personal');
+  const [scope, setScope] = useState<FinanceScope>(initialBudgets && canShare ? initialScope : 'personal');
   const [month, setMonth] = useState(() => todayLima().slice(0, 7));
   const [budgetDay, setBudgetDay] = useState(todayLima);
-  const [section, setSection] = useState<'overview' | 'plans' | 'budgets'>('overview');
+  const [section, setSection] = useState<'overview' | 'plans' | 'budgets'>(initialBudgets ? 'budgets' : 'overview');
   const [plans, setPlans] = useState<FinancePlan[]>([]);
   const [budgets, setBudgets] = useState<FinanceBudget[]>([]);
   const [actual, setActual] = useState<Record<FinanceScope, Actual[]>>({ personal: [], shared: [], work: [] });
@@ -63,7 +64,7 @@ export default function FinancePlanning({ client, userId, spaceId, canShare, onN
   const [message, setMessage] = useState('');
   const [planForm, setPlanForm] = useState<PlanForm | null>(null);
   const [planId, setPlanId] = useState<string | null>(null);
-  const [budgetForm, setBudgetForm] = useState<BudgetForm | null>(null);
+  const [budgetForm, setBudgetForm] = useState<BudgetForm | null>(() => newBudget ? freshBudget() : null);
   const [budgetId, setBudgetId] = useState<string | null>(null);
   const refresh = useCallback(async () => {
     try {
@@ -248,7 +249,7 @@ export default function FinancePlanning({ client, userId, spaceId, canShare, onN
             onChange={(event) => setPlanForm({ ...planForm, ends_on: event.currentTarget.value || null })} /></AppLabel>}</div>
         <button type="submit" disabled={busy}>Guardar plan</button></form>}
     </Modal>
-    <Modal opened={budgetForm !== null} onClose={() => { if (!busy) setBudgetForm(null); }} title={budgetId ? 'Editar límite' : 'Nuevo límite'} centered>
+    <Modal opened={loaded && !error && budgetForm !== null} onClose={() => { if (!busy) setBudgetForm(null); }} title={budgetId ? 'Editar límite' : 'Nuevo límite'} centered>
       {budgetForm && <form className="finance-modal-form" onSubmit={(event) => void saveBudget(event)}>
         <AppSelect label="Categoría" name="category" value={budgetForm.category_key} options={categories}
           onValueChange={(value) => setBudgetForm({ ...budgetForm, category_key: value })} />

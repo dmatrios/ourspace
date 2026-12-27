@@ -17,6 +17,7 @@ import CoupleOnboarding, { type CoupleOnboardingData } from './couple-onboarding
 import CoupleChat from './couple-chat';
 import type { DashboardQuickAction } from './home-dashboard';
 import LavenderHome from './lavender-home';
+import type { HomeScope } from './home-data';
 import TaskDayAgenda from './task-day-agenda';
 import { CoupleHub, MoreHub, WorkMovementsHub } from './lavender-hubs';
 import Appearance from './appearance';
@@ -285,6 +286,9 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
   const [pending, setPending] = useState<string | null>(null);
   const [invite, setInvite] = useState('');
   const [tab, setTab] = useState<WorkspaceTab>('overview');
+  const [homeScope, setHomeScope] = useState<HomeScope>('all');
+  const [budgetShortcut, setBudgetShortcut] = useState<'new' | 'list' | null>(null);
+  const [budgetScope, setBudgetScope] = useState<'personal' | 'shared'>('personal');
   const [mainTab, setMainTab] = useState<MainTab>('overview');
   const [movementScope, setMovementScope] = useState<'personal' | 'shared' | 'work'>('personal');
   const [taskScopeFilter, setTaskScopeFilter] = useState<'all' | 'shared'>('all');
@@ -324,6 +328,7 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
       const restored = navigation.find((item) => item.tab === requested)?.tab ?? 'overview';
       const scope = params.get('scope');
       const origin = params.get('from');
+      setBudgetShortcut(null);
       setTab(restored);
       setMainTab(mainDestination(restored, origin));
       setSelectedTaskId(null);
@@ -512,9 +517,11 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
     : 0);
   const todayCount = tasks.filter((task) => !task.completed && task.due_on && task.due_on <= today).length;
   const tomorrowCount = tasks.filter((task) => !task.completed && task.due_on === tomorrow).length;
-  const todayTasks = orderedTasks.filter((task) => !task.completed && task.due_on && task.due_on <= today)
-    .slice(0, 3).map((task) => ({ id: task.id, title: task.title, status: task.status,
-      priority: task.priority, shared: task.space_id !== null }));
+  const todayTasks = orderedTasks.filter(task => task.due_on === today ||
+    (!task.completed && task.due_on && task.due_on < today) ||
+    (task.completed_at && limaDate(new Date(task.completed_at)) === today))
+    .sort((a, b) => Number(b.completed) - Number(a.completed))
+    .map(task => ({ id: task.id, title: task.title, shared: task.space_id !== null, completed: task.completed }));
   const taskStatusCounts = {
     pending: tasks.filter((task) => task.status === 'pending').length,
     in_progress: tasks.filter((task) => task.status === 'in_progress').length,
@@ -556,10 +563,15 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
     else if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       window.history.pushState(null, '', next);
     }
+    if (destination !== 'financePlanning') setBudgetShortcut(null);
     setTab(destination);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
   async function openQuickAction(action: DashboardQuickAction) {
+    if (tab === 'overview' && homeScope === 'shared' && (action === 'expense' || action === 'income')) {
+      navigate('movements', action, 'shared');
+      return;
+    }
     if (action === 'expense' || action === 'income') {
       const request = ++movementRequest.current;
       setQuickMovementChoice({ action, loading: true, suggestedShiftId: '', workEnabled: false, shiftCheckError: false });
@@ -579,6 +591,7 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
       craving: 'lists', wish: 'wishes', reminder: 'reminders',
     };
     if (action === 'task') {
+      setTaskScope(tab === 'overview' && homeScope === 'shared' ? 'home' : 'personal');
       setNewTaskDue(limaDate(new Date())); setNewTaskTime(''); setNewTaskEndTime('');
       setNewTaskPriority('medium'); setNewTaskStatus('pending');
     }
@@ -633,10 +646,27 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
       {tab === 'account' ? <AccountSettings client={client} email={email} />
         : tab === 'reminders' || tab === 'calendar' ? null
         : !loaded ? (!readError && <LoadingState />) : tab === 'overview' ? (
-        <LavenderHome client={client} userId={userId} tasks={todayTasks} taskCount={todayCount} busy={busy}
-          onNavigate={(destination) => navigate(destination as WorkspaceTab)} onTask={(id) => {
-            const task = tasks.find((item) => item.id === id);
-            if (task) changeTaskStatus(task, 'done');
+        <LavenderHome key={canEditHome ? space.id : 'personal'} client={client} userId={userId} spaceId={canEditHome ? space.id : null}
+          name={onboarding?.introductions.find(item => item.is_mine)?.display_name ?? ''}
+          today={today} tasks={todayTasks} goals={goals} busy={busy} scope={homeScope} onScope={setHomeScope}
+          onOpen={(target, shared) => {
+            if (target === 'tasks') setTaskView('today');
+            if (target === 'financePlanning') {
+              setBudgetShortcut('list');
+              setBudgetScope(shared ? 'shared' : 'personal');
+            }
+            navigate(target, null, shared ? 'shared' : undefined);
+          }}
+          onAction={action => {
+            if (action === 'budget') {
+              setBudgetShortcut('new');
+              setBudgetScope(homeScope === 'shared' ? 'shared' : 'personal');
+              navigate('financePlanning');
+            } else void openQuickAction(action);
+          }}
+          onTask={item => {
+            const task = tasks.find(row => row.id === item.id);
+            if (task && (!task.space_id || canEditHome)) changeTaskStatus(task, task.completed ? 'pending' : 'done');
           }} />
       ) : tab === 'couple' ? (
         <CoupleHub state={space?.state ?? null} goalCount={goals.length} onNavigate={openHubDestination}
@@ -658,7 +688,7 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
           onOpenTask={(id) => { navigate('tasks'); setSelectedTaskId(id); }}
           onOpenWork={(section) => navigate(section === 'agenda' ? 'courierAgenda' : 'courier', null, 'work')} />
       ) : tab === 'financePlanning' ? (
-        <FinancePlanning client={client} userId={userId} spaceId={space?.id ?? null} canShare={canEditHome}
+        <FinancePlanning initialBudgets={Boolean(budgetShortcut)} newBudget={budgetShortcut === 'new'} initialScope={budgetScope} client={client} userId={userId} spaceId={space?.id ?? null} canShare={canEditHome}
           onNewMovement={(scope, kind) => {
             if (scope === 'work') { setWorkQuickContext(null); navigate('courier', kind, 'work'); }
             else navigate('movements', kind, scope);

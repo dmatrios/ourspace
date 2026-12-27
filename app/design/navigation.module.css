@@ -6,6 +6,7 @@
   gap: var(--os-space-2);
   padding-block: max(var(--os-space-3), env(safe-area-inset-top)) var(--os-space-3);
 }
+.header:has(+ main) { margin-bottom: .15rem; }
 .actions { display: flex; align-items: center; gap: var(--os-space-2); }
 .actions :global(.notification-inbox) {
   left: auto;
@@ -85,7 +86,7 @@
 }
 .dock button.tab[aria-current="page"] {
   color: var(--os-focus);
-  background: var(--os-accent-pale);
+  background: color-mix(in srgb, var(--os-accent-pale) 60%, transparent);
   box-shadow: var(--os-shadow-card);
   font-weight: 750;
 }

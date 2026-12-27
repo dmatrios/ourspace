@@ -9,6 +9,7 @@ import StatusBadge from './status-badge';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import CourierFinance from './courier-finance';
+import { StartShiftSheet, startCourierShift, type ShiftStart } from './start-shift-sheet';
 import CourierReports from './courier-reports';
 import CourierPartnerLog from './courier-partner-log';
 import CourierShiftCalendar, { type ShiftPlan } from './courier-shift-calendar';
@@ -72,7 +73,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [financeEntry, setFinanceEntry] = useState<'earnings' | 'receipts' | 'expenses' | 'fuel'>(initialFinanceEntry);
   const [startPlatform, setStartPlatform] = useState('');
-  const [startPlanId, setStartPlanId] = useState<string | null>(null);
+  const [startSheet, setStartSheet] = useState<{ plan?: ShiftPlan } | null>(null);
   const [earningMode, setEarningMode] = useState('daily');
   const [vehicleName, setVehicleName] = useState('');
   const [pauseOdometer, setPauseOdometer] = useState('');
@@ -219,17 +220,23 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
     }, 'Vehículo guardado.');
   }
 
+  async function submitStart(values: ShiftStart) {
+    await startCourierShift(client, values);
+    setStartSheet(null);
+    if (window.history.state?.osSheet) window.history.back();
+    setMessage('Jornada iniciada con la hora del servidor.');
+    await refresh().catch(() => setLoadError(true));
+  }
+
   function startShift(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const form = event.currentTarget; const data = new FormData(form);
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
     void act(async () => {
-      const odometer = String(data.get('odometer') ?? '') || null;
-      const openingCash = String(data.get('opening_cash') ?? '') || 0;
-      const { error } = startPlanId
-        ? await client.rpc('courier_start_planned_shift', { p_plan_id: startPlanId, p_odometer: odometer, p_opening_cash: openingCash })
-        : await client.rpc('courier_start_shift', { p_platform_id: activePlatforms.find((item) => item.id === startPlatform)?.id ?? activePlatforms[0]?.id,
-          p_odometer: odometer, p_opening_cash: openingCash });
-      if (error) throw error; form.reset();
-      setStartPlanId(null);
+      await startCourierShift(client, {
+        platformId: activePlatforms.find(item => item.id === startPlatform)?.id ?? activePlatforms[0]?.id,
+        odometer: String(data.get('odometer') ?? '') || null,
+        openingCash: String(data.get('opening_cash') ?? '') || '0',
+      });
     }, 'Jornada iniciada con la hora del servidor.');
   }
 
@@ -264,8 +271,8 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
     && activePlatforms.some((platform) => platform.id === item.platform_id));
   function startPlannedShift(plan: ShiftPlan) {
     if (openShift) { setMessage('Finaliza o pausa tu jornada actual antes de iniciar otra.'); return; }
-    setStartPlanId(plan.id); setStartPlatform(plan.platform_id); setSection('jornadas');
-    window.requestAnimationFrame(() => document.getElementById('courier-start-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    setSection('jornadas');
+    setStartSheet({ plan });
   }
   function openFinance(entry: typeof financeEntry) { setFinanceEntry(entry); setSection('finanzas'); }
 
@@ -449,17 +456,10 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
                 required={openShift.odometer_start != null && openShift.status !== 'paused'} disabled={openShift.odometer_start == null} /></AppLabel>
               <button className="courier-finish-button" disabled={busy}>Finalizar jornada</button>
             </form>
-          </div> : <form id="courier-start-form" className="courier-form" onSubmit={startShift}>
-            {startPlanId ? <p className="courier-start-plan-label">Turno agendado · {platforms.find((item) => item.id === startPlatform)?.name ?? 'Plataforma'}</p>
-              : <AppSelect label="Plataforma" name="platform" value={startPlatform || activePlatforms[0]?.id || ''}
-                options={activePlatforms.map((item) => ({ value: item.id, label: item.name }))} onValueChange={setStartPlatform} />}
-            <details className="form-more"><summary>Odómetro y efectivo inicial</summary><div>
-              <AppLabel>Odómetro inicial (km)<AppInput type="number" name="odometer" min="0" step="0.1" defaultValue={vehicle?.odometer_km ?? ''} /></AppLabel>
-              <AppLabel>Efectivo inicial (PEN)<AppInput type="number" name="opening_cash" min="0" step="0.01" defaultValue="0" /></AppLabel>
-            </div></details>
-            <button disabled={busy || activePlatforms.length === 0}>{startPlanId ? 'Iniciar jornada agendada' : 'Iniciar jornada'}</button>
-            {startPlanId && <button type="button" className="secondary" disabled={busy} onClick={() => setStartPlanId(null)}>Iniciar sin este turno</button>}
-          </form>}
+          </div> : <button type="button" disabled={busy || activePlatforms.length === 0}
+            onClick={() => setStartSheet({})}>Iniciar jornada</button>}
+          {startSheet && !openShift && <StartShiftSheet platforms={activePlatforms} odometer={vehicle?.odometer_km ?? null}
+            initialPlatform={startPlatform} plan={startSheet.plan} onClose={() => setStartSheet(null)} onStart={submitStart} />}
           {activePlatforms.length === 0 && <p>Primero añade una plataforma en Ajustes.</p>}
         </div>}
         {section === 'historial' && <div className="courier-section">

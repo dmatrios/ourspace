@@ -33,7 +33,7 @@ export function WorkspaceHeader({ tab, mainTab, navigate, client, userId, paired
       <LavenderIcon name="back" size={18} />Volver
     </GlassButton> : <LavenderBrand />}
     <div className={styles.actions}>
-      {pairedSpaceId && <MissYou client={client} spaceId={pairedSpaceId} userId={userId} />}
+      {pairedSpaceId && <MissYou client={client} spaceId={pairedSpaceId} userId={userId} hideSend={tab === 'overview'} />}
       <Menu position="bottom-end" width={218} withinPortal shadow="md">
         <Menu.Target>
           <GlassButton variant="icon" aria-label="Perfil y opciones"><LavenderIcon name="profile" /></GlassButton>
@@ -53,7 +53,7 @@ export function WorkspaceHeader({ tab, mainTab, navigate, client, userId, paired
 export function WorkspaceDock({ tab, mainTab, navigate, onQuickAction }:
   Navigation & { onQuickAction: (action: 'expense' | 'income') => void }) {
   return <>
-    {(tab === 'overview' || tab === 'movements') && <div className={styles.quick}>
+    {tab === 'movements' && <div className={styles.quick}>
       <GlassButton variant="secondary" onClick={() => onQuickAction('expense')}>− Gasto</GlassButton>
       <GlassButton onClick={() => onQuickAction('income')}>+ Ingreso</GlassButton>
     </div>}
