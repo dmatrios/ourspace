@@ -1,6 +1,9 @@
 'use client';
 
-export type MainTab = 'overview' | 'movements' | 'couple' | 'more';
+import styles from './design/navigation.module.css';
+
+export type MainTab = 'overview' | 'movements' | 'courier' | 'planner' | 'couple' | 'more';
+export type HouseTab = 'home' | 'decor' | 'avatar' | 'story';
 
 function moveMonth(month: string, distance: number) {
   const date = new Date(`${month}-01T00:00:00Z`);
@@ -18,9 +21,12 @@ export function LavenderMonthPicker({ month, onMonth }: { month: string; onMonth
   </div>;
 }
 
-export function LavenderIcon({ name, size = 22 }: { name: 'home' | 'list' | 'heart' | 'more' | 'chevron' | 'back' | 'scooter' | 'goal' | 'chat' | 'tasks' | 'book' | 'calendar' | 'wallet' | 'sparkles'; size?: number }) {
+export function LavenderIcon({ name, size = 22 }: { name: 'home' | 'list' | 'heart' | 'more' | 'chevron' | 'back' | 'scooter' | 'goal' | 'chat' | 'tasks' | 'book' | 'calendar' | 'wallet' | 'sparkles' | 'finance' | 'profile' | 'sofa'; size?: number }) {
   const common = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true as const };
   const paths: Record<typeof name, React.ReactNode> = {
+    finance: <path d="M5 20v-6m7 6V9m7 11V4" strokeWidth="3" />,
+    profile: <><circle cx="12" cy="7" r="4" /><path d="M4 20v-1c0-4 4-6 8-6s8 2 8 6v1z" /></>,
+    sofa: <path d="M5 12V8a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v4M5 12a2 2 0 0 0-3 2v4h20v-4a2 2 0 0 0-3-2l-1 3H6zM5 18v2m14-2v2" />,
     home: <><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" /></>,
     list: <><path d="M9 6h12M9 12h12M9 18h12" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></>,
     heart: <path d="M20.8 8.6c0 4.4-8.8 11-8.8 11s-8.8-6.6-8.8-11a5 5 0 0 1 8.8-3.2 5 5 0 0 1 8.8 3.2z" />,
@@ -41,17 +47,37 @@ export function LavenderIcon({ name, size = 22 }: { name: 'home' | 'list' | 'hea
 
 const tabs: { id: MainTab; label: string; icon: Parameters<typeof LavenderIcon>[0]['name'] }[] = [
   { id: 'overview', label: 'Inicio', icon: 'home' },
-  { id: 'movements', label: 'Movimientos', icon: 'list' },
+  { id: 'movements', label: 'Finanzas', icon: 'finance' },
+  { id: 'courier', label: 'Reparto', icon: 'scooter' },
+  { id: 'planner', label: 'Agenda', icon: 'calendar' },
   { id: 'couple', label: 'Pareja', icon: 'heart' },
-  { id: 'more', label: 'Más', icon: 'more' },
 ];
 
-export function LavenderTabBar({ active, onNavigate }: { active: MainTab; onNavigate: (tab: MainTab) => void }) {
-  return <nav className="lav-tabbar" aria-label="Navegación principal">{tabs.map((tab) =>
-    <button type="button" key={tab.id} className="lav-tab" aria-current={active === tab.id ? 'page' : undefined}
-      onClick={() => onNavigate(tab.id)}><LavenderIcon name={tab.icon} size={25} /><span>{tab.label}</span></button>)}</nav>;
+const houseTabs = [
+  { id: 'home', label: 'Casa', icon: 'home' },
+  { id: 'decor', label: 'Decoración', icon: 'sofa' },
+  { id: 'avatar', label: 'Avatar', icon: 'profile' },
+  { id: 'story', label: 'Historia', icon: 'book' },
+] as const;
+
+export function isHouseTab(tab: string): tab is HouseTab {
+  return houseTabs.some(item => item.id === tab);
+}
+
+export function LavenderTabBar({ active, onNavigate, house }: {
+  active: MainTab;
+  onNavigate: (tab: MainTab | HouseTab) => void;
+  house?: HouseTab;
+}) {
+  return <nav className={styles.dock} data-os-dock data-house={house ? '' : undefined}
+    aria-label={house ? 'Espacios de la casa' : 'Navegación principal'}>
+    {(house ? houseTabs : tabs).map(tab =>
+      <button type="button" key={tab.id} className={styles.tab}
+        aria-current={(house ?? active) === tab.id ? 'page' : undefined}
+        onClick={() => onNavigate(tab.id)}><LavenderIcon name={tab.icon} size={24} /><span>{tab.label}</span></button>)}
+  </nav>;
 }
 
 export function LavenderBrand() {
-  return <span className="lav-brand"><span className="lav-brand-mark" aria-hidden="true"><i /><i /></span>OurSpace</span>;
+  return <span className={styles.brand}><span className={styles.mark} aria-hidden="true"><i /><i /></span>OurSpace</span>;
 }

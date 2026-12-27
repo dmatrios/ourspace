@@ -1,0 +1,160 @@
+/* Paletas y aliases usados por las vistas existentes. */
+:root {
+  --os-canvas: #f1edfa;
+  --os-surface: #fbf9ff;
+  --os-ink: #211232;
+  --os-muted: #565879;
+  --os-border: #dcd8fa;
+  --os-shadow: #e5e1f4;
+  --os-success: #287a54; --os-warning: #a8660b; --os-danger: #b9435b;
+  --os-on-success: #ffffff; --os-on-warning: #ffffff; --os-on-danger: #ffffff;
+  --os-accent: #7545cc;
+  --os-accent-hover: #6335b5;
+  --os-accent-soft: #e0d4fa;
+  --os-accent-pale: #f0e9fc;
+  --os-card-start: #faf7ff;
+  --os-card-end: #eee8fc;
+  --os-focus: #6329ce;
+  --os-on-accent: #ffffff;
+  --canvas: var(--os-canvas);
+  --paper: var(--os-surface);
+  --ink: var(--os-ink);
+  --muted: var(--os-muted);
+  --wood: var(--os-border);
+  --shadow: var(--os-shadow);
+  --green: var(--os-accent);
+  --soft: var(--os-accent-pale);
+}
+html[data-os-theme='ocean'] {
+  --os-canvas: #f5f9fc; --os-surface: #ffffff; --os-ink: #0b2940; --os-muted: #526a7b;
+  --os-border: #cce3ef; --os-shadow: #dceaf2; --os-accent: #167da8; --os-accent-hover: #096b92;
+  --os-accent-soft: #c5eafa; --os-accent-pale: #e8f6fc; --os-card-start: #e8f7ff;
+  --os-card-end: #ccecfb; --os-focus: #075a85; --os-on-accent: #ffffff;
+}
+html[data-os-theme='rose'] {
+  --os-canvas: #fcf7f9; --os-surface: #ffffff; --os-ink: #3c1c37; --os-muted: #73596b;
+  --os-border: #efd5e5; --os-shadow: #f1e2eb; --os-accent: #ac4c83; --os-accent-hover: #913a6c;
+  --os-accent-soft: #f6d9e9; --os-accent-pale: #faeaf2; --os-card-start: #fff0f7;
+  --os-card-end: #f7d9e9; --os-focus: #88315e; --os-on-accent: #ffffff;
+}
+html[data-os-theme='custom'] {
+  --os-canvas: var(--os-custom-canvas, #f7f6fb);
+  --os-surface: var(--os-custom-surface, #ffffff);
+  --os-ink: var(--os-custom-ink, #0d123b);
+  --os-border: var(--os-custom-border, #dcd8fa);
+  --os-accent: var(--os-custom-accent, #5d55e7);
+  --os-success: var(--os-custom-success, #287a54); --os-warning: var(--os-custom-warning, #a8660b); --os-danger: var(--os-custom-danger, #b9435b);
+  --os-on-success: var(--os-custom-on-success, #ffffff); --os-on-warning: var(--os-custom-on-warning, #ffffff); --os-on-danger: var(--os-custom-on-danger, #ffffff);
+  --os-muted: color-mix(in srgb, var(--os-ink) 66%, var(--os-surface));
+  --os-shadow: color-mix(in srgb, var(--os-border) 70%, transparent);
+  --os-accent-hover: color-mix(in srgb, var(--os-accent) 82%, var(--os-ink));
+  --os-accent-soft: color-mix(in srgb, var(--os-accent) 24%, var(--os-surface));
+  --os-accent-pale: color-mix(in srgb, var(--os-accent) 9%, var(--os-surface));
+  --os-card-start: color-mix(in srgb, var(--os-accent) 13%, var(--os-canvas));
+  --os-card-end: color-mix(in srgb, var(--os-accent) 24%, var(--os-canvas));
+  --os-focus: color-mix(in srgb, var(--os-accent) 55%, var(--os-ink));
+  --os-on-accent: var(--os-custom-on-accent, #ffffff);
+  --canvas: var(--os-canvas); --paper: var(--os-surface); --ink: var(--os-ink);
+  --muted: var(--os-muted); --wood: var(--os-border); --shadow: var(--os-shadow);
+  --green: var(--os-accent); --soft: var(--os-accent-pale);
+}
+
+:root {
+  --os-font: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --os-type-small: .8125rem;
+  --os-type-body: 1rem;
+  --os-type-title: clamp(1.5rem, 6vw, 2rem);
+  --os-space-1: .25rem;
+  --os-space-2: .5rem;
+  --os-space-3: .75rem;
+  --os-space-4: 1rem;
+  --os-space-5: 1.25rem;
+  --os-space-6: 1.5rem;
+  --os-radius-card: 20px;
+  --os-radius-button: 15px;
+  --os-radius-sheet: 26px;
+  --os-radius-pill: 999px;
+  --os-control-height: 44px;
+  --os-control-radius: 13px;
+  --os-control-padding: .55rem .75rem;
+  --os-field-gap: .4rem;
+  --os-field-label-weight: 650;
+  --os-control-border-width: 1px;
+  --os-stroke: 1px solid var(--os-border);
+  --os-shadow-card: 0 4px 14px rgb(51 27 91 / 9%);
+  --os-shadow-float: 0 8px 28px rgb(51 27 91 / 15%), inset 0 1px 0 rgb(255 255 255 / 65%);
+  --os-glass: color-mix(in srgb, var(--os-surface) 80%, var(--os-accent-pale));
+  --os-glass-blur: none;
+  --os-overlay: rgb(23 13 48 / 45%);
+  --os-gutter: clamp(.75rem, 4vw, 1.5rem);
+  --os-bottom: max(.75rem, env(safe-area-inset-bottom));
+  --os-dock-height: 5rem;
+  --os-dock-space: calc(var(--os-bottom) + var(--os-dock-height) + 1rem);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media (prefers-reduced-transparency: no-preference) {
+    :root {
+      --os-glass: color-mix(in srgb, var(--os-surface) 82%, transparent);
+      --os-glass-blur: blur(20px) saturate(145%);
+    }
+  }
+}
+
+html[data-mantine-color-scheme="dark"] {
+  color-scheme: dark;
+  --os-canvas: color-mix(in srgb, #100e1b 94%, var(--os-accent));
+  --os-surface: color-mix(in srgb, #211e2d 91%, var(--os-accent));
+  --os-ink: #f8f5ff;
+  --os-muted: #c6bfd8;
+  --os-border: color-mix(in srgb, var(--os-ink) 20%, var(--os-surface));
+  --os-shadow: #080611;
+  --os-focus: color-mix(in srgb, var(--os-accent) 34%, white);
+  --os-accent-soft: color-mix(in srgb, var(--os-accent) 35%, var(--os-surface));
+  --os-accent-pale: color-mix(in srgb, var(--os-accent) 14%, var(--os-surface));
+  --os-card-start: var(--os-surface);
+  --os-card-end: var(--os-accent-pale);
+  --os-shadow-card: 0 4px 14px rgb(0 0 0 / 20%);
+  --os-shadow-float: 0 8px 28px rgb(0 0 0 / 35%), inset 0 1px 0 rgb(255 255 255 / 15%);
+  --os-overlay: rgb(0 0 0 / 58%);
+}
+
+html[data-os-theme="custom"][data-mantine-color-scheme="dark"] {
+  --os-canvas: color-mix(in srgb, #100e1b 92%, var(--os-custom-canvas, #fff));
+  --os-surface: color-mix(in srgb, #211e2d 87%, var(--os-custom-surface, #fff));
+  --os-ink: color-mix(in srgb, white 89%, var(--os-custom-ink, #000));
+  --os-border: color-mix(in srgb, var(--os-ink) 21%, var(--os-custom-border, #000));
+}
+
+html { font-family: var(--os-font); }
+html body {
+  font-family: var(--os-font);
+  color: var(--os-ink);
+  background: linear-gradient(165deg, var(--os-surface), var(--os-canvas) 62%);
+  min-height: 100dvh;
+}
+.panel { border-radius: var(--os-radius-card); box-shadow: var(--os-shadow-card); }
+.shell:has([data-os-dock]) {
+  width: min(65rem, 100% - max(var(--os-gutter), env(safe-area-inset-left)) - max(var(--os-gutter), env(safe-area-inset-right)));
+  padding-bottom: var(--os-dock-space);
+}
+.shell:has([data-os-dock]) .app-toast { bottom: var(--os-dock-space); }
+html:has([data-os-dock]) { scroll-padding-bottom: var(--os-dock-space); }
+.shell main { min-width: 0; }
+button:where(:not([class*="mantine-"], .secondary, .text-button, .danger)), .button-link {
+  color: var(--os-on-accent);
+}
+.mantine-Input-input, .mantine-Select-input, .mantine-InputWrapper-label {
+  font-family: var(--os-font);
+}
+.mantine-Input-input, .mantine-Select-input { font-size: var(--os-type-body); }
+.mantine-Input-input::placeholder { color: var(--os-muted); }
+.mantine-Modal-content, .mantine-Modal-header, .mantine-Popover-dropdown {
+  background: var(--os-surface);
+  color: var(--os-ink);
+}
+.mantine-Modal-content { border-radius: var(--os-radius-card); }
+.mantine-Modal-title { font-weight: 750; }
+@media (prefers-reduced-motion: reduce) {
+  button, .mantine-Drawer-content, .mantine-Overlay-root { transition: none !important; }
+}

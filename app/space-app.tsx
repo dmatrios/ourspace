@@ -8,7 +8,7 @@ import AppToast from './app-toast';
 import StatusBadge, { type StatusTone } from './status-badge';
 
 import type { Session } from '@supabase/supabase-js';
-import { Menu, Modal } from '@mantine/core';
+import { Menu } from '@mantine/core';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -20,12 +20,16 @@ import LavenderHome from './lavender-home';
 import TaskDayAgenda from './task-day-agenda';
 import { CoupleHub, MoreHub, WorkMovementsHub } from './lavender-hubs';
 import Appearance from './appearance';
-import { LavenderBrand, LavenderIcon, LavenderTabBar, type MainTab } from './lavender-ui';
+import { LavenderBrand, type MainTab } from './lavender-ui';
+import { WorkspaceHeader, WorkspaceDock } from './workspace-navigation';
+import { mainDestination, navigation, type WorkspaceTab } from './workspace-routes';
+import { BottomSheet } from './design/bottom-sheet';
+import { GlassButton } from './design/components';
+import styles from './design/navigation.module.css';
 import GoogleCalendar from './google-calendar';
 import { GoogleCalendarAuthProvider } from './google-calendar-auth';
 import { defaultAvatar, type AvatarAppearance, type MemberAvatar } from './avatar';
 import InvitationActions from './invitation-actions';
-import MissYou from './miss-you';
 import SharedGoals, { overallGoalPercent, type SharedGoal } from './shared-goals';
 import { connect } from '../lib/supabase';
 import { readPages } from '../lib/supabase-pages';
@@ -49,28 +53,6 @@ type Space = { id: string; owner_id: string; state: 'waiting' | 'paired' | 'sepa
 type TaskPriority = 'high' | 'medium' | 'low';
 type TaskStatus = 'pending' | 'in_progress' | 'done';
 type TaskView = 'backlog' | 'today' | 'tomorrow' | 'date' | 'history' | 'calendar';
-type WorkspaceTab = MainTab | 'movementHistory' | 'home' | 'story' | 'avatar' | 'decor' | 'tasks' | 'taskNew' | 'calendar'
-  | 'goals' | 'chat' | 'expenses' | 'courier' | 'courierAgenda' | 'cycle' | 'lists' | 'wishes' | 'shopping' | 'planner' | 'financePlanning' | 'incomeTarget' | 'debtsFunds' | 'reminders' | 'account' | 'appearance';
-const navigationGroups: { label: string; items: { tab: WorkspaceTab; label: string }[] }[] = [
-  { label: 'Tu día', items: [
-    { tab: 'overview', label: 'Inicio' }, { tab: 'movements', label: 'Movimientos' }, { tab: 'movementHistory', label: 'Historial de movimientos' }, { tab: 'couple', label: 'Pareja' }, { tab: 'more', label: 'Más' }, { tab: 'tasks', label: 'Tareas' },
-    { tab: 'taskNew', label: 'Agendar' }, { tab: 'planner', label: 'Mi planificador' }, { tab: 'calendar', label: 'Google Calendar' },
-    { tab: 'reminders', label: 'Recordatorios' },
-    { tab: 'cycle', label: 'Calendario del ciclo' },
-  ] },
-  { label: 'Su espacio', items: [
-    { tab: 'home', label: 'Casa' }, { tab: 'story', label: 'Su historia' },
-    { tab: 'avatar', label: 'Mi avatar' }, { tab: 'decor', label: 'Decoración' },
-    { tab: 'goals', label: 'Metas' }, { tab: 'chat', label: 'Chat' },
-    { tab: 'lists', label: 'Antojos' }, { tab: 'wishes', label: 'Wishlist' }, { tab: 'shopping', label: 'Compras' },
-  ] },
-  { label: 'Dinero y cuenta', items: [
-    { tab: 'expenses', label: 'Gastos' }, { tab: 'financePlanning', label: 'Mis finanzas' }, { tab: 'incomeTarget', label: 'Cuánto necesito generar' }, { tab: 'debtsFunds', label: 'Deudas y fondos' },
-    { tab: 'courier', label: 'Reparto' }, { tab: 'courierAgenda', label: 'Calendario de reparto' },
-    { tab: 'account', label: 'Mi cuenta' }, { tab: 'appearance', label: 'Apariencia' },
-  ] },
-];
-const navigation = navigationGroups.flatMap((group) => group.items);
 type Task = {
   id: string; space_id: string | null; title: string; completed: boolean;
   status: TaskStatus; priority: TaskPriority; due_on: string | null; due_time: string | null; end_time: string | null;
@@ -203,13 +185,7 @@ export default function SpaceApp() {
   return (
     <div className="shell">
       <a href="#contenido" className="skip-link">Ir al contenido</a>
-      <header className="topbar">
-        <div className="brand"><LavenderBrand /></div>
-        {session && client && <button className="secondary" onClick={async () => {
-          const { error } = await client.auth.signOut();
-          if (error) setMessage('No se pudo cerrar la sesión. Inténtalo de nuevo.');
-        }}>Cerrar sesión</button>}
-      </header>
+      {(!session || recoveringPassword) && <header className="topbar"><LavenderBrand /></header>}
       <main id="contenido" tabIndex={-1}>
         {message && <AppToast message={message} setMessage={setMessage} />}
         {!client ? (
@@ -229,7 +205,10 @@ export default function SpaceApp() {
           </section>
         ) : session ? (
           <GoogleCalendarAuthProvider key={session.user.id}>
-            <Workspace key={session.user.id} client={client} userId={session.user.id} email={session.user.email ?? ''} />
+            <Workspace key={session.user.id} client={client} userId={session.user.id} email={session.user.email ?? ''} onSignOut={async () => {
+              const { error } = await client.auth.signOut();
+              if (error) setMessage('No se pudo cerrar la sesión. Inténtalo de nuevo.');
+            }} />
           </GoogleCalendarAuthProvider>
         ) : forgotPassword ? (
           <section className="panel welcome">
@@ -294,7 +273,7 @@ export default function SpaceApp() {
   );
 }
 
-function Workspace({ client, userId, email }: { client: Client; userId: string; email: string }) {
+function Workspace({ client, userId, email, onSignOut }: { client: Client; userId: string; email: string; onSignOut: () => Promise<void> }) {
   const [memberAvatar, setMemberAvatar] = useState<MemberAvatar>(defaultAvatar);
   const [avatarReadError, setAvatarReadError] = useState(false);
   const [onboarding, setOnboarding] = useState<CoupleOnboardingData | null>(null);
@@ -313,7 +292,6 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   const [quickMovementChoice, setQuickMovementChoice] = useState<{ action: 'expense' | 'income'; loading: boolean;
     suggestedShiftId: string; workEnabled: boolean; shiftCheckError: boolean } | null>(null);
   const [workQuickContext, setWorkQuickContext] = useState<{ action: 'expense' | 'income'; shiftId: string; forceDailyEarning: boolean } | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [readError, setReadError] = useState(false);
@@ -332,21 +310,29 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [editingTaskPriority, setEditingTaskPriority] = useState<TaskPriority>('medium');
   const generation = useRef(0);
+  const movementRequest = useRef(0);
+
+  function closeMovementChoice() {
+    movementRequest.current += 1;
+    setQuickMovementChoice(null);
+  }
 
   useEffect(() => {
     const restoreScreen = () => {
-      const requested = new URLSearchParams(window.location.search).get('view');
+      const params = new URLSearchParams(window.location.search);
+      const requested = params.get('view');
       const restored = navigation.find((item) => item.tab === requested)?.tab ?? 'overview';
-      const scope = new URLSearchParams(window.location.search).get('scope');
-      const origin = new URLSearchParams(window.location.search).get('from');
+      const scope = params.get('scope');
+      const origin = params.get('from');
       setTab(restored);
-      setMainTab(origin === 'couple' ? 'couple' : restored === 'movementHistory' ? 'movements' : restored === 'overview' || restored === 'movements' || restored === 'couple' || restored === 'more' ? restored
-        : ['home', 'story', 'avatar', 'decor', 'goals', 'chat', 'lists', 'wishes'].includes(restored) ? 'couple'
-          : restored === 'expenses' || restored === 'courier' ? 'movements' : 'more');
+      setMainTab(mainDestination(restored, origin));
+      setSelectedTaskId(null);
+      setWorkQuickContext(null);
+      movementRequest.current += 1;
+      setQuickMovementChoice(null);
       setMovementScope(scope === 'shared' || scope === 'work' ? scope : 'personal');
       setTaskScopeFilter(scope === 'shared' ? 'shared' : 'all');
       setQuickAction(null);
-      setMenuOpen(false);
     };
     restoreScreen();
     window.addEventListener('popstate', restoreScreen);
@@ -550,29 +536,38 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
     if (destination === 'tasks') setTaskScopeFilter(scope === 'shared' ? 'shared' : 'all');
     if (destination === 'movements' || destination === 'movementHistory') setMovementScope(scope === 'shared' || scope === 'work' ? scope : 'personal');
     if (destination === 'courier' && scope === 'work') setMovementScope('work');
-    if (destination === 'overview' || destination === 'movements' || destination === 'couple' || destination === 'more') setMainTab(destination);
+    const origin = scope === 'shared' && mainTab === 'couple' ? 'couple'
+      : mainTab === 'planner' && (destination === 'tasks' || destination === 'taskNew' || destination === 'courierAgenda') ? 'planner'
+      : destination === 'courier' && scope === 'work' && mainTab === 'movements' ? 'movements'
+      : destination === 'shopping' && mainTab === 'couple' ? 'couple' : null;
+    const parent = mainDestination(destination, origin);
+    setMainTab(parent);
+    if (destination !== 'courier' || !action) setWorkQuickContext(null);
     setQuickAction(action);
     const url = new URL(window.location.href);
     if (destination === 'overview') url.searchParams.delete('view');
     else url.searchParams.set('view', destination);
     if (scope) url.searchParams.set('scope', scope);
     else url.searchParams.delete('scope');
-    if (scope === 'shared' && (destination === 'tasks' || destination === 'movements') && mainTab === 'couple') url.searchParams.set('from', 'couple');
+    if (origin && parent === origin) url.searchParams.set('from', origin);
     else url.searchParams.delete('from');
     const next = `${url.pathname}${url.search}${url.hash}`;
-    if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+    if (window.history.state?.osSheet) window.history.replaceState(null, '', next);
+    else if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       window.history.pushState(null, '', next);
     }
-    setTab(destination); setMenuOpen(false);
+    setTab(destination);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
   async function openQuickAction(action: DashboardQuickAction) {
     if (action === 'expense' || action === 'income') {
+      const request = ++movementRequest.current;
       setQuickMovementChoice({ action, loading: true, suggestedShiftId: '', workEnabled: false, shiftCheckError: false });
       const [accountResult, shiftResult] = await Promise.all([
         client.from('courier_accounts').select('enabled').eq('user_id', userId).maybeSingle(),
         client.from('courier_shifts').select('id').in('status', ['active', 'paused']).order('started_at', { ascending: false }).limit(1).maybeSingle(),
       ]);
+      if (request !== movementRequest.current) return;
       const workEnabled = accountResult.data?.enabled === true;
       setQuickMovementChoice({ action, loading: false,
         suggestedShiftId: workEnabled && !shiftResult.error ? shiftResult.data?.id ?? '' : '', workEnabled,
@@ -592,7 +587,7 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   function chooseQuickMovement(scope: 'personal' | 'shared' | 'work') {
     if (!quickMovementChoice) return;
     const { action, suggestedShiftId } = quickMovementChoice;
-    setQuickMovementChoice(null);
+    closeMovementChoice();
     if (scope === 'work') {
       setWorkQuickContext({ action, shiftId: suggestedShiftId, forceDailyEarning: action === 'income' && !suggestedShiftId });
       navigate('courier', action, 'work');
@@ -603,54 +598,34 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
   }
   function openHubDestination(destination: string) {
     if (destination === 'taskAgenda') { setTaskView('calendar'); setSelectedDate(limaDate(new Date())); navigate('tasks'); return; }
-    if (destination === 'coupleTasks') { setMainTab('couple'); setTaskScope('home'); setTaskView('backlog'); navigate('tasks', null, 'shared'); return; }
-    if (destination === 'coupleMovements') { navigate('movements', null, 'shared'); setMainTab('couple'); return; }
+    if (destination === 'coupleTasks') { setTaskScope('home'); setTaskView('backlog'); navigate('tasks', null, 'shared'); return; }
+    if (destination === 'coupleMovements') { navigate('movementHistory', null, 'shared'); return; }
     navigate(destination as WorkspaceTab);
   }
   function chooseMovementScope(scope: 'personal' | 'shared' | 'work') {
-    setMovementScope(scope);
-    setQuickAction(null);
-    setMainTab('movements');
-    const url = new URL(window.location.href);
-    url.searchParams.set('view', tab === 'movementHistory' ? 'movementHistory' : 'movements');
-    if (scope === 'personal') url.searchParams.delete('scope'); else url.searchParams.set('scope', scope);
-    url.searchParams.delete('from');
-    window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    navigate(tab === 'movementHistory' ? 'movementHistory' : 'movements', null, scope);
   }
   return (
     <>
-      <div className="workspace-navigation lav-workspace-header">
-        {tab !== mainTab && <button type="button" className="secondary lav-back" onClick={() =>
-          tab === 'courier' && mainTab === 'movements' ? navigate('movements', null, 'work') : navigate(mainTab)}><LavenderIcon name="back" size={18} /> Volver</button>}
-        <button type="button" className="secondary menu-toggle" aria-expanded={menuOpen} aria-controls="workspace-menu"
-          onClick={() => setMenuOpen(!menuOpen)}><span aria-hidden="true">☰</span> Menú <span className="current-view">· {navigation.find((item) => item.tab === tab)?.label}</span></button>
-        {space?.state === 'paired' && <MissYou client={client} spaceId={space.id} userId={userId} onOpen={() => setMenuOpen(false)} />}
-        <nav id="workspace-menu" aria-label="Secciones" className="workspace-menu" hidden={!menuOpen}>
-          {navigationGroups.map((group) => <div key={group.label} className="workspace-menu-group">
-            <strong>{group.label}</strong><div>{group.items.map((item) => <button key={item.tab} type="button" className="secondary"
-              aria-current={tab === item.tab ? 'page' : undefined} onClick={() => navigate(item.tab)}>{item.label}</button>)}</div>
-          </div>)}
-        </nav>
-      </div>
+      <WorkspaceHeader tab={tab} mainTab={mainTab} client={client} userId={userId}
+        pairedSpaceId={space?.state === 'paired' ? space.id : null} onSignOut={onSignOut} navigate={navigate} />
       {message && <AppToast message={message} setMessage={setMessage} />}
-      {quickMovementChoice && <Modal opened onClose={() => setQuickMovementChoice(null)} title="Registrar movimiento" centered returnFocus trapFocus>
-        <section aria-labelledby="movement-choice-title">
+      {quickMovementChoice && <BottomSheet onClose={closeMovementChoice} title="Registrar movimiento">
+        <section className={styles.choice} aria-labelledby="movement-choice-title">
           <h2 id="movement-choice-title">¿Dónde quieres registrar {quickMovementChoice.action === 'income' ? 'el ingreso' : 'el gasto'}?</h2>
           <p>{quickMovementChoice.loading ? 'Revisando si tienes una jornada abierta…' : quickMovementChoice.shiftCheckError
             ? 'No pudimos comprobar tu jornada. Si eliges Reparto, revisa el vínculo antes de guardar.' : quickMovementChoice.suggestedShiftId
             ? 'Hay una jornada real abierta. Puedes asociar este movimiento a ella.'
             : 'Elige dónde guardar este movimiento. Los importes de cada espacio se mantienen separados.'}</p>
           {quickMovementChoice.loading ? <LoadingState /> : <div className="movement-choice-options">
-            <button type="button" className="secondary" onClick={() => chooseQuickMovement('personal')}>Personal</button>
-            {canEditHome && <button type="button" className="secondary" onClick={() => chooseQuickMovement('shared')}>Pareja</button>}
-            {quickMovementChoice.workEnabled && <button type="button" onClick={() => chooseQuickMovement('work')}>
+            <GlassButton variant="secondary" onClick={() => chooseQuickMovement('personal')}>Personal</GlassButton>
+            {canEditHome && <GlassButton variant="secondary" onClick={() => chooseQuickMovement('shared')}>Pareja</GlassButton>}
+            {quickMovementChoice.workEnabled && <GlassButton onClick={() => chooseQuickMovement('work')}>
               {quickMovementChoice.suggestedShiftId ? 'Reparto · jornada actual' : 'Reparto · sin jornada'}
-            </button>}
+            </GlassButton>}
           </div>}
-          <button type="button" className="text-button" disabled={quickMovementChoice.loading}
-            onClick={() => setQuickMovementChoice(null)}>Cancelar</button>
         </section>
-      </Modal>}
+      </BottomSheet>}
       {readError && <LoadError busy={retrying} onRetry={() => { setRetrying(true); void refresh().catch(() => setReadError(true)).finally(() => setRetrying(false)); }} />}
       {avatarReadError && <p role="status" className="notice">No se pudo cargar la personalización del avatar. Puedes reintentar al volver a abrir esta pantalla.</p>}
       <Reminders key={quickAction === 'reminder' ? 'quick-new' : 'normal'} client={client} userId={userId}
@@ -711,12 +686,6 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
           <h1>{tab === 'avatar' ? 'Mi avatar' : tab === 'decor' ? 'Decoración' : hasHome ? 'Nuestra casa' : 'Crea su espacio'}</h1>
           {hasHome ? (
             <>
-              <nav className="section-tabs" aria-label="Espacios de la casa">
-                {([{ tab: 'home', label: 'Casa' }, { tab: 'decor', label: 'Decoración' },
-                  { tab: 'avatar', label: 'Mi avatar' }, { tab: 'story', label: 'Su historia' }] as const).map((item) =>
-                  <button key={item.tab} type="button" className="secondary" aria-current={tab === item.tab ? 'page' : undefined}
-                    onClick={() => navigate(item.tab)}>{item.label}</button>)}
-              </nav>
               {tab === 'home' && <div className="house-progress">
                 <p role="status">{completed} de {homeTasks.length} tareas de la casa completadas</p>
                 {homeTasks.length > 0 && <progress aria-label="Progreso de tareas de la casa" value={completed} max={homeTasks.length} data-tone={completed === homeTasks.length ? 'done' : completed > 0 ? 'progress' : 'pending'} />}
@@ -1023,13 +992,8 @@ function Workspace({ client, userId, email }: { client: Client; userId: string; 
         </nav>
         <GoogleCalendar userId={userId} tasks={tasks} dataReady={loaded && !readError} active={tab === 'calendar'} />
       </section>
-      {<div className="lav-bottom-dock">
-        {(tab === 'overview' || tab === 'movements') && <div className="lav-quick-actions">
-          <button type="button" onClick={() => openQuickAction('expense')}>− Gasto</button>
-          <button type="button" onClick={() => openQuickAction('income')}>+ Ingreso</button>
-        </div>}
-        <LavenderTabBar active={mainTab} onNavigate={(destination) => navigate(destination)} />
-      </div>}
+      <WorkspaceDock tab={tab} mainTab={mainTab} navigate={navigate}
+        onQuickAction={openQuickAction} />
     </>
   );
 }

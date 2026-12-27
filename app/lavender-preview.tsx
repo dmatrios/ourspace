@@ -5,7 +5,9 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { CoupleHub, MoreHub, WorkMovementsHub } from './lavender-hubs';
 import Appearance from './appearance';
 import { LavenderHomeView, type HomeSummary } from './lavender-home';
-import { LavenderBrand, LavenderMonthPicker, LavenderTabBar, type MainTab } from './lavender-ui';
+import { LavenderBrand, LavenderIcon, isHouseTab, LavenderMonthPicker, LavenderTabBar, type MainTab } from './lavender-ui';
+import styles from './design/navigation.module.css';
+import { GlassButton } from './design/components';
 import { moneyFromCents } from './lavender-money';
 
 const RoomScenePreview = lazy(() => import('./room').then((module) => ({ default: module.RoomScenePreview })));
@@ -26,7 +28,7 @@ export default function LavenderPreview() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const requested = new URLSearchParams(window.location.search).get('tab');
-      if (requested === 'couple' || requested === 'movements' || requested === 'more') setTab(requested);
+      if (requested === 'couple' || requested === 'movements' || requested === 'more' || requested === 'courier' || requested === 'planner') setTab(requested);
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
@@ -42,7 +44,10 @@ export default function LavenderPreview() {
     setDetail(next);
   }
   return <div className="shell lav-preview-shell"><a href="#contenido" className="skip-link">Ir al contenido</a>
-    <header className="topbar"><LavenderBrand /><Link className="lav-preview-enter" href="/">Entrar</Link></header>
+    <header className={styles.header}><LavenderBrand /><div className={styles.actions}>
+      <Link className="lav-preview-enter" href="/">Entrar</Link>
+      <GlassButton variant="icon" aria-label="Perfil y opciones" onClick={() => selectTab('more')}><LavenderIcon name="profile" /></GlassButton>
+    </div></header>
     <main id="contenido"><p className="lav-preview-badge">Vista previa · datos de ejemplo</p>
       {detail ? <section className="lav-preview-detail"><button type="button" onClick={() => setDetail('')}>← Volver</button>
         {detail === 'house-preview' ? <><h1>Nuestra casa</h1>
@@ -73,9 +78,16 @@ export default function LavenderPreview() {
                       <strong className="lav-expense-amount">{item.amount}</strong></div><div className="expense-actions"><button type="button" onClick={() => setDetail('Editar movimiento')}>Editar</button></div></li>)}</ul>
                     : <p className="lav-empty">No hay movimientos en este mes.</p>}
                 </section>}</div>
-            : <MoreHub onNavigate={openDetail} />}
+            : tab === 'more' ? <MoreHub onNavigate={openDetail} />
+              : <section className="lav-preview-detail">
+                <h1>{tab === 'courier' ? 'Reparto' : 'Agenda'}</h1>
+                <Link href={`/?view=${tab}`}>Entrar a OurSpace</Link>
+              </section>}
+      {(tab === 'overview' || tab === 'movements') && !detail && <div className={styles.quick}>
+        <GlassButton variant="secondary" onClick={() => setDetail('Registrar gasto')}>− Gasto</GlassButton>
+        <GlassButton onClick={() => setDetail('Registrar ingreso')}>+ Ingreso</GlassButton>
+      </div>}
     </main>
-    <div className="lav-bottom-dock">{(tab === 'overview' || tab === 'movements') && <div className="lav-quick-actions"><button type="button" onClick={() => setDetail('Registrar gasto')}>− Gasto</button><button type="button" onClick={() => setDetail('Registrar ingreso')}>+ Ingreso</button></div>}
-      <LavenderTabBar active={tab} onNavigate={selectTab} /></div>
+    <LavenderTabBar active={tab} onNavigate={destination => { if (!isHouseTab(destination)) selectTab(destination); }} />
   </div>;
 }

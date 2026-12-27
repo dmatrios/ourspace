@@ -5,6 +5,8 @@ import { confirmAction } from './confirm-action';
 import { AppCheckbox, AppDateInput, AppDateTimeInput, AppInput, AppLabel, AppSelect } from './ui-fields';
 
 import AppToast from './app-toast';
+import { CategoryRemoval, ExpenseEditor, FuelEditor, ReceiptEditor } from './courier-finance-editors';
+import { dateTime, methods, limaDateTime, shiftAt, type Shift, type Category, type Receipt, type Expense, type Fuel } from './courier-finance-model';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
@@ -13,23 +15,11 @@ import { allRows } from '../lib/supabase-pages';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
 type Platform = { id: string; name: string; active: boolean };
-type Shift = { id: string; platform_id: string; started_at: string; ended_at: string | null; status: string };
-type Category = { id: string; name: string; kind: 'operational' | 'personal'; active: boolean };
 type Earning = { id: string; platform_id: string; shift_id: string | null; earned_on: string; mode: 'daily' | 'shift';
   reported_amount: string; tips: string; bonuses: string; tips_included: boolean; bonuses_included: boolean; orders: number; notes: string; revision: number };
-type Receipt = { id: string; platform_id: string; shift_id: string | null; amount: string; payment_method: string;
-  cash_received: string | null; description: string; occurred_at: string; entered_by: string | null };
-type Expense = { id: string; category_id: string; shift_id: string | null; amount: string; description: string;
-  occurred_at: string; payment_method: string | null; cash_paid: string | null; ruc: string | null; notes: string;
-  recurring_id: string | null; due_date: string | null; entered_by: string | null; paid_with_ruc: boolean };
-type Fuel = { id: string; shift_id: string | null; amount: string; liters: string | null; odometer_km: string | null;
-  full_tank: boolean; occurred_at: string; payment_method: string | null; cash_paid: string | null; notes: string };
 type Recurring = { id: string; category_id: string; description: string; amount: string; cadence: 'weekly' | 'monthly'; anchor_date: string; active: boolean };
 type History = { id: number; earning_id: string; before_value: Earning; after_value: Earning; changed_at: string };
 const currency = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' });
-const dateTime = new Intl.DateTimeFormat('es-PE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Lima' });
-const methods = [{ value: 'cash', label: 'Efectivo' }, { value: 'yape', label: 'Yape' },
-  { value: 'plin', label: 'Plin' }, { value: 'card', label: 'Tarjeta' }];
 const asMoney = (value: string | number | null) => currency.format(Number(value ?? 0));
 const cents = (value: string | number) => { const [whole, fraction = ''] = String(value).split('.');
   return Number(whole) * 100 + Number(fraction.padEnd(2, '0').slice(0, 2)); };
@@ -41,14 +31,10 @@ const moneyInput = (value: FormDataEntryValue | null, optional = false) => {
 };
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const paidDate = (value: string) => new Date(`${value}T12:00:00-05:00`).toISOString();
-const limaDateTime = (value: Date) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit',
-  day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(value).replace(' ', 'T').slice(0, 16);
 const fromLimaDateTime = (value: string) => {
   const date = new Date(`${value}:00-05:00`);
   return Number.isFinite(date.getTime()) ? date.toISOString() : '';
 };
-const shiftAt = (shift: Shift, occurredAt: string) => new Date(occurredAt).getTime() >= new Date(shift.started_at).getTime()
-  && new Date(occurredAt).getTime() <= new Date(shift.ended_at ?? new Date()).getTime();
 
 function nextDue(rule: Recurring, payments: Expense[]) {
   let date = new Date(`${rule.anchor_date}T12:00:00Z`);
@@ -63,83 +49,6 @@ function nextDue(rule: Recurring, payments: Expense[]) {
     }
   }
   return date.toISOString().slice(0, 10);
-}
-
-function ExpenseEditor({ item, categories, ruc, busy, onSave }: {
-  item: Expense; categories: Category[]; ruc: string | null; busy: boolean;
-  onSave: (values: FormData, categoryId: string, paymentMethod: string) => void;
-}) {
-  const [categoryId, setCategoryId] = useState(item.category_id);
-  const [paymentMethod, setPaymentMethod] = useState(item.payment_method ?? 'cash');
-  return <details><summary>Editar gasto</summary>
-    <form className="courier-form" onSubmit={(event) => { event.preventDefault(); onSave(new FormData(event.currentTarget), categoryId, paymentMethod); }}>
-      <AppLabel>Descripción<AppInput name="description" defaultValue={item.description} maxLength={200} required /></AppLabel>
-      <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={item.amount} required /></AppLabel>
-      <AppLabel>Fecha<AppDateInput name="occurred_on" defaultValue={item.occurred_at.slice(0, 10)} required /></AppLabel>
-      <AppSelect label="Categoría" name="category" value={categoryId} options={categories.map((cat) => ({ value: cat.id, label: cat.name }))}
-        onValueChange={setCategoryId} />
-      <AppSelect label="Método" name="method" value={paymentMethod} options={methods} onValueChange={setPaymentMethod} />
-      {paymentMethod === 'cash' && <AppLabel>Efectivo entregado<AppInput name="cash_paid" type="number" min="0" step="0.01" defaultValue={item.cash_paid ?? ''} /></AppLabel>}
-      <AppLabel className="courier-check"><AppCheckbox name="paid_with_ruc" defaultChecked={item.paid_with_ruc}
-        disabled={!ruc && !item.paid_with_ruc} /> Se pagó con mi RUC {ruc ? `(${ruc})` : '· configúralo en Ajustes'}</AppLabel>
-      <AppLabel>Nota<AppInput name="notes" defaultValue={item.notes} maxLength={500} /></AppLabel>
-      <button disabled={busy}>Guardar edición</button>
-    </form>
-  </details>;
-}
-
-function ReceiptEditor({ item, shifts, busy, onSave }: {
-  item: Receipt; shifts: Shift[]; busy: boolean;
-  onSave: (values: FormData, method: string, shiftId: string) => void;
-}) {
-  const [method, setMethod] = useState(item.payment_method);
-  const [shiftId, setShiftId] = useState(item.shift_id ?? '');
-  return <details><summary>Editar cobro</summary>
-    <form className="courier-form" onSubmit={(event) => { event.preventDefault(); onSave(new FormData(event.currentTarget), method, shiftId); }}>
-      <AppLabel>Importe<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={item.amount} required /></AppLabel>
-      <AppSelect label="Método" name="method" value={method} options={methods} onValueChange={setMethod} />
-      <AppSelect label="Jornada" name="shift" value={shiftId} options={[{ value: '', label: 'Sin jornada' },
-        ...shifts.filter((shift) => shift.platform_id === item.platform_id && shiftAt(shift, item.occurred_at))
-          .map((shift) => ({ value: shift.id, label: dateTime.format(new Date(shift.started_at)) }))]}
-        onValueChange={setShiftId} />
-      <AppLabel>Fecha y hora<AppDateTimeInput name="occurred_at" defaultValue={limaDateTime(new Date(item.occurred_at))} required /></AppLabel>
-      {method === 'cash' && <AppLabel>Efectivo recibido<AppInput name="cash_received" type="number" min="0" step="0.01" defaultValue={item.cash_received ?? ''} /></AppLabel>}
-      <AppLabel>Detalle<AppInput name="description" maxLength={200} defaultValue={item.description} /></AppLabel>
-      <button disabled={busy}>Guardar edición</button>
-    </form>
-  </details>;
-}
-
-function FuelEditor({ item, busy, onSave }: { item: Fuel; busy: boolean; onSave: (values: FormData, method: string) => void }) {
-  const [method, setMethod] = useState(item.payment_method ?? 'cash');
-  return <details><summary>Editar recarga</summary>
-    <form className="courier-form" onSubmit={(event) => { event.preventDefault(); onSave(new FormData(event.currentTarget), method); }}>
-      <AppLabel>Importe<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={item.amount} required /></AppLabel>
-      <AppLabel>Litros<AppInput name="liters" type="number" min="0.001" step="0.001" defaultValue={item.liters ?? ''} /></AppLabel>
-      <AppLabel>Odómetro<AppInput name="odometer_km" type="number" min="0" step="0.1" defaultValue={item.odometer_km ?? ''} /></AppLabel>
-      <AppSelect label="Método" name="method" value={method} options={methods} onValueChange={setMethod} />
-      {method === 'cash' && <AppLabel>Efectivo entregado<AppInput name="cash_paid" type="number" min="0" step="0.01" defaultValue={item.cash_paid ?? ''} /></AppLabel>}
-      <AppLabel className="courier-check"><AppCheckbox name="full_tank" defaultChecked={item.full_tank} /> Tanque lleno</AppLabel>
-      <AppLabel>Notas<AppInput name="notes" defaultValue={item.notes} maxLength={500} /></AppLabel>
-      <button disabled={busy}>Guardar edición</button>
-    </form>
-  </details>;
-}
-
-function CategoryRemoval({ item, categories, busy, onRemove }: {
-  item: Category; categories: Category[]; busy: boolean; onRemove: (replacement: string | null) => void;
-}) {
-  const [replacement, setReplacement] = useState('');
-  const alternatives = categories.filter((candidate) => candidate.id !== item.id && candidate.kind === item.kind);
-  return <details><summary>Eliminar categoría</summary>
-    <p>Si ya tiene gastos o reglas, elige otra categoría del mismo tipo para conservarlos.</p>
-    <AppSelect label="Reasignar registros a" name={`category-replace-${item.id}`} value={replacement}
-      options={[{ value: '', label: 'No reasignar' }, ...alternatives.map((candidate) => ({ value: candidate.id, label: candidate.name }))]}
-      onValueChange={setReplacement} />
-    <button type="button" className="danger" disabled={busy} onClick={async () => {
-      if (await confirmAction(`¿Eliminar la categoría ${item.name}?`)) onRemove(replacement || null);
-    }}>Eliminar categoría</button>
-  </details>;
 }
 
 export default function CourierFinance({ client, userId, platforms, shifts, earningMode, ruc, initialSection = 'earnings', initialShiftId = '', forceDailyEarning = false, onSaved }: {

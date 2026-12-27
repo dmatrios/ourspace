@@ -1,6 +1,6 @@
 'use client';
 
-import { MantineProvider, createTheme } from '@mantine/core';
+import { MantineProvider, createTheme, localStorageColorSchemeManager } from '@mantine/core';
 import { DatesProvider } from '@mantine/dates';
 import { createContext, useContext, useEffect, useState } from 'react';
 import 'dayjs/locale/es';
@@ -36,13 +36,14 @@ const AppThemeContext = createContext<{
 
 export function useAppTheme() { return useContext(AppThemeContext); }
 
+const colorSchemeManager = localStorageColorSchemeManager({ key: 'ourspace-color-scheme' });
 const theme = createTheme({
-  fontFamily: 'system-ui, sans-serif',
+  fontFamily: 'var(--os-font)',
   primaryColor: 'ourspace',
   colors: {
     ourspace: ['#f2f5ee', '#e7e8c8', '#cbd8c7', '#a8bea9', '#84a48d', '#628572', '#426455', '#335347', '#294238', '#1d3029'],
   },
-  defaultRadius: 0,
+  defaultRadius: 'md',
 });
 
 export default function UiProvider({ children }: { children: React.ReactNode }) {
@@ -92,6 +93,6 @@ export default function UiProvider({ children }: { children: React.ReactNode }) 
   };
   return <AppThemeContext.Provider value={{ theme: appTheme, setTheme: changeTheme,
     customPalette, setCustomPalette: changeCustomPalette }}>
-    <MantineProvider theme={theme} defaultColorScheme="light"><DatesProvider settings={{ locale: 'es', firstDayOfWeek: 1 }}><ConfirmProvider>{children}</ConfirmProvider></DatesProvider></MantineProvider>
+    <MantineProvider theme={theme} colorSchemeManager={colorSchemeManager} defaultColorScheme="light"><DatesProvider settings={{ locale: 'es', firstDayOfWeek: 1 }}><ConfirmProvider>{children}</ConfirmProvider></DatesProvider></MantineProvider>
   </AppThemeContext.Provider>;
 }
