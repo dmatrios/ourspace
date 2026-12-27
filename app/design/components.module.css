@@ -12,6 +12,20 @@
 }
 .empty { justify-items: center; text-align: center; }
 .empty p { color: var(--os-muted); }
+.skeleton > div { display: grid; gap: .65rem; }
+.skeleton > div > div { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.skeleton :global(.mantine-Skeleton-root)::before { background: var(--os-accent-pale); }
+.skeleton :global(.mantine-Skeleton-root)::after { background: var(--os-accent-soft); }
+@media (prefers-reduced-motion: no-preference) {
+  button.button:not(:disabled) { transition: transform 140ms ease-out, color 140ms, background-color 140ms; }
+  button.button:not(:disabled):active { transform: scale(.97); }
+  .progress::-webkit-progress-value { transition: width 180ms ease-out; }
+  .progress::-moz-progress-bar { transition: width 180ms ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton :global(.mantine-Skeleton-root)::after { animation: none; }
+  .selector .indicator { transition: none; }
+}
 .row {
   display: flex;
   align-items: center;

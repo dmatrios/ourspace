@@ -22,6 +22,7 @@ export function WorkspaceHeader({ tab, mainTab, navigate, client, userId, paired
     onSignOut: () => Promise<void>;
   }) {
   const root = mainTab === 'movements' ? 'movementHistory' : mainTab;
+  if (tab === 'movementHistory' || tab === 'movements' || tab === 'expenses') return null;
   const showBack = tab !== root || tab === 'more';
   function goBack() {
     if (tab === 'courier' && mainTab === 'movements') navigate('movementHistory', null, 'work');
@@ -50,14 +51,7 @@ export function WorkspaceHeader({ tab, mainTab, navigate, client, userId, paired
   </header>;
 }
 
-export function WorkspaceDock({ tab, mainTab, navigate, onQuickAction }:
-  Navigation & { onQuickAction: (action: 'expense' | 'income') => void }) {
-  return <>
-    {tab === 'movements' && <div className={styles.quick}>
-      <GlassButton variant="secondary" onClick={() => onQuickAction('expense')}>− Gasto</GlassButton>
-      <GlassButton onClick={() => onQuickAction('income')}>+ Ingreso</GlassButton>
-    </div>}
-    <LavenderTabBar active={mainTab} house={isHouseTab(tab) ? tab : undefined}
-      onNavigate={destination => navigate(destination === 'movements' ? 'movementHistory' : destination)} />
-  </>;
+export function WorkspaceDock({ tab, mainTab, navigate }: Navigation) {
+  return <LavenderTabBar active={mainTab} house={isHouseTab(tab) ? tab : undefined}
+      onNavigate={destination => navigate(destination === 'movements' ? 'movementHistory' : destination)} />;
 }

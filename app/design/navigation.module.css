@@ -91,15 +91,11 @@
   font-weight: 750;
 }
 .dock button.tab:focus-visible { outline-offset: -3px; }
-.quick {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--os-space-2);
-  margin: var(--os-space-4) auto 0;
-  max-width: 38rem;
+@media (prefers-reduced-motion: no-preference) {
+  .dock button.tab { transition: background-color 160ms, color 160ms; }
+  .dock button.tab svg { transition: transform 160ms ease-out; }
+  .dock button.tab:active svg { transform: scale(.9); }
 }
-.choice { display: grid; gap: var(--os-space-3); }
-.choice p { color: var(--os-muted); }
 .profile {
   min-width: 13rem;
   padding: var(--os-space-2);

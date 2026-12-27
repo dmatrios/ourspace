@@ -11,11 +11,12 @@ import { goalPercent, type SharedGoal } from './shared-goals';
 type Client = NonNullable<ReturnType<typeof connect>>;
 type Result<T> = T | 'error' | null;
 export default function LavenderHome({ client, userId, spaceId, name, today, tasks, goals, busy, scope, onScope,
-  onOpen, onAction, onTask }: {
+  onOpen, onAction, onTask, financeRevision }: {
   client: Client; userId: string; spaceId: string | null; name: string; today: string;
+  financeRevision: number;
   tasks: HomeTask[]; goals: SharedGoal[]; busy: boolean;
   scope: HomeScope; onScope: (scope: HomeScope) => void;
-  onOpen: (target: HomeTarget, shared?: boolean) => void;
+  onOpen: (target: HomeTarget, shared?: boolean, month?: string) => void;
   onAction: (action: Exclude<HomeAction, 'shift'>) => void;
   onTask: (task: HomeTask) => void;
 }) {
@@ -41,7 +42,7 @@ export default function LavenderHome({ client, userId, spaceId, name, today, tas
     const timer = window.setTimeout(update, 0);
     window.addEventListener('focus', update);
     return () => { active = false; window.clearTimeout(timer); window.removeEventListener('focus', update); };
-  }, [client, userId, spaceId, period, scope, revision, key]);
+  }, [client, userId, spaceId, period, scope, revision, key, financeRevision]);
   useEffect(() => {
     let active = true;
     let generation = 0;
@@ -55,7 +56,7 @@ export default function LavenderHome({ client, userId, spaceId, name, today, tas
     const timer = window.setTimeout(update, 0);
     window.addEventListener('focus', update);
     return () => { active = false; window.clearTimeout(timer); window.removeEventListener('focus', update); };
-  }, [client, userId, today, scope, revision]);
+  }, [client, userId, today, scope, revision, financeRevision]);
 
   const goal = goals.filter(g => g.space_id === spaceId && goalPercent(g) < 100)
     .sort((a, b) => (a.due_on ?? '9999').localeCompare(b.due_on ?? '9999') || a.id.localeCompare(b.id))[0];

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import type { connect } from '../lib/supabase';
 import { allRows } from '../lib/supabase-pages';
 import { budgetStatus, cents, nextDay, periodBounds, planDates, plannedTotals, type FinanceBudget, type FinancePlan, type FinanceScope } from '../lib/finance-plan';
+import { recognizedEarnings, earningGross, limaDay } from '../lib/income-target';
 import type { Debt } from '../lib/finance-debt';
 import { AppInput, AppLabel, AppSelect, type AppSelectOption } from './ui-fields';
 import { LavenderMonthPicker } from './lavender-ui';
@@ -33,7 +34,6 @@ const incomeKinds = [{ value: 'income', label: 'Ingreso' }, { value: 'expense', 
 const frequencyOptions = [{ value: 'once', label: 'Una vez' }, { value: 'weekly', label: 'Cada semana' }, { value: 'monthly', label: 'Cada mes' }];
 const cadenceOptions = [{ value: 'month', label: 'Mensual' }, { value: 'week', label: 'Semanal' }, { value: 'day', label: 'Diario' }];
 const todayLima = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-const eventDay = (timestamp: string) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(timestamp));
 const freshPlan = (): PlanForm => ({ kind: 'expense', variability: 'fixed', name: '', category_key: 'home', expected_amount: '', low_amount: '',
   high_amount: '', frequency: 'monthly', starts_on: todayLima(), ends_on: null });
 const freshBudget = (): BudgetForm => ({ category_key: 'food', cadence: 'month', limit_amount: '', alert_percent: 80 });
@@ -41,7 +41,8 @@ function validMoney(value: string, allowZero = true) {
   return /^\d{1,10}(?:\.\d{1,2})?$/.test(value) && (allowZero || Number(value) > 0);
 }
 
-export default function FinancePlanning({ client, userId, spaceId, canShare, onNewMovement, onWorkReports, onIncomeTarget, initialBudgets = false, initialScope = 'personal', newBudget = false }: {
+export default function FinancePlanning({ client, userId, spaceId, canShare, onNewMovement, onWorkReports, onIncomeTarget, initialBudgets = false, initialScope = 'personal', newBudget = false, revision = 0 }: {
+  revision?: number;
   initialBudgets?: boolean; initialScope?: 'personal' | 'shared'; newBudget?: boolean;
   client: Client; userId: string; spaceId: string | null; canShare: boolean;
   onNewMovement: (scope: FinanceScope, kind: 'income' | 'expense') => void;
@@ -86,20 +87,21 @@ export default function FinancePlanning({ client, userId, spaceId, canShare, onN
         if (target === 'shared' && movement.space_id !== spaceId) continue;
         real[target].push({ day: movement.occurred_on, kind: movement.entry_kind, category: movement.category, amount: cents(movement.amount) });
       }
-      const confirmed = new Set(confirmations.map((item) => `${item.platform_id}:${item.earned_on}`));
-      for (const item of confirmations) real.work.push({ day: item.earned_on, kind: 'income', category: 'work-income', amount: cents(item.confirmed_amount) });
-      for (const item of earnings) if (!confirmed.has(`${item.platform_id}:${item.earned_on}`)) real.work.push({
-        day: item.earned_on, kind: 'income', category: 'work-income', amount: cents(item.reported_amount)
-          + (item.tips_included ? 0 : cents(item.tips)) + (item.bonuses_included ? 0 : cents(item.bonuses)),
+      const recognized = recognizedEarnings({ earnings, confirmations });
+      for (const item of recognized.confirmations) real.work.push({
+        day: item.earned_on, kind: 'income', category: 'work-income', amount: cents(item.confirmed_amount),
       });
-      for (const item of workExpenses) real.work.push({ day: eventDay(item.occurred_at), kind: 'expense',
+      for (const item of recognized.earnings) real.work.push({
+        day: item.earned_on, kind: 'income', category: 'work-income', amount: earningGross(item),
+      });
+      for (const item of workExpenses) real.work.push({ day: limaDay(item.occurred_at), kind: 'expense',
         category: `work:${item.category_id}`, amount: cents(item.amount) });
-      for (const item of fuel) real.work.push({ day: eventDay(item.occurred_at), kind: 'expense', category: 'fuel', amount: cents(item.amount) });
+      for (const item of fuel) real.work.push({ day: limaDay(item.occurred_at), kind: 'expense', category: 'fuel', amount: cents(item.amount) });
       setPlans(nextPlans); setBudgets(nextBudgets); setActual(real); setCustomCategories(categories); setWorkCategories(workCats); setDebts(nextDebts);
       setError(false);
     } catch { setError(true); } finally { setLoaded(true); }
   }, [client, spaceId]);
-  useEffect(() => { const timer = window.setTimeout(() => { void refresh(); }, 0); return () => window.clearTimeout(timer); }, [refresh]);
+  useEffect(() => { const timer = window.setTimeout(() => { void refresh(); }, 0); return () => window.clearTimeout(timer); }, [refresh, revision]);
   const categories = useMemo(() => scope === 'work'
     ? [{ value: 'fuel', label: 'Combustible' }, ...workCategories.map((item) => ({ value: `work:${item.id}`, label: item.name }))]
     : [...baseExpenses, ...customCategories.filter((item) => item.active && item.entry_kind === 'expense'

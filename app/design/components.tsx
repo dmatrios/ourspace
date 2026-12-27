@@ -1,12 +1,27 @@
 'use client';
 
-import { SegmentedControl } from '@mantine/core';
+import { SegmentedControl, Skeleton } from '@mantine/core';
+import { useInViewport, useReducedMotion } from '@mantine/hooks';
 import type { ComponentProps, ReactNode } from 'react';
 import styles from './components.module.css';
 import { moneyFromCents } from '../lavender-money';
 
 export function GlassCard({ className = '', ...props }: ComponentProps<'div'>) {
   return <div {...props} className={`${styles.card} ${className}`} />;
+}
+
+export function GlassSkeleton({ label, rows }: { label: string; rows: number[][] }) {
+  const { ref, inViewport } = useInViewport<HTMLDivElement>();
+  const reduced = useReducedMotion();
+  return <GlassCard className={styles.skeleton} role="status" aria-busy="true">
+    <span className="visually-hidden">{label}</span>
+    <div ref={ref} aria-hidden="true">
+      {rows.map(([height, ...widths], index) => <div key={index}>
+        {widths.map((width, column) => <Skeleton key={column} height={height} width={width + '%'}
+          radius="md" animate={inViewport && !reduced} />)}
+      </div>)}
+    </div>
+  </GlassCard>;
 }
 
 export function GlassButton({ variant = 'primary', className = '', type = 'button', ...props }:

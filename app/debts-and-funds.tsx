@@ -25,7 +25,8 @@ const validMoney = (value: string, allowZero = false) => /^\d{1,10}(?:\.\d{1,2})
 const freshDebt = (): DebtForm => ({ creditor: '', concept: '', principal_amount: '', interest_amount: '0', fee_amount: '0',
   installment_amount: '', installment_count: '1', first_due_on: todayLima(), reprogrammed: false });
 
-export default function DebtsAndFunds({ client, userId, spaceId, canShare, onNewExpense }: {
+export default function DebtsAndFunds({ client, userId, spaceId, canShare, onNewExpense, revision = 0 }: {
+  revision?: number;
   client: Client; userId: string; spaceId: string | null; canShare: boolean; onNewExpense: (scope: Scope) => void;
 }) {
   const [scope, setScope] = useState<Scope>('personal');
@@ -62,7 +63,7 @@ export default function DebtsAndFunds({ client, userId, spaceId, canShare, onNew
       setError(false);
     } catch { setError(true); } finally { setLoaded(true); }
   }, [client]);
-  useEffect(() => { const timer = window.setTimeout(() => { void refresh(); }, 0); return () => window.clearTimeout(timer); }, [refresh]);
+  useEffect(() => { const timer = window.setTimeout(() => { void refresh(); }, 0); return () => window.clearTimeout(timer); }, [refresh, revision]);
   const visibleDebts = debts.filter((item) => item.scope === scope && (scope === 'shared' ? item.space_id === spaceId : item.owner_id === userId));
   const visibleFunds = funds.filter((item) => item.scope === scope && (scope === 'shared' ? item.space_id === spaceId : item.owner_id === userId));
   const selectedDebt = visibleDebts.find((item) => item.id === selectedDebtId);

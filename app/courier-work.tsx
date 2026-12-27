@@ -51,9 +51,11 @@ function localDateTime(value: string) {
     day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value)).replace(' ', 'T').slice(0, 16);
 }
 
-export default function CourierWork({ client, userId, paired, onRoleChange, initialSection = 'jornadas', initialFinanceEntry = 'earnings', initialShiftId = '', forceDailyEarning = false }: {
+export default function CourierWork({ client, userId, paired, onRoleChange, initialSection = 'jornadas', initialFinanceEntry = 'earnings', initialShiftId = '', forceDailyEarning = false,
+  embedded = false, initialRecord, onMovementSaved, onMovementBusy }: {
   client: Client; userId: string; paired: boolean; onRoleChange: () => Promise<void>;
-  initialSection?: 'jornadas' | 'agenda' | 'finanzas'; initialFinanceEntry?: 'earnings' | 'expenses'; initialShiftId?: string; forceDailyEarning?: boolean;
+  embedded?: boolean; initialRecord?: string; onMovementSaved?: () => void; onMovementBusy?: (busy: boolean) => void;
+  initialSection?: 'jornadas' | 'agenda' | 'finanzas' | 'reportes'; initialFinanceEntry?: 'earnings' | 'expenses' | 'fuel' | 'receipts'; initialShiftId?: string; forceDailyEarning?: boolean;
 }) {
   const [account, setAccount] = useState<Account | null>(null);
   const [platforms, setPlatforms] = useState<Platform[]>([]);
@@ -356,6 +358,16 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
         </div>
       </div>
     </section>;
+  }
+
+  if (embedded) {
+    if (loadError) return <LoadError onRetry={() => { void refresh().catch(() => setLoadError(true)); }} />;
+    if (!loaded) return <LoadingState label="Cargando Reparto…" />;
+    if (!account?.enabled) return <p>Activa tu cuenta de Reparto para registrar movimientos.</p>;
+    return <CourierFinance client={client} userId={userId} platforms={platforms} shifts={shifts}
+      ruc={account.ruc} initialSection={initialFinanceEntry} initialShiftId={initialShiftId}
+      initialRecord={initialRecord} forceDailyEarning={forceDailyEarning} earningMode={account.earning_mode}
+      onBusy={onMovementBusy} onSaved={async () => { onMovementSaved?.(); }} />;
   }
 
   return <section className="panel courier-panel">

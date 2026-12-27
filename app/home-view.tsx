@@ -1,10 +1,10 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { GlassCard, GlassButton, GlassProgress, GlassSelector } from './design/components';
+import { GlassCard, GlassButton, GlassProgress, GlassSelector, GlassSkeleton } from './design/components';
 import { LavenderIcon, LavenderMonthPicker } from './lavender-ui';
 import { moneyFromCents } from './lavender-money';
-import { LoadError, LoadingState } from './load-state';
+import { LoadError } from './load-state';
 import { BottomSheet } from './design/bottom-sheet';
 import { cents, nextDay } from '../lib/finance-plan';
 import { goalPercent, type SharedGoal } from './shared-goals';
@@ -51,7 +51,7 @@ export function HomeView({ name, today, month, onMonth, scope, onScope, canShare
   name: string; today: string; month: string; onMonth: (value: string) => void;
   scope: HomeScope; onScope: (value: HomeScope) => void; canShare: boolean;
   finance: Result<HomeFinance>; work: Result<HomeWork>; tasks: HomeTask[]; goal?: SharedGoal;
-  onOpen: (destination: HomeTarget, shared?: boolean) => void;
+  onOpen: (destination: HomeTarget, shared?: boolean, month?: string) => void;
   onAction: (action: HomeAction) => void; onTask: (task: HomeTask) => void; onRetry: () => void;
   busy?: boolean; shoppingCard?: ReactNode;
 }) {
@@ -77,7 +77,7 @@ export function HomeView({ name, today, month, onMonth, scope, onScope, canShare
         <p>Vincula tu espacio para consultar los datos de pareja.</p>
         <GlassButton onClick={() => onOpen('home')}>Ir a Casa</GlassButton>
       </GlassCard> : <>
-        {finance === 'error' ? <LoadError onRetry={onRetry} /> : finance === null ? <LoadingState label="Cargando balance…" /> :
+        {finance === 'error' ? <LoadError onRetry={onRetry} /> : finance === null ? <GlassSkeleton label="Cargando balance" rows={[[23, 46, 7], [38, 64], [60, 50, 50]]} /> :
           <GlassCard className={styles.balance}>
             <div className={styles.heading}><h2>Balance del mes</h2>
               <button type="button" aria-label="Información y periodo del balance" onClick={() => setInfo(true)}><LavenderIcon name="info" size={20} /></button>
@@ -101,7 +101,7 @@ export function HomeView({ name, today, month, onMonth, scope, onScope, canShare
           </div>
         </section>
         {showWork && (work === 'error' ? <LoadError onRetry={onRetry}>No se pudo actualizar Reparto.</LoadError> :
-          !work ? <LoadingState label="Cargando Reparto…" /> :
+          !work ? <GlassSkeleton label="Cargando Reparto" rows={[[24, 25, 30], [24, 52, 25], [46, 100]]} /> :
           <GlassCard className={styles.work}>
             <div className={styles.heading}><h2>Reparto</h2><small data-state={shiftStatus ?? 'idle'}>{shiftLabel}</small></div>
             <div className={styles.week}><LavenderIcon name="calendar" size={21} />Neto esta semana<strong>{moneyFromCents(work.net)}</strong></div>
@@ -125,6 +125,10 @@ export function HomeView({ name, today, month, onMonth, scope, onScope, canShare
           {visible.length > 3 && <button type="button" className={styles.link} onClick={() => onOpen('tasks', scope === 'shared')}>Ver todas</button>}
         </GlassCard>
       </section>
+      {finance === null && <>
+        <GlassSkeleton label="Cargando presupuestos" rows={[[24, 46, 22], [55, 12, 55, 23], [55, 12, 55, 23]]} />
+        <GlassSkeleton label="Cargando movimientos" rows={[[24, 55, 20], [42, 12, 46, 25], [42, 12, 46, 25]]} />
+      </>}
       {finance && finance !== 'error' && <>
         <section>
           <div className={styles.heading}><h2>Presupuestos</h2>
@@ -149,11 +153,11 @@ export function HomeView({ name, today, month, onMonth, scope, onScope, canShare
         {scope !== 'personal' && goal && <GoalCard goal={goal} onOpen={() => onOpen('goals')} />}
         <section>
           <div className={styles.heading}><h2>Últimos movimientos</h2>
-            <button type="button" className={styles.link} onClick={() => onOpen('movementHistory', scope === 'shared')}>Ver todos <LavenderIcon name="chevron" size={16} /></button>
+            <button type="button" className={styles.link} onClick={() => onOpen('movementHistory', scope === 'shared', month)}>Ver todos <LavenderIcon name="chevron" size={16} /></button>
           </div>
           <GlassCard className={styles.list}>
             {finance.recent.map(row => <button type="button" key={row.id} className={styles.movement} data-kind={row.entry_kind}
-              onClick={() => onOpen('movementHistory', Boolean(row.space_id))}>
+              onClick={() => onOpen('movementHistory', Boolean(row.space_id), month)}>
               <span className={styles.icon}><LavenderIcon name={row.entry_kind === 'income' ? 'up' : 'down'} /></span>
               <span><strong>{row.entry_kind === 'income' ? 'Ingreso' : 'Gasto'}: {row.description}</strong>
                 <small>{movementDate(row.occurred_on, row.created_at, today)}</small></span>

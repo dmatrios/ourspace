@@ -21,9 +21,11 @@ export function LavenderMonthPicker({ month, onMonth }: { month: string; onMonth
   </div>;
 }
 
-export function LavenderIcon({ name, size = 22 }: { name: 'home' | 'list' | 'heart' | 'more' | 'chevron' | 'back' | 'scooter' | 'goal' | 'chat' | 'tasks' | 'book' | 'calendar' | 'wallet' | 'sparkles' | 'finance' | 'profile' | 'sofa' | 'cart' | 'plus' | 'play' | 'pie' | 'bell' | 'car' | 'up' | 'down' | 'info' | 'layers' | 'people' | 'odometer' | 'cash' | 'check'; size?: number }) {
+export function LavenderIcon({ name, size = 22 }: { name: 'search' | 'filter' | 'home' | 'list' | 'heart' | 'more' | 'chevron' | 'back' | 'scooter' | 'goal' | 'chat' | 'tasks' | 'book' | 'calendar' | 'wallet' | 'sparkles' | 'finance' | 'profile' | 'sofa' | 'cart' | 'plus' | 'play' | 'pie' | 'bell' | 'car' | 'up' | 'down' | 'info' | 'layers' | 'people' | 'odometer' | 'cash' | 'check'; size?: number }) {
   const common = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true as const };
   const paths: Record<typeof name, React.ReactNode> = {
+    search: <><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" /></>,
+    filter: <path d="M3 4h18l-7 8v8l-4-2v-6z" />,
     cart: <><path d="M2 4h3l3 12h12l2-9H6" /><circle cx="9" cy="20" r="1" /><circle cx="18" cy="20" r="1" /></>,
     plus: <path d="M4 12h16M12 4v16" />,
     play: <path d="M6 3v18l15-9z" />,

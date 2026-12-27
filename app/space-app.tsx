@@ -19,14 +19,14 @@ import type { DashboardQuickAction } from './home-dashboard';
 import LavenderHome from './lavender-home';
 import type { HomeScope } from './home-data';
 import TaskDayAgenda from './task-day-agenda';
-import { CoupleHub, MoreHub, WorkMovementsHub } from './lavender-hubs';
+import { CoupleHub, MoreHub } from './lavender-hubs';
 import Appearance from './appearance';
 import { LavenderBrand, type MainTab } from './lavender-ui';
 import { WorkspaceHeader, WorkspaceDock } from './workspace-navigation';
 import { mainDestination, navigation, type WorkspaceTab } from './workspace-routes';
-import { BottomSheet } from './design/bottom-sheet';
-import { GlassButton } from './design/components';
-import styles from './design/navigation.module.css';
+import type { SheetRequest } from './movement-sheet';
+import type { Scope } from './movement-data';
+import { GlassSkeleton } from './design/components';
 import GoogleCalendar from './google-calendar';
 import { GoogleCalendarAuthProvider } from './google-calendar-auth';
 import { defaultAvatar, type AvatarAppearance, type MemberAvatar } from './avatar';
@@ -37,7 +37,8 @@ import { readPages } from '../lib/supabase-pages';
 import { defaultRoomStyle, roomPalettes, type RoomPalette, type RoomStyle } from '../lib/room-style';
 
 const Room = dynamic(() => import('./room'), { ssr: false, loading: () => <LoadingState label="Cargando habitación…" /> });
-const Expenses = dynamic(() => import('./expenses'), { ssr: false, loading: () => <LoadingState /> });
+const Expenses = dynamic(() => import('./expenses'), { ssr: false, loading: () => <GlassSkeleton label="Cargando movimientos" rows={[[44, 100], [50, 100], [65, 48, 48], [45, 100], [56, 12, 50, 25]]} /> });
+const MovementSheet = dynamic(() => import('./movement-sheet'), { ssr: false });
 const CycleCalendar = dynamic(() => import('./cycle-calendar'), { ssr: false, loading: () => <LoadingState /> });
 const CoupleLists = dynamic(() => import('./couple-lists'), { ssr: false, loading: () => <LoadingState /> });
 const Reminders = dynamic(() => import('./reminders'), { ssr: false, loading: () => <LoadingState /> });
@@ -194,7 +195,7 @@ export default function SpaceApp() {
             <h1>Prepara tu espacio</h1>
             <p>Configura la conexión con Supabase para acceder a la casa y a tus tareas.</p>
           </section>
-        ) : session === undefined ? <p role="status">Comprobando sesión…</p> : recoveringPassword && session ? (
+        ) : session === undefined ? <GlassSkeleton label="Comprobando sesión" rows={[[32, 60], [48, 100], [48, 100]]} /> : recoveringPassword && session ? (
           <section className="panel welcome">
             <h1>Nueva contraseña</h1>
             <p>El enlace de recuperación ya confirmó tu identidad. Elige una contraseña nueva.</p>
@@ -290,12 +291,13 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
   const [budgetShortcut, setBudgetShortcut] = useState<'new' | 'list' | null>(null);
   const [budgetScope, setBudgetScope] = useState<'personal' | 'shared'>('personal');
   const [mainTab, setMainTab] = useState<MainTab>('overview');
-  const [movementScope, setMovementScope] = useState<'personal' | 'shared' | 'work'>('personal');
+  const [movementScope, setMovementScope] = useState<Scope>('all');
+  const [movementMonth, setMovementMonth] = useState<string>();
   const [taskScopeFilter, setTaskScopeFilter] = useState<'all' | 'shared'>('all');
   const [quickAction, setQuickAction] = useState<DashboardQuickAction | null>(null);
-  const [quickMovementChoice, setQuickMovementChoice] = useState<{ action: 'expense' | 'income'; loading: boolean;
-    suggestedShiftId: string; workEnabled: boolean; shiftCheckError: boolean } | null>(null);
-  const [workQuickContext, setWorkQuickContext] = useState<{ action: 'expense' | 'income'; shiftId: string; forceDailyEarning: boolean } | null>(null);
+  const [sheet, setSheet] = useState<SheetRequest | null>(null);
+  const [financeRevision, setFinanceRevision] = useState(0);
+  const [openReports, setOpenReports] = useState(false);
   const [message, setMessage] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [readError, setReadError] = useState(false);
@@ -314,15 +316,12 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [editingTaskPriority, setEditingTaskPriority] = useState<TaskPriority>('medium');
   const generation = useRef(0);
-  const movementRequest = useRef(0);
-
-  function closeMovementChoice() {
-    movementRequest.current += 1;
-    setQuickMovementChoice(null);
-  }
+  const currentUrl = useRef('');
 
   useEffect(() => {
     const restoreScreen = () => {
+      if (currentUrl.current === window.location.href) return;
+      currentUrl.current = window.location.href;
       const params = new URLSearchParams(window.location.search);
       const requested = params.get('view');
       const restored = navigation.find((item) => item.tab === requested)?.tab ?? 'overview';
@@ -332,10 +331,10 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
       setTab(restored);
       setMainTab(mainDestination(restored, origin));
       setSelectedTaskId(null);
-      setWorkQuickContext(null);
-      movementRequest.current += 1;
-      setQuickMovementChoice(null);
-      setMovementScope(scope === 'shared' || scope === 'work' ? scope : 'personal');
+      setSheet(null);
+      setOpenReports(false);
+      setMovementScope(scope === 'shared' || scope === 'work' || scope === 'personal' ? scope : 'all');
+      setMovementMonth(undefined);
       setTaskScopeFilter(scope === 'shared' ? 'shared' : 'all');
       setQuickAction(null);
     };
@@ -538,10 +537,11 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
       setMessage(`Tarea marcada como ${taskStatuses.find((item) => item.value === status)?.label.toLowerCase()}.`);
     });
   }
-  function navigate(destination: WorkspaceTab, action: DashboardQuickAction | null = null, scope?: 'shared' | 'personal' | 'work') {
+  function navigate(destination: WorkspaceTab, action: DashboardQuickAction | null = null, scope?: Scope) {
     if (destination === 'tasks' || destination === 'taskNew') setSelectedTaskId(null);
     if (destination === 'tasks') setTaskScopeFilter(scope === 'shared' ? 'shared' : 'all');
-    if (destination === 'movements' || destination === 'movementHistory') setMovementScope(scope === 'shared' || scope === 'work' ? scope : 'personal');
+    if (destination === 'movements' || destination === 'movementHistory') setMovementScope(scope ?? 'all');
+    else setMovementMonth(undefined);
     if (destination === 'courier' && scope === 'work') setMovementScope('work');
     const origin = scope === 'shared' && mainTab === 'couple' ? 'couple'
       : mainTab === 'planner' && (destination === 'tasks' || destination === 'taskNew' || destination === 'courierAgenda') ? 'planner'
@@ -549,7 +549,9 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
       : destination === 'shopping' && mainTab === 'couple' ? 'couple' : null;
     const parent = mainDestination(destination, origin);
     setMainTab(parent);
-    if (destination !== 'courier' || !action) setWorkQuickContext(null);
+    setOpenReports(false);
+    setSheet(destination === 'movements' && (action === 'expense' || action === 'income')
+      ? { kind: action, scope: scope && scope !== 'all' ? scope : 'personal' } : null);
     setQuickAction(action);
     const url = new URL(window.location.href);
     if (destination === 'overview') url.searchParams.delete('view');
@@ -563,27 +565,14 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
     else if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
       window.history.pushState(null, '', next);
     }
+    currentUrl.current = window.location.href;
     if (destination !== 'financePlanning') setBudgetShortcut(null);
     setTab(destination);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
-  async function openQuickAction(action: DashboardQuickAction) {
-    if (tab === 'overview' && homeScope === 'shared' && (action === 'expense' || action === 'income')) {
-      navigate('movements', action, 'shared');
-      return;
-    }
+  function openQuickAction(action: DashboardQuickAction) {
     if (action === 'expense' || action === 'income') {
-      const request = ++movementRequest.current;
-      setQuickMovementChoice({ action, loading: true, suggestedShiftId: '', workEnabled: false, shiftCheckError: false });
-      const [accountResult, shiftResult] = await Promise.all([
-        client.from('courier_accounts').select('enabled').eq('user_id', userId).maybeSingle(),
-        client.from('courier_shifts').select('id').in('status', ['active', 'paused']).order('started_at', { ascending: false }).limit(1).maybeSingle(),
-      ]);
-      if (request !== movementRequest.current) return;
-      const workEnabled = accountResult.data?.enabled === true;
-      setQuickMovementChoice({ action, loading: false,
-        suggestedShiftId: workEnabled && !shiftResult.error ? shiftResult.data?.id ?? '' : '', workEnabled,
-        shiftCheckError: Boolean(shiftResult.error) });
+      setSheet({ kind: action, scope: homeScope === 'shared' ? 'shared' : 'personal' });
       return;
     }
     const destination: Record<DashboardQuickAction, WorkspaceTab> = {
@@ -597,72 +586,48 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
     }
     navigate(destination[action], action);
   }
-  function chooseQuickMovement(scope: 'personal' | 'shared' | 'work') {
-    if (!quickMovementChoice) return;
-    const { action, suggestedShiftId } = quickMovementChoice;
-    closeMovementChoice();
-    if (scope === 'work') {
-      setWorkQuickContext({ action, shiftId: suggestedShiftId, forceDailyEarning: action === 'income' && !suggestedShiftId });
-      navigate('courier', action, 'work');
-    } else {
-      setWorkQuickContext(null);
-      navigate('movements', action, scope);
-    }
-  }
   function openHubDestination(destination: string) {
     if (destination === 'taskAgenda') { setTaskView('calendar'); setSelectedDate(limaDate(new Date())); navigate('tasks'); return; }
     if (destination === 'coupleTasks') { setTaskScope('home'); setTaskView('backlog'); navigate('tasks', null, 'shared'); return; }
     if (destination === 'coupleMovements') { navigate('movementHistory', null, 'shared'); return; }
     navigate(destination as WorkspaceTab);
   }
-  function chooseMovementScope(scope: 'personal' | 'shared' | 'work') {
-    navigate(tab === 'movementHistory' ? 'movementHistory' : 'movements', null, scope);
-  }
   return (
     <>
       <WorkspaceHeader tab={tab} mainTab={mainTab} client={client} userId={userId}
         pairedSpaceId={space?.state === 'paired' ? space.id : null} onSignOut={onSignOut} navigate={navigate} />
       {message && <AppToast message={message} setMessage={setMessage} />}
-      {quickMovementChoice && <BottomSheet onClose={closeMovementChoice} title="Registrar movimiento">
-        <section className={styles.choice} aria-labelledby="movement-choice-title">
-          <h2 id="movement-choice-title">¿Dónde quieres registrar {quickMovementChoice.action === 'income' ? 'el ingreso' : 'el gasto'}?</h2>
-          <p>{quickMovementChoice.loading ? 'Revisando si tienes una jornada abierta…' : quickMovementChoice.shiftCheckError
-            ? 'No pudimos comprobar tu jornada. Si eliges Reparto, revisa el vínculo antes de guardar.' : quickMovementChoice.suggestedShiftId
-            ? 'Hay una jornada real abierta. Puedes asociar este movimiento a ella.'
-            : 'Elige dónde guardar este movimiento. Los importes de cada espacio se mantienen separados.'}</p>
-          {quickMovementChoice.loading ? <LoadingState /> : <div className="movement-choice-options">
-            <GlassButton variant="secondary" onClick={() => chooseQuickMovement('personal')}>Personal</GlassButton>
-            {canEditHome && <GlassButton variant="secondary" onClick={() => chooseQuickMovement('shared')}>Pareja</GlassButton>}
-            {quickMovementChoice.workEnabled && <GlassButton onClick={() => chooseQuickMovement('work')}>
-              {quickMovementChoice.suggestedShiftId ? 'Reparto · jornada actual' : 'Reparto · sin jornada'}
-            </GlassButton>}
-          </div>}
-        </section>
-      </BottomSheet>}
+      {sheet && loaded && <MovementSheet key={canEditHome ? space.id : 'personal'} request={sheet}
+        client={client} userId={userId} spaceId={canEditHome ? space.id : null} today={today}
+        onClose={() => setSheet(null)} onSaved={notice => {
+          setMessage(notice);
+          setFinanceRevision(value => value + 1);
+        }} onReports={() => { navigate('courier', null, 'work'); setOpenReports(true); }} />}
       {readError && <LoadError busy={retrying} onRetry={() => { setRetrying(true); void refresh().catch(() => setReadError(true)).finally(() => setRetrying(false)); }} />}
       {avatarReadError && <p role="status" className="notice">No se pudo cargar la personalización del avatar. Puedes reintentar al volver a abrir esta pantalla.</p>}
       <Reminders key={quickAction === 'reminder' ? 'quick-new' : 'normal'} client={client} userId={userId}
         visible={tab === 'reminders'} quickNew={quickAction === 'reminder'} />
       {tab === 'account' ? <AccountSettings client={client} email={email} />
         : tab === 'reminders' || tab === 'calendar' ? null
-        : !loaded ? (!readError && <LoadingState />) : tab === 'overview' ? (
+        : !loaded ? (!readError && (tab === 'overview' ? <GlassSkeleton label="Cargando Inicio" rows={[[36, 65], [20, 50], [50, 100], [25, 50], [38, 65], [60, 50, 50], [28, 55], [78, 33, 33, 33], [78, 33, 33, 33], [120, 100]]} /> : <LoadingState />)) : tab === 'overview' ? (
         <LavenderHome key={canEditHome ? space.id : 'personal'} client={client} userId={userId} spaceId={canEditHome ? space.id : null}
           name={onboarding?.introductions.find(item => item.is_mine)?.display_name ?? ''}
-          today={today} tasks={todayTasks} goals={goals} busy={busy} scope={homeScope} onScope={setHomeScope}
-          onOpen={(target, shared) => {
+          today={today} financeRevision={financeRevision} tasks={todayTasks} goals={goals} busy={busy} scope={homeScope} onScope={setHomeScope}
+          onOpen={(target, shared, month) => {
+            if (target === 'movementHistory') setMovementMonth(month);
             if (target === 'tasks') setTaskView('today');
             if (target === 'financePlanning') {
               setBudgetShortcut('list');
               setBudgetScope(shared ? 'shared' : 'personal');
             }
-            navigate(target, null, shared ? 'shared' : undefined);
+            navigate(target, null, shared ? 'shared' : target === 'movementHistory' ? homeScope : undefined);
           }}
           onAction={action => {
             if (action === 'budget') {
               setBudgetShortcut('new');
               setBudgetScope(homeScope === 'shared' ? 'shared' : 'personal');
               navigate('financePlanning');
-            } else void openQuickAction(action);
+            } else openQuickAction(action);
           }}
           onTask={item => {
             const task = tasks.find(row => row.id === item.id);
@@ -688,29 +653,37 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
           onOpenTask={(id) => { navigate('tasks'); setSelectedTaskId(id); }}
           onOpenWork={(section) => navigate(section === 'agenda' ? 'courierAgenda' : 'courier', null, 'work')} />
       ) : tab === 'financePlanning' ? (
-        <FinancePlanning initialBudgets={Boolean(budgetShortcut)} newBudget={budgetShortcut === 'new'} initialScope={budgetScope} client={client} userId={userId} spaceId={space?.id ?? null} canShare={canEditHome}
+        <FinancePlanning revision={financeRevision} initialBudgets={Boolean(budgetShortcut)} newBudget={budgetShortcut === 'new'} initialScope={budgetScope} client={client} userId={userId} spaceId={space?.id ?? null} canShare={canEditHome}
           onNewMovement={(scope, kind) => {
-            if (scope === 'work') { setWorkQuickContext(null); navigate('courier', kind, 'work'); }
-            else navigate('movements', kind, scope);
+            setSheet({ kind, scope });
           }} onWorkReports={() => navigate('courier', null, 'work')} onIncomeTarget={() => navigate('incomeTarget')} />
       ) : tab === 'incomeTarget' ? (
         <IncomeTarget client={client} userId={userId} spaceId={space?.id ?? null} canShare={canEditHome}
           onPlans={() => navigate('financePlanning')} onDebts={() => navigate('debtsFunds')} />
       ) : tab === 'debtsFunds' ? (
-        <DebtsAndFunds client={client} userId={userId} spaceId={space?.id ?? null} canShare={canEditHome}
-          onNewExpense={(scope) => navigate('movements', 'expense', scope)} />
-      ) : tab === 'movements' || tab === 'movementHistory' ? (
-        <div className="lav-movements"><h1>{tab === 'movementHistory' ? 'Historial de movimientos' : 'Registrar movimiento'}</h1><nav className="lav-scope-tabs" aria-label="Ámbito de movimientos">
-          {([{ value: 'personal', label: 'Personal' }, { value: 'shared', label: 'Pareja' }, { value: 'work', label: 'Reparto' }] as const).map((item) =>
-            <button key={item.value} type="button" aria-current={movementScope === item.value ? 'page' : undefined}
-              onClick={() => chooseMovementScope(item.value)}>{item.label}</button>)}
-        </nav>{movementScope === 'work' ? <WorkMovementsHub onNavigate={() => navigate('courier', null, 'work')} />
-          : movementScope === 'shared' && !canEditHome ? <div className="lav-inline-status">Vincúlense o resuelvan el estado de su casa para registrar movimientos compartidos.</div>
-          : <Expenses key={`${tab}:${movementScope}:${quickAction ?? 'list'}`} client={client} userId={userId} spaceId={space?.id ?? null} canEditHome={canEditHome}
-            initialKind={quickAction === 'expense' || quickAction === 'income' ? quickAction : null}
-            mode={tab === 'movementHistory' ? 'history' : 'register'}
-            onHistory={() => navigate('movementHistory', null, movementScope)} onRegister={() => navigate('movements', null, movementScope)}
-            viewScope={movementScope} initialScope={movementScope} />}</div>
+        <DebtsAndFunds revision={financeRevision} client={client} userId={userId} spaceId={space?.id ?? null} canShare={canEditHome}
+          onNewExpense={scope => setSheet({ kind: 'expense', scope })} />
+      ) : tab === 'movements' || tab === 'movementHistory' || tab === 'expenses' ? (
+        <Expenses key={canEditHome ? space.id : 'personal'} client={client} userId={userId} spaceId={canEditHome ? space.id : null}
+          today={today} initialMonth={movementMonth} scope={tab === 'expenses' ? 'personal' : movementScope} revision={financeRevision}
+          onScope={scope => {
+            if (tab === 'expenses') navigate('movementHistory', null, scope);
+            else {
+              setMovementScope(scope);
+              const url = new URL(window.location.href);
+              url.searchParams.set('scope', scope);
+              window.history.replaceState(null, '', url);
+              currentUrl.current = window.location.href;
+            }
+          }}
+          onSheet={setSheet} onBack={() => navigate(mainTab === 'couple' ? 'couple' : 'overview')}
+          onTools={tool => {
+            if (tool === 'financePlanning') {
+              setBudgetScope(movementScope === 'shared' ? 'shared' : 'personal');
+              setBudgetShortcut('list');
+            }
+            navigate(tool, null, tool === 'courier' ? 'work' : undefined);
+          }} />
       ) : tab === 'home' || tab === 'avatar' || tab === 'decor' ? (
         <section className="house-screen">
           <h1>{tab === 'avatar' ? 'Mi avatar' : tab === 'decor' ? 'Decoración' : hasHome ? 'Nuestra casa' : 'Crea su espacio'}</h1>
@@ -997,9 +970,6 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
               }}>Eliminar tarea</button>
           </section>}
         </section>
-      ) : tab === 'expenses' ? (
-        <Expenses client={client} userId={userId} spaceId={space?.id ?? null} canEditHome={canEditHome}
-          initialKind={quickAction === 'expense' || quickAction === 'income' ? quickAction : null} />
       ) : tab === 'cycle' ? (
         <CycleCalendar client={client} userId={userId} />
       ) : tab === 'lists' || tab === 'wishes' ? (
@@ -1008,10 +978,8 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
           view={tab === 'wishes' ? 'wishes' : 'cravings'} onViewChange={(view) => navigate(view === 'wishes' ? 'wishes' : 'lists')} />
       ) : tab === 'courier' || tab === 'courierAgenda' ? (
         <CourierWork key={tab === 'courierAgenda' ? 'courier-agenda' : 'courier-work'}
-          initialSection={tab === 'courierAgenda' ? 'agenda' : quickAction === 'income' || quickAction === 'expense' ? 'finanzas' : 'jornadas'}
+          initialSection={tab === 'courierAgenda' ? 'agenda' : openReports ? 'reportes' : quickAction === 'income' || quickAction === 'expense' ? 'finanzas' : 'jornadas'}
           initialFinanceEntry={quickAction === 'expense' ? 'expenses' : 'earnings'}
-          initialShiftId={workQuickContext?.shiftId ?? ''}
-          forceDailyEarning={workQuickContext?.forceDailyEarning ?? false}
           client={client} userId={userId} paired={space?.state === 'paired'} onRoleChange={refreshAvatar} />
       ) : null}
       <section className="panel calendar-panel" hidden={tab !== 'calendar' || !loaded}>
@@ -1022,8 +990,7 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
         </nav>
         <GoogleCalendar userId={userId} tasks={tasks} dataReady={loaded && !readError} active={tab === 'calendar'} />
       </section>
-      <WorkspaceDock tab={tab} mainTab={mainTab} navigate={navigate}
-        onQuickAction={openQuickAction} />
+      <WorkspaceDock tab={tab} mainTab={mainTab} navigate={navigate} />
     </>
   );
 }

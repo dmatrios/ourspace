@@ -61,10 +61,3 @@ export function MoreHub({ onNavigate }: { onNavigate: Navigate }) {
     </div>
   </div>;
 }
-
-export function WorkMovementsHub({ onNavigate }: { onNavigate: () => void }) {
-  return <section className="lav-expenses">
-    <div className="lav-page-heading"><h2>Reparto</h2><p>Consulta tus jornadas, cobros, gastos y reportes con sus propios períodos.</p></div>
-    <button type="button" onClick={onNavigate}>Ver jornadas y reportes <LavenderIcon name="chevron" size={18} /></button>
-  </section>;
-}

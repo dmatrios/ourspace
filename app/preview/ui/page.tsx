@@ -14,7 +14,7 @@ import { LoadingState, LoadError } from "../../load-state";
 import Appearance from "../../appearance";
 import { confirmAction } from "../../confirm-action";
 import { BottomSheet } from "../../design/bottom-sheet";
-import { EmptyState, GlassAmount, GlassButton, GlassCard, GlassProgress, GlassRow } from "../../design/components";
+import { EmptyState, GlassAmount, GlassButton, GlassCard, GlassProgress, GlassRow, GlassSkeleton } from "../../design/components";
 export default function UiPreview() {
   const [time, setTime] = useState("");
   const [status, setStatus] = useState("pending");
@@ -162,6 +162,7 @@ export default function UiPreview() {
         />
         <section>
           <h2>Estados de carga y recuperación</h2>
+          <GlassSkeleton label="Cargando movimientos" rows={[[24, 50, 20], [52, 12, 53, 24], [52, 12, 53, 24]]} />
           <LoadingState />
           <LoadError onRetry={() => setMessage("Reintento de ejemplo")} />
         </section>

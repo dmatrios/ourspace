@@ -5,13 +5,13 @@ import { confirmAction } from './confirm-action';
 import { AppCheckbox, AppDateInput, AppDateTimeInput, AppInput, AppLabel, AppSelect } from './ui-fields';
 import { dateTime, methods, limaDateTime, shiftAt, type Shift, type Category, type Receipt, type Expense, type Fuel } from './courier-finance-model';
 
-export function ExpenseEditor({ item, categories, ruc, busy, onSave }: {
-  item: Expense; categories: Category[]; ruc: string | null; busy: boolean;
+export function ExpenseEditor({ expanded, item, categories, ruc, busy, onSave }: {
+  expanded?: boolean; item: Expense; categories: Category[]; ruc: string | null; busy: boolean;
   onSave: (values: FormData, categoryId: string, paymentMethod: string) => void;
 }) {
   const [categoryId, setCategoryId] = useState(item.category_id);
   const [paymentMethod, setPaymentMethod] = useState(item.payment_method ?? 'cash');
-  return <details><summary>Editar gasto</summary>
+  return <details open={expanded}><summary>Editar gasto</summary>
     <form className="courier-form" onSubmit={(event) => { event.preventDefault(); onSave(new FormData(event.currentTarget), categoryId, paymentMethod); }}>
       <AppLabel>Descripción<AppInput name="description" defaultValue={item.description} maxLength={200} required /></AppLabel>
       <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={item.amount} required /></AppLabel>
@@ -28,13 +28,13 @@ export function ExpenseEditor({ item, categories, ruc, busy, onSave }: {
   </details>;
 }
 
-export function ReceiptEditor({ item, shifts, busy, onSave }: {
-  item: Receipt; shifts: Shift[]; busy: boolean;
+export function ReceiptEditor({ expanded, item, shifts, busy, onSave }: {
+  expanded?: boolean; item: Receipt; shifts: Shift[]; busy: boolean;
   onSave: (values: FormData, method: string, shiftId: string) => void;
 }) {
   const [method, setMethod] = useState(item.payment_method);
   const [shiftId, setShiftId] = useState(item.shift_id ?? '');
-  return <details><summary>Editar cobro</summary>
+  return <details open={expanded}><summary>Editar cobro</summary>
     <form className="courier-form" onSubmit={(event) => { event.preventDefault(); onSave(new FormData(event.currentTarget), method, shiftId); }}>
       <AppLabel>Importe<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={item.amount} required /></AppLabel>
       <AppSelect label="Método" name="method" value={method} options={methods} onValueChange={setMethod} />
@@ -50,9 +50,9 @@ export function ReceiptEditor({ item, shifts, busy, onSave }: {
   </details>;
 }
 
-export function FuelEditor({ item, busy, onSave }: { item: Fuel; busy: boolean; onSave: (values: FormData, method: string) => void }) {
+export function FuelEditor({ expanded, item, busy, onSave }: { expanded?: boolean; item: Fuel; busy: boolean; onSave: (values: FormData, method: string) => void }) {
   const [method, setMethod] = useState(item.payment_method ?? 'cash');
-  return <details><summary>Editar recarga</summary>
+  return <details open={expanded}><summary>Editar recarga</summary>
     <form className="courier-form" onSubmit={(event) => { event.preventDefault(); onSave(new FormData(event.currentTarget), method); }}>
       <AppLabel>Importe<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={item.amount} required /></AppLabel>
       <AppLabel>Litros<AppInput name="liters" type="number" min="0.001" step="0.001" defaultValue={item.liters ?? ''} /></AppLabel>
