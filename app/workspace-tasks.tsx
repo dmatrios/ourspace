@@ -28,6 +28,8 @@ export function WorkspaceTasks(props: TaskScreenProps) {
   const { today, tomorrow, selectedDate, setSelectedDate, taskView, setTaskView, setNewTaskDue, setNewTaskTime,
     setNewTaskEndTime, setTaskScope, selectedTaskId, setSelectedTaskId, setEditingTaskPriority } = controller;
   const selectedTask = tasks.find(task => task.id === selectedTaskId);
+  const todayCount = tasks.filter(task => !task.completed && task.due_on && task.due_on <= today).length;
+  const tomorrowCount = tasks.filter(task => !task.completed && task.due_on === tomorrow).length;
 
   function openTask(task: Task) {
     setSelectedTaskId(task.id);

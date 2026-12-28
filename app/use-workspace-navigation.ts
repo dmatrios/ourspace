@@ -84,6 +84,18 @@ export function useWorkspaceNavigation({ setSelectedTaskId, prepareTask }: Works
     setTab(destination);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
+  function changeMovementScope(scope: Scope) {
+    if (tab === 'expenses') {
+      navigate('movementHistory', null, scope);
+      return;
+    }
+    setMovementScope(scope);
+    const url = new URL(window.location.href);
+    url.searchParams.set('scope', scope);
+    window.history.replaceState(null, '', url);
+    currentUrl.current = window.location.href;
+  }
+
   function openQuickAction(action: DashboardQuickAction) {
     if (action === 'expense' || action === 'income') {
       setSheet({ kind: action, scope: homeScope === 'shared' ? 'shared' : 'personal' });
@@ -105,7 +117,7 @@ export function useWorkspaceNavigation({ setSelectedTaskId, prepareTask }: Works
 
   return {
     tab, mainTab, goalId, setGoalId, goalOrigin, homeScope, setHomeScope, budgetShortcut, setBudgetShortcut,
-    budgetScope, setBudgetScope, movementScope, setMovementScope, movementMonth, setMovementMonth, taskScopeFilter,
+    budgetScope, setBudgetScope, movementScope, changeMovementScope, movementMonth, setMovementMonth, taskScopeFilter,
     quickAction, sheet, setSheet, openReports, setOpenReports, navigate, openQuickAction, openHubDestination,
   };
 }

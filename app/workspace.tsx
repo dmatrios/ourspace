@@ -39,13 +39,13 @@ const AccountSettings = dynamic(() => import('./account-settings'), { ssr: false
 
 export default function Workspace({ client, userId, email, onSignOut }: WorkspaceSession) {
   const data = useWorkspaceData({ client, userId });
-  const { space, tasks, goals, sharedGoals, canEditHome, canEditCoupleProfile, onboarding, onboardingError,
+  const { space, tasks, homeTasks, completed, goals, sharedGoals, canEditHome, canEditCoupleProfile, onboarding, onboardingError,
     avatarReadError, goalReadError, loaded, readError, setReadError, retrying, setRetrying, busy, message,
     setMessage, refresh, refreshAvatar, saveAgendaTask, changeTaskStatus } = data;
   const controller = useWorkspaceTasks(data);
   const { today, todayTasks, setTaskView } = controller;
   const { tab, mainTab, goalId, setGoalId, goalOrigin, homeScope, setHomeScope, budgetShortcut, setBudgetShortcut,
-    budgetScope, setBudgetScope, movementScope, setMovementScope, movementMonth, setMovementMonth, taskScopeFilter,
+    budgetScope, setBudgetScope, movementScope, changeMovementScope, movementMonth, setMovementMonth, taskScopeFilter,
     quickAction, sheet, setSheet, openReports, setOpenReports, navigate, openQuickAction, openHubDestination,
   } = useWorkspaceNavigation(controller);
   const [financeRevision, setFinanceRevision] = useState(0);
@@ -128,16 +128,7 @@ export default function Workspace({ client, userId, email, onSignOut }: Workspac
       ) : tab === 'movements' || tab === 'movementHistory' || tab === 'expenses' ? (
         <Expenses key={sharedSpaceId ?? 'personal'} client={client} userId={userId} spaceId={sharedSpaceId}
           today={today} initialMonth={movementMonth} scope={tab === 'expenses' ? 'personal' : movementScope} revision={financeRevision}
-          onScope={scope => {
-            if (tab === 'expenses') navigate('movementHistory', null, scope);
-            else {
-              setMovementScope(scope);
-              const url = new URL(window.location.href);
-              url.searchParams.set('scope', scope);
-              window.history.replaceState(null, '', url);
-              currentUrl.current = window.location.href;
-            }
-          }}
+          onScope={changeMovementScope}
           onSheet={setSheet} onBack={() => navigate(mainTab === 'couple' ? 'couple' : 'overview')}
           onTools={tool => {
             if (tool === 'financePlanning') {
