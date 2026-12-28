@@ -27,6 +27,11 @@ export default function SpaceApp() {
   useEffect(() => {
     if (!client) return;
     const { data } = client.auth.onAuthStateChange((event, current) => {
+      if (event === 'SIGNED_OUT') {
+        try {
+          for (const key of Object.keys(sessionStorage)) if (key.startsWith('ourspace:google:')) sessionStorage.removeItem(key);
+        } catch { /* El navegador limita el almacenamiento. */ }
+      }
       setSession(current);
       if (event === 'PASSWORD_RECOVERY') setRecoveringPassword(true);
       if (event === 'SIGNED_OUT') setRecoveringPassword(false);
@@ -117,7 +122,7 @@ export default function SpaceApp() {
             </form>
           </section>
         ) : session ? (
-          <GoogleCalendarAuthProvider key={session.user.id}>
+          <GoogleCalendarAuthProvider key={session.user.id} userId={session.user.id}>
             <Workspace key={session.user.id} client={client} userId={session.user.id} email={session.user.email ?? ''} onSignOut={async () => {
               const { error } = await client.auth.signOut();
               if (error) setMessage('No se pudo cerrar la sesión. Inténtalo de nuevo.');

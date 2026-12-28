@@ -1,12 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import { AgendaColors } from './agenda-colors';
 import { GlassButton, GlassSelector } from './design/components';
 import { AppInput, AppSelect, AppTextarea, AppTimeInput } from './ui-fields';
 import type { AgendaItem } from '../lib/planner-sources';
 import styles from './agenda.module.css';
 
 export type TaskFields = {
+  color_id?: string | null;
   title: string; space_id: string | null; due_on: string | null; due_time: string | null; end_time: string | null;
   priority: 'low' | 'medium' | 'high'; status: 'pending' | 'in_progress' | 'done'; requirements: string | null;
 };
@@ -22,6 +24,7 @@ export function AgendaTaskForm({ task, day, spaceId, shared, busy, onSave, items
   const [scope, setScope] = useState(task ? !!task.space_id : shared);
   const [priority, setPriority] = useState(task?.priority ?? 'medium');
   const [status, setStatus] = useState(task?.status ?? 'pending');
+  const [color, setColor] = useState(task?.color_id ?? null);
   const [message, setMessage] = useState('');
   const conflict = date && start && items.find(item => item.day === date && item.start && !item.done &&
     !(item.source === 'task' && item.id === task?.id) && item.start < (end || start + ':59') && (item.end ?? item.start + ':59') > start);
@@ -34,11 +37,12 @@ export function AgendaTaskForm({ task, day, spaceId, shared, busy, onSave, items
       return;
     }
     try {
-      await onSave({ title, space_id: scope ? spaceId : null, due_on: date || null, due_time: date && start || null,
+      await onSave({ title, color_id: color, space_id: scope ? spaceId : null, due_on: date || null, due_time: date && start || null,
         end_time: date && end || null, priority, status, requirements: String(data.get('requirements') ?? '').trim() || null });
     } catch { setMessage('No se pudo guardar la tarea. Revisa los permisos y la conexión.'); }
   }}>
     <AppInput label="Tarea" name="title" maxLength={160} defaultValue={task?.title} required />
+    <AgendaColors value={color} onChange={setColor} />
     {spaceId && !task && <GlassSelector label="Ámbito" value={scope ? 'shared' : 'personal'} onChange={value => setScope(value === 'shared')}
       options={[{ value: 'personal', label: 'Personal' }, { value: 'shared', label: 'Pareja' }]} />}
     {task && <small>{task.space_id ? 'Pareja' : 'Personal'}</small>}

@@ -1,4 +1,5 @@
 'use client';
+import { AgendaColors } from './agenda-colors';
 
 import { useRef, useState } from 'react';
 import { eachDay, shiftDay } from '../lib/planner';
@@ -10,7 +11,7 @@ import { AppCheckbox, AppInput, AppSelect, AppTimeInput } from './ui-fields';
 import styles from './agenda.module.css';
 
 type Hours = { start: string; end: string };
-export type ShiftBatch = { day: string; start: string; end: string; platform: string; sync: boolean; reminder: number }[];
+export type ShiftBatch = { day: string; start: string; end: string; platform: string; sync: boolean; reminder: number; color_id: string | null }[];
 export function AgendaShiftForm({ day, plan, plans, platforms, zone, onSave, onCancel, onStart, busy, connected, conflicts }: {
   day: string; plan?: ShiftPlan; plans: ShiftPlan[]; platforms: { id: string; name: string; active: boolean }[];
   zone: string; onSave: (batch: ShiftBatch, targets: ShiftPlan[], series: boolean) => Promise<void>;
@@ -28,7 +29,8 @@ export function AgendaShiftForm({ day, plan, plans, platforms, zone, onSave, onC
   const interval = repeat === 'custom' ? custom : repeat;
   const [until, setUntil] = useState(shiftDay(initial.day, 21));
   const [series, setSeries] = useState(false);
-  const [sync, setSync] = useState(!!plan?.google_sync_enabled);
+  const [sync, setSync] = useState(plan?.google_sync_enabled ?? connected);
+  const [color, setColor] = useState(plan?.color_id ?? null);
   const [reminder, setReminder] = useState(String(plan?.google_reminder_minutes ?? 30));
   const [error, setError] = useState('');
   const [warning, setWarning] = useState('');
@@ -39,7 +41,7 @@ export function AgendaShiftForm({ day, plan, plans, platforms, zone, onSave, onC
   const dates = series ? targets.map(item => localParts(item.scheduled_start_at, zone).day) :
     Array.from(new Set([date, ...extra, ...(Number(interval) > 0 && date && until >= date && until <= shiftDay(date, 365)
       ? eachDay(date, shiftDay(until, 1)).filter((_, i) => i % Number(interval) === 0) : [])])).sort();
-  const batch = dates.map(day => ({ day, ...(overrides[day] ?? hours), platform, sync, reminder: Number(reminder) }));
+  const batch = dates.map(day => ({ day, ...(overrides[day] ?? hours), platform, sync, reminder: Number(reminder), color_id: color }));
   const active = platforms.filter(item => item.active);
   const start = (value: string) => { setWarning(''); setHours({ ...hours, start: value }); };
   const end = (value: string) => { setWarning(''); setHours({ ...hours, end: value }); };
@@ -109,6 +111,7 @@ export function AgendaShiftForm({ day, plan, plans, platforms, zone, onSave, onC
         </div>)}
       </details>}
     </>}
+    <AgendaColors value={color} onChange={setColor} />
     <AppCheckbox label="Sincronizar con Google Calendar" checked={sync} onChange={event => setSync(event.currentTarget.checked)} />
     {sync && <AppSelect label="Aviso antes del turno" name="notice" value={reminder} onValueChange={setReminder}
       options={[0, 5, 10, 15, 30, 60, 120].map(minutes => ({ value: String(minutes), label: minutes ? minutes + ' min antes' : 'Sin aviso' }))} />}

@@ -1,16 +1,16 @@
 import { defaultZone, localParts } from './agenda-time.ts';
 import { eachDay, occurrences, shiftDay, type PlannerEntry } from './planner.ts';
 
-export type PlannerTask = { id: string; title: string; space_id: string | null; due_on: string | null;
+export type PlannerTask = { id: string; title: string; space_id: string | null; due_on: string | null; color_id?: string | null;
   due_time: string | null; end_time: string | null; status: 'pending' | 'in_progress' | 'done' };
-export type ShiftPlan = { id: string; platform_id: string; scheduled_start_at: string; scheduled_end_at: string;
+export type ShiftPlan = { id: string; platform_id: string; scheduled_start_at: string; scheduled_end_at: string; color_id?: string | null;
   status: 'scheduled' | 'cancelled'; started_shift_id: string | null };
 export type WorkShift = { id: string; platform_id: string; started_at: string; ended_at: string | null;
   status: 'active' | 'paused' | 'completed' };
 export type AgendaItem = { key: string; id: string; source: 'block' | 'task' | 'plan' | 'shift' | 'google' | 'reminder';
   shared?: boolean; done?: boolean; allDay?: boolean;
   day: string; start: string | null; end: string | null; title: string; detail: string;
-  categoryId?: string | null; entry?: PlannerEntry };
+  categoryId?: string | null; colorId?: string | null; entry?: PlannerEntry };
 export type TimedAgendaItem = AgendaItem & { startMinute: number; endMinute: number; column: number; columns: number };
 
 export function layoutAgenda(items: AgendaItem[]): TimedAgendaItem[] {
@@ -61,15 +61,16 @@ export function agendaItems({ entries, tasks, plans, shifts, platforms, start, e
 }): AgendaItem[] {
   const items: AgendaItem[] = occurrences(entries, start, end).map(({ entry, day }) => ({ key: `block:${entry.id}:${day}`,
     id: entry.id, source: 'block', day, start: entry.start_time.slice(0, 5), end: entry.end_time.slice(0, 5),
-    title: entry.title, detail: entry.recurrence === 'none' ? 'Bloque' : 'Bloque repetido', categoryId: entry.category_id, shared: !!entry.space_id, entry }));
+    title: entry.title, detail: entry.recurrence === 'none' ? 'Bloque' : 'Bloque repetido', categoryId: entry.category_id, colorId: entry.color_id, shared: !!entry.space_id, entry }));
   for (const task of tasks) if (task.due_on && task.due_on >= start && task.due_on < end) items.push({
     key: `task:${task.id}`, id: task.id, source: 'task', day: task.due_on,
-    start: task.due_time?.slice(0, 5) ?? null, end: task.end_time?.slice(0, 5) ?? null,
+    start: task.due_time?.slice(0, 5) ?? null, end: task.end_time?.slice(0, 5) ?? null, colorId: task.color_id,
     title: task.title, shared: !!task.space_id, done: task.status === 'done', detail: task.status === 'done' ? 'Tarea hecha' : 'Tarea pendiente',
   });
   const platformName = (id: string) => platforms.find((item) => item.id === id)?.name ?? 'Reparto';
   for (const plan of plans) if (plan.status === 'scheduled' && !plan.started_shift_id) items.push(...spanItems('plan', plan.id,
-    platformName(plan.platform_id), 'Turno previsto', plan.scheduled_start_at, plan.scheduled_end_at, start, end, zone));
+    platformName(plan.platform_id), 'Turno previsto', plan.scheduled_start_at, plan.scheduled_end_at, start, end, zone)
+    .map(item => ({ ...item, colorId: plan.color_id })));
   for (const shift of shifts) items.push(...spanItems('shift', shift.id, platformName(shift.platform_id),
     shift.status === 'paused' ? 'Jornada real · en pausa' : shift.status === 'active' ? 'Jornada real · en curso' : 'Jornada real · finalizada',
     shift.started_at, shift.ended_at ?? now, start, end, zone));

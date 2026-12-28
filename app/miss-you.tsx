@@ -22,17 +22,22 @@ export default function MissYou({ client, spaceId, userId, onOpen, hideSend = fa
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState('');
   const [incoming, setIncoming] = useState('');
+  const seenRecords = useRef<Set<string> | null>(null);
   const seenSignals = useRef<Set<string> | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const storageKey = `ourspace:activity:${userId}:${spaceId}`;
 
   const refresh = useCallback(async () => {
-    const [inbox, cravings, wishes, expenses, tasks, goals] = await Promise.all([
+    const [inbox, cravings, wishes, expenses, tasks, blocks, pantry, meals, recipes, goals] = await Promise.all([
       client.rpc('get_miss_you_inbox', { space_key: spaceId }),
       client.from('cravings').select('id,title,created_by,created_at').eq('space_id', spaceId).order('created_at', { ascending: false }).limit(8),
       client.from('wish_items').select('id,title,created_by,created_at').eq('space_id', spaceId).order('created_at', { ascending: false }).limit(8),
       client.from('expenses').select('id,description,entry_kind,owner_id,created_at').eq('space_id', spaceId).order('created_at', { ascending: false }).limit(8),
       client.from('tasks').select('id,title,owner_id,created_at').eq('space_id', spaceId).order('created_at', { ascending: false }).limit(8),
+      client.from('planner_entries').select('id,title,created_at,owner_id').eq('space_id', spaceId).eq('is_template', false).order('created_at', { ascending: false }).limit(8),
+      client.from('pantry').select('id,title,quantity,minimum,expires_on,updated_at').eq('space_id',spaceId),
+      client.from('meal_plan').select('id,day,meal,owner_id,recipe_id').eq('space_id',spaceId).order('day', { ascending: false }).limit(8),
+      client.from('recipes').select('id,title,owner_id').eq('space_id',spaceId),
       client.from('shared_goals').select('id,title,created_by,created_at').eq('space_id', spaceId).order('created_at', { ascending: false }).limit(8),
     ]);
     if (inbox.error || cravings.error || wishes.error || expenses.error || tasks.error || goals.error) {
@@ -55,13 +60,35 @@ export default function MissYou({ client, spaceId, userId, onOpen, hideSend = fa
     }
     seenSignals.current = new Set(next.map((item) => item.id));
     setSignals(next);
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Lima' }).format(new Date());
+    const soon = new Date(Date.parse(today) + 2 * 86400000).toISOString().slice(0, 10);
     const additions: Activity[] = [
+      ...(blocks.data ?? []).filter(item => item.owner_id !== userId).map(item => ({
+        id: 'block:' + item.id, title: 'Nuevo evento: ' + item.title, created_at: item.created_at,
+      })),
+      ...(pantry.data ?? []).filter(item => Number(item.quantity) <= Number(item.minimum) || (item.expires_on && item.expires_on <= soon))
+        .map(item => ({ id: 'stock:' + item.id + ':' + item.updated_at,
+          title: (Number(item.quantity) <= Number(item.minimum) ? 'Reponer: ' : 'Revisar vencimiento: ') + item.title, created_at: item.updated_at })),
+      ...(meals.data ?? []).filter(item => item.owner_id !== userId).map(item => ({
+        id: 'meal:' + item.id + ':' + item.recipe_id, title: item.meal + ' · ' + (recipes.data?.find(r => r.id === item.recipe_id)?.title ?? 'Menú'),
+        created_at: item.day + 'T12:00:00Z',
+      })),
       ...(cravings.data ?? []).filter((item) => item.created_by !== userId).map((item) => ({ id: `craving:${item.id}`, title: `Antojo añadido: ${item.title}`, created_at: item.created_at })),
       ...(wishes.data ?? []).filter((item) => item.created_by !== userId).map((item) => ({ id: `wish:${item.id}`, title: `Deseo añadido: ${item.title}`, created_at: item.created_at })),
       ...(expenses.data ?? []).filter((item) => item.owner_id !== userId).map((item) => ({ id: `entry:${item.id}`, title: `${item.entry_kind === 'income' ? 'Ingreso' : 'Gasto'} añadido: ${item.description}`, created_at: item.created_at })),
       ...(tasks.data ?? []).filter((item) => item.owner_id !== userId).map((item) => ({ id: `task:${item.id}`, title: `Tarea añadida: ${item.title}`, created_at: item.created_at })),
       ...(goals.data ?? []).filter((item) => item.created_by !== userId).map((item) => ({ id: `goal:${item.id}`, title: `Meta añadida: ${item.title}`, created_at: item.created_at })),
     ];
+    const fresh = additions.filter(item => seenRecords.current && !seenRecords.current.has(item.id));
+    seenRecords.current = new Set(additions.map(item => item.id));
+    if (fresh.length) {
+      const title = fresh.length === 1 ? fresh[0].title : fresh.length + ' nuevos avisos de OurSpace';
+      setIncoming(title);
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try { new Notification('OurSpace', { body: title, icon: '/icon-192.png', tag: 'ourspace-activity' }); }
+        catch { /* El aviso permanece visible en la bandeja. */ }
+      }
+    }
     setActivity(additions.sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 12));
   }, [client, spaceId, userId]);
 
@@ -126,7 +153,8 @@ export default function MissYou({ client, spaceId, userId, onOpen, hideSend = fa
       void refresh().catch(() => setMessage('No se pudieron cargar los avisos.'));
       const next = [...new Set([...seenActivity, ...activity.map((item) => item.id)])].slice(-100);
       setSeenActivity(next);
-      window.localStorage.setItem(storageKey, JSON.stringify(next));
+      try { window.localStorage.setItem(storageKey, JSON.stringify(next)); }
+      catch { /* Los avisos leídos se conservan en esta sesión. */ }
     }
     setOpen(!open);
   }
@@ -155,7 +183,7 @@ export default function MissYou({ client, spaceId, userId, onOpen, hideSend = fa
       <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" strokeLinejoin="miter"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
       {unread > 0 && <b>{unread}</b>}</button>}
     <section id="notification-inbox" className="notification-inbox" aria-label="Notificaciones recientes"
-      data-open={open} aria-hidden={!open} inert={!open}>
+      data-open={open && !hideInbox} aria-hidden={!open || hideInbox} inert={!open || hideInbox}>
       <div className="notification-heading"><strong>Notificaciones</strong><button type="button" className="text-button" onClick={() => setOpen(false)}>Cerrar</button></div>
       {recent.length === 0 ? <p>Sin avisos recientes.</p> : <ul>{recent.map((item) => <li key={`${item.kind}:${item.id}`}>
         <span>{item.kind === 'signal' ? '♥ Tu pareja te extraña' : item.title}<small>{dateTime.format(new Date(item.created_at))}</small></span>

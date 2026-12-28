@@ -1,7 +1,7 @@
 import type { MainTab } from './lavender-ui';
 
 export type WorkspaceTab = MainTab | 'movementHistory' | 'home' | 'story' | 'avatar' | 'decor' | 'tasks' | 'taskNew' | 'calendar'
-  | 'goals' | 'chat' | 'expenses' | 'courier' | 'courierAgenda' | 'cycle' | 'lists' | 'wishes' | 'shopping' | 'planner' | 'financePlanning' | 'incomeTarget' | 'debtsFunds' | 'reminders' | 'account' | 'appearance';
+  | 'goals' | 'chat' | 'expenses' | 'courier' | 'courierAgenda' | 'cycle' | 'lists' | 'wishes' | 'shopping' | 'kitchen' | 'planner' | 'financePlanning' | 'incomeTarget' | 'debtsFunds' | 'reminders' | 'account' | 'appearance';
 export const navigationGroups: { label: string; items: { tab: WorkspaceTab; label: string }[] }[] = [
   { label: 'Tu día', items: [
     { tab: 'overview', label: 'Inicio' }, { tab: 'movements', label: 'Movimientos' }, { tab: 'movementHistory', label: 'Historial de movimientos' }, { tab: 'couple', label: 'Pareja' }, { tab: 'more', label: 'Más' }, { tab: 'tasks', label: 'Tareas' },
@@ -14,6 +14,7 @@ export const navigationGroups: { label: string; items: { tab: WorkspaceTab; labe
     { tab: 'avatar', label: 'Mi avatar' }, { tab: 'decor', label: 'Decoración' },
     { tab: 'goals', label: 'Metas' }, { tab: 'chat', label: 'Chat' },
     { tab: 'lists', label: 'Antojos' }, { tab: 'wishes', label: 'Wishlist' }, { tab: 'shopping', label: 'Compras' },
+    { tab: 'kitchen', label: 'Comidas' },
   ] },
   { label: 'Dinero y cuenta', items: [
     { tab: 'expenses', label: 'Gastos' }, { tab: 'financePlanning', label: 'Mis finanzas' }, { tab: 'incomeTarget', label: 'Cuánto necesito generar' }, { tab: 'debtsFunds', label: 'Deudas y fondos' },
@@ -29,7 +30,7 @@ export function mainDestination(tab: WorkspaceTab, origin: string | null): MainT
   if (origin === 'movements' && tab === 'courier') return 'movements';
   switch (tab) {
     case 'home': case 'story': case 'avatar': case 'decor': case 'goals':
-    case 'chat': case 'lists': case 'wishes': case 'couple': return 'couple';
+    case 'chat': case 'lists': case 'wishes': case 'kitchen': case 'couple': return 'couple';
     case 'expenses': case 'movementHistory': case 'movements': case 'financePlanning':
     case 'incomeTarget': case 'debtsFunds': return 'movements';
     case 'tasks': case 'taskNew': case 'planner': case 'calendar': case 'reminders': return 'planner';

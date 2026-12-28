@@ -140,6 +140,7 @@ html body {
 }
 .shell:has([data-os-dock]) .app-toast { bottom: var(--os-dock-space); }
 html:has([data-os-dock]) { scroll-padding-bottom: var(--os-dock-space); }
+.shell:has([data-os-dock]) main > section { scroll-margin-bottom: var(--os-dock-space); }
 .shell main { min-width: 0; }
 button:where(:not([class*="mantine-"], .secondary, .text-button, .danger)), .button-link {
   color: var(--os-on-accent);

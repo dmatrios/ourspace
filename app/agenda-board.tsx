@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { eachDay, monthStart, nextMonth, shiftDay, weekStart } from '../lib/planner';
 import type { AgendaItem } from '../lib/planner-sources';
+import { eventColor } from '../lib/calendar-colors';
 import { GlassButton, GlassSelector, GlassSkeleton } from './design/components';
 import { LavenderIcon } from './lavender-ui';
 import PlannerTimeline from './planner-timeline';
@@ -30,7 +31,8 @@ export function AgendaLoading() {
 }
 
 export function AgendaBoard({ day, today, view, onDay, onView, items, onItem, onNew, onSettings, onGoogle, onToggle, onStart,
-  canStart, categories, scope, busy, connected, undated, onSlot }: {
+  canStart, categories, scope, busy, connected, undated, onSlot, zone }: {
+  zone?: string;
   day: string; today: string; view: View; onDay: (day: string) => void; onView: (view: View) => void;
   items: AgendaItem[]; onItem: (item: AgendaItem) => void; onNew: () => void; onSettings: () => void; onGoogle: () => void;
   onToggle: (item: AgendaItem) => void; onStart: (item: AgendaItem) => void; canStart: (item: AgendaItem) => boolean;
@@ -49,7 +51,9 @@ export function AgendaBoard({ day, today, view, onDay, onView, items, onItem, on
     return map;
   }, [items]);
   const chosen = byDay.get(day) ?? [];
+  const turns = chosen.filter(item => item.source === 'plan').length;
   const [expanded, setExpanded] = useState(false);
+  const color = (item: AgendaItem) => eventColor(item.colorId) ?? categories.find(c => c.id === item.categoryId)?.color;
   const weekEnd = shiftDay(end, -1);
   const heading = view === 'month' ? labelDay(day, { month: 'long', year: 'numeric' }) : view === 'week'
     ? (start.slice(0, 7) === weekEnd.slice(0, 7) ? String(Number(start.slice(-2))) : labelDay(start)) + '–' + labelDay(weekEnd)
@@ -62,7 +66,7 @@ export function AgendaBoard({ day, today, view, onDay, onView, items, onItem, on
   }
   function rows(list: AgendaItem[]) {
     return list.map(item => <article key={item.key} data-tone={tone(item)} className={styles.event}
-      style={{ borderLeftColor: categories.find(c => c.id === item.categoryId)?.color ?? undefined }}>
+      style={color(item) ? { '--color': color(item) } as React.CSSProperties : undefined}>
       {item.source === 'task' ? <button className={styles.toggle} type="button" role="checkbox" aria-checked={item.done}
         aria-label={item.title} disabled={busy} onClick={() => onToggle(item)}>{item.done && <LavenderIcon name="check" size={16} />}</button>
         : <LavenderIcon name={icons[item.source]} />}
@@ -96,7 +100,7 @@ export function AgendaBoard({ day, today, view, onDay, onView, items, onItem, on
         return <button type="button" key={date} aria-pressed={date === day} data-outside={view === 'month' && date.slice(0, 7) !== day.slice(0, 7)}
           aria-label={labelDay(date) + ' · ' + entries.length + ' actividades'} onClick={() => onDay(date)}>
           {Number(date.slice(-2))}
-          {view === 'month' && <span>{Array.from(new Set(entries.map(tone))).slice(0, 4).map(kind => <i key={kind} data-tone={kind} />)}</span>}
+          {view === 'month' && <span>{entries.slice(0, 4).map(item => <i key={item.key} data-tone={tone(item)} style={{ background: color(item) ?? undefined }} />)}</span>}
         </button>;
       })}
     </div>}
@@ -104,8 +108,8 @@ export function AgendaBoard({ day, today, view, onDay, onView, items, onItem, on
       <h2>{capitalize(labelDay(day, { weekday: 'long', day: 'numeric', month: 'short' }))}</h2>
       {chosen.length ? rows(chosen) : <p>Sin actividades para este día.</p>}
     </section> : <>
-      {view === 'day' && <div className={styles.count}>{chosen.filter(item => item.source === 'task' && !item.done).length} pendientes · {chosen.filter(item => item.source === 'plan').length} turnos</div>}
-      <PlannerTimeline days={days} byDay={byDay} categories={categories} selected={day}
+      {view === 'day' && <div className={styles.count}>{chosen.filter(item => item.source === 'task' && !item.done).length} pendientes · {turns} {turns === 1 ? 'turno' : 'turnos'}</div>}
+      <PlannerTimeline days={days} byDay={byDay} categories={categories} selected={day} zone={zone}
         onDay={date => { onDay(date); onView('day'); }} onCreate={onSlot} onItem={onItem}
         onToggle={onToggle} onStart={onStart} canStart={canStart} />
       {view === 'week' && <div className={styles.legend}>{Object.entries(sourceNames).map(([key, value]) =>

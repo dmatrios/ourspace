@@ -4,6 +4,7 @@ export type PlannerEntry = {
   owner_id: string;
   space_id: string | null;
   category_id: string | null;
+  color_id?: string | null;
   title: string;
   starts_on: string | null;
   start_time: string;

@@ -53,7 +53,7 @@ export function useCourierWork({ client, userId, onRoleChange, initialSection = 
       client.from('courier_vehicles').select('name,odometer_km').eq('user_id', userId).maybeSingle(),
       allRows<Shift>(client, 'courier_shifts', 'id,platform_id,status,started_at,ended_at,odometer_start,odometer_end,opening_cash,cash_counted'),
       allRows<Pause>(client, 'courier_pauses', 'id,shift_id,started_at,ended_at,odometer_pause,odometer_resume'),
-      allRows<ShiftPlan>(client, 'courier_shift_plans', 'id,platform_id,scheduled_start_at,scheduled_end_at,status,started_shift_id,google_sync_enabled,google_reminder_minutes,google_event_id,google_sync_status')
+      allRows<ShiftPlan>(client, 'courier_shift_plans', 'id,platform_id,scheduled_start_at,scheduled_end_at,status,started_shift_id,color_id,google_sync_enabled,google_reminder_minutes,google_event_id,google_sync_status')
         .then((data) => ({ data, error: null as unknown }))
         .catch((error: unknown) => ({ data: [] as ShiftPlan[], error })),
     ]);

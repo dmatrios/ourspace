@@ -63,6 +63,7 @@ export function CoupleView({ state, data, goals, pending, spaceId, onNavigate, o
     ['cart', 'Antojos', 'lists', count(summary?.cravings, 'guardados')],
     ['list', 'Wishlist', 'wishes', count(summary?.wishes, 'artículos')],
     ['wallet', 'Compras', 'shopping', count(summary?.plans, 'planes')],
+    ['cart', 'Comidas', 'kitchen', 'Menú y recetas'],
   ] as const;
   const rows = [
     ['tasks', 'Tareas', 'coupleTasks', shared ? count(pending, 'pendientes') : ''],

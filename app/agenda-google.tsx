@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { AgendaColors } from './agenda-colors';
 import { eachDay } from '../lib/planner';
 import { localInstant, localParts } from '../lib/agenda-time';
 import { spanItems, type AgendaItem } from '../lib/planner-sources';
@@ -63,7 +64,7 @@ export function googleItems(events: CalendarEvent[], start: string, end: string,
       }
     }
   }
-  return rows;
+  return rows.map(row => ({ ...row, colorId: events.find(event => event.id === row.id)?.colorId }));
 }
 
 export function GoogleEventForm({ event, zone, onSaved, onBusy }: {
@@ -71,6 +72,7 @@ export function GoogleEventForm({ event, zone, onSaved, onBusy }: {
 }) {
   const { token, expire } = useGoogleCalendarAuth();
   const [error, setError] = useState('');
+  const [color, setColor] = useState(event.colorId ?? null);
   const editable = !!token && event.organizer?.self && !!event.etag && !!event.start?.dateTime && !!event.end?.dateTime;
   const from = event.start?.dateTime ? localParts(event.start.dateTime, zone) : null;
   const to = event.end?.dateTime ? localParts(event.end.dateTime, zone) : null;
@@ -88,7 +90,7 @@ export function GoogleEventForm({ event, zone, onSaved, onBusy }: {
       const finish = localInstant(end, endTime, zone);
       if (finish <= dateTime) throw new Error('La hora final debe ser posterior.');
       await calendarRequest(token!, endpoint + '/' + encodeURIComponent(event.id), 'PATCH', {
-        summary: data.get('summary'), start: { dateTime, timeZone: zone }, end: { dateTime: finish, timeZone: zone },
+        summary: data.get('summary'), colorId: color, start: { dateTime, timeZone: zone }, end: { dateTime: finish, timeZone: zone },
       }, event.etag);
       onSaved();
     } catch (error) {
@@ -97,6 +99,7 @@ export function GoogleEventForm({ event, zone, onSaved, onBusy }: {
     } finally { onBusy(false); }
   }}>
     <AppInput label="Título" name="summary" defaultValue={event.summary} required />
+    <AgendaColors value={color} onChange={setColor} />
     <AppInput label="Inicio" type="datetime-local" name="start" defaultValue={from.day + 'T' + from.time} required />
     <AppInput label="Fin" type="datetime-local" name="end" defaultValue={to.day + 'T' + to.time} required />
     {event.recurringEventId && <p>Se modificará solo esta ocurrencia.</p>}

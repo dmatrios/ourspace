@@ -352,3 +352,27 @@ test("Metas personales y compartidas respetan el ámbito y el fondo registra cad
   await as(a, "insert into finance_fund_entries(fund_id,author_id,amount) values ($1,$2,-25)", [fund, a]);
   assert.equal(Number(await value(b, "select current_value from goal_list where id=$1", [goal.id])), 100);
 });
+
+test("Compras por tienda, cantidades y gasto único, con inventario y menú de pareja", async () => {
+  const home = await value(a, "select id from spaces");
+  const receipt = crypto.randomUUID();
+  const lines = [{ title: "Arroz", unit: "kg", quantity: "2", amount: "8.50" },
+    { title: "Leche", unit: "l", quantity: "1", amount: "4.50" }];
+  const args = [receipt, home, "Mercado", "2026-01-01", JSON.stringify(lines)];
+  const purchase = "select record_purchase($1,$2,$3,$4,$5,'food')";
+  await value(a, purchase, args);
+  await value(a, purchase, args);
+  assert.equal(Number(await value(b, "select amount from expenses where description='Compra · Mercado'")), 13);
+  assert.equal(Number(await value(a, "select count(*) from expenses where description='Compra · Mercado'")), 1);
+  assert.deepEqual(await value(b, "select lines from shopping_receipts where id=$1", [receipt]), lines);
+  const personal = crypto.randomUUID();
+  await value(a, purchase, [personal, null, "Tienda", "2026-01-01", JSON.stringify(lines)]);
+  assert.deepEqual(await as(b, "select id from shopping_receipts where id=$1", [personal]), []);
+  await as(a, "insert into pantry(space_id,owner_id,title,quantity,unit,minimum) values ($1,$2,'Arroz',2,'kg',1)", [home,a]);
+  await as(b, "update pantry set quantity=1 where title='Arroz'");
+  assert.equal(Number(await value(a, "select quantity from pantry where title='Arroz'")), 1);
+  const recipe = await value(b, "insert into recipes(space_id,owner_id,title,ingredients,instructions) values ($1,$2,'Arroz con leche','Arroz','Cocinar') returning id", [home,b]);
+  await as(a, "insert into meal_plan(space_id,owner_id,day,meal,recipe_id) values ($1,$2,'2026-01-05','Cena',$3)", [home,a,recipe]);
+  assert.equal(await value(b, "select recipe_id from meal_plan where meal='Cena'"), recipe);
+  await assert.rejects(as(b, "insert into pantry(space_id,owner_id,title,quantity,unit,minimum) values ($1,$2,'Pan',1,'unidad',0)", [home,a]));
+});

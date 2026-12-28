@@ -34,23 +34,27 @@ export function WorkspaceHeader({ tab, mainTab, navigate, client, userId, paired
     onSignOut: () => Promise<void>;
   }) {
   const root = mainTab === 'movements' ? 'movementHistory' : mainTab;
-  if (tab === 'goals' || tab === 'movementHistory' || tab === 'movements' || tab === 'expenses' || tab === 'courier' || tab === 'planner') return null;
+  const standalone = tab === 'goals' || tab === 'movementHistory' || tab === 'movements' || tab === 'expenses' || tab === 'courier' || tab === 'planner';
   const showBack = tab !== root || tab === 'more';
   function goBack() {
     if (tab === 'courier' && mainTab === 'movements') navigate('movementHistory', null, 'work');
     else navigate(tab === 'more' ? 'overview' : root);
   }
 
-  if (isHouseTab(tab)) return <HouseHeader tab={tab} onBack={goBack} onSettings={() => navigate('more')} />;
-
-  return <header className={styles.header}>
+  const house = isHouseTab(tab);
+  return <>
+    {house && <HouseHeader tab={tab} onBack={goBack} onSettings={() => navigate('more')} />}
+    <header className={styles.header} data-compact={standalone || house}>
+    {!standalone && !house && <>
     {showBack ? <GlassButton variant="secondary" onClick={goBack}>
       <LavenderIcon name="back" size={18} />Volver
     </GlassButton> : <LavenderBrand />}
+    </>}
     <div className={styles.actions}>
       {tab === 'couple' && <GlassButton variant="icon" aria-label="Chat" onClick={() => navigate('chat')}><LavenderIcon name="chat" /></GlassButton>}
-      {pairedSpaceId && <MissYou client={client} spaceId={pairedSpaceId} userId={userId} hideSend={tab === 'overview'} hideInbox={tab === 'couple'} />}
-      {tab !== 'couple' && <Menu position="bottom-end" width={218} withinPortal shadow="md">
+      {pairedSpaceId && <MissYou key={pairedSpaceId} client={client} spaceId={pairedSpaceId} userId={userId}
+        hideSend={tab !== 'couple'} hideInbox={standalone || house} />}
+      {!standalone && !house && tab !== 'couple' && <Menu position="bottom-end" width={218} withinPortal shadow="md">
         <Menu.Target>
           <GlassButton variant="icon" aria-label="Perfil y opciones"><LavenderIcon name="profile" /></GlassButton>
         </Menu.Target>
@@ -63,7 +67,8 @@ export function WorkspaceHeader({ tab, mainTab, navigate, client, userId, paired
         </Menu.Dropdown>
       </Menu>}
     </div>
-  </header>;
+  </header>
+  </>;
 }
 
 export function WorkspaceDock({ tab, mainTab, navigate }: Navigation) {

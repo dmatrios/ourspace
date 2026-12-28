@@ -15,7 +15,7 @@ export type Space = { id: string; owner_id: string; state: 'waiting' | 'paired' 
 export type Task = {
   id: string; space_id: string | null; title: string; completed: boolean;
   status: TaskStatus; priority: TaskPriority; due_on: string | null; due_time: string | null; end_time: string | null;
-  requirements: string | null; created_at: string; completed_at: string | null;
+  requirements: string | null; created_at: string; completed_at: string | null; color_id?: string | null;
 };
 export type WorkspaceSession = { client: Client; userId: string; email: string; onSignOut: () => Promise<void> };
 
@@ -61,7 +61,7 @@ export function useWorkspaceData({ client, userId }: Pick<WorkspaceSession, 'cli
     const current = ++generation.current;
     const [home, list, request] = await Promise.all([
       client.from('spaces').select('id,owner_id,state').maybeSingle(),
-      readPages<Task>((from, to) => client.from('tasks').select('id,space_id,title,completed,status,priority,due_on,due_time,end_time,requirements,created_at,completed_at', { count: 'exact' }).order('id').range(from, to)).then(data => ({ data, error: null })),
+      readPages<Task>((from, to) => client.from('tasks').select('id,space_id,title,completed,status,priority,due_on,due_time,end_time,requirements,color_id,created_at,completed_at', { count: 'exact' }).order('id').range(from, to)).then(data => ({ data, error: null })),
       client.rpc('pending_partner'),
     ]);
     if (current !== generation.current) return;

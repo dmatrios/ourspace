@@ -4,6 +4,8 @@ import './styles/shopping.css';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { connect } from '../lib/supabase';
 import { allRows } from '../lib/supabase-pages';
+import { PurchaseForm, PurchaseHistory } from './shopping-receipts';
+import { GlassButton, GlassSelector } from './design/components';
 import { moneyFromCents } from './lavender-money';
 import { AppInput, AppLabel, AppSelect } from './ui-fields';
 import { LavenderIcon } from './lavender-ui';
@@ -40,8 +42,9 @@ export default function Shopping({ client, userId, spaceId, canShare, initialSco
   const [movements, setMovements] = useState<Movement[]>([]);
   const [selected, setSelected] = useState('');
   const [cadence, setCadence] = useState<'fortnightly' | 'monthly'>('fortnightly');
-  const [category, setCategory] = useState('food');
-  const [buying, setBuying] = useState<Item | null>(null);
+  const [view, setView] = useState<'plans' | 'history'>('plans');
+  const [revision, setRevision] = useState(0);
+  const [buying, setBuying] = useState<Item | true | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -95,21 +98,17 @@ export default function Shopping({ client, userId, spaceId, canShare, initialSco
       if (saveError) throw saveError; form.reset();
     }, 'Artículo añadido a la lista.');
   }
-  function purchase(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (!buying) return;
-    const amount = String(new FormData(event.currentTarget).get('actual_amount') ?? '');
-    if (!validAmount(amount)) { setMessage('Escribe el importe pagado.'); return; }
-    void mutate(async () => {
-      const { error: saveError } = await client.rpc('purchase_shopping_item', { p_item_id: buying.id, p_amount: amount, p_category: category });
-      if (saveError) throw saveError; setBuying(null);
-    }, 'Compra registrada como gasto.');
-  }
   return <section className="shopping-page">
     <div className="lav-page-heading"><h1>Compras</h1><p>Organiza lo que necesitas y decide cuánto puedes gastar.</p></div>
     <nav className="section-tabs" aria-label="Compras de"><button type="button" aria-current={scope === 'personal' ? 'page' : undefined} onClick={() => { setScope('personal'); setSelected(''); setBuying(null); }}>Personal</button>
       {canShare && <button type="button" aria-current={scope === 'shared' ? 'page' : undefined} onClick={() => { setScope('shared'); setSelected(''); setBuying(null); }}>Pareja</button>}</nav>
     {message && <p role="status" className="lav-inline-status">{message}</p>}
     {!loaded ? <LoadingState label="Cargando compras…" /> : error ? <LoadError onRetry={() => void refresh()} /> : <>
+      <GlassButton onClick={() => setBuying(true)}>Registrar compra</GlassButton>
+      <GlassSelector label="Compras" value={view} onChange={setView} options={[
+        { value: 'plans', label: 'Planes' }, { value: 'history', label: 'Historial y precios' },
+      ]} />
+      {view === 'history' ? <PurchaseHistory key={scope + revision} client={client} spaceId={scope === 'shared' ? spaceId : null} /> : <>
       <form className="shopping-form" onSubmit={addPlan}><h2>Nuevo período</h2>
         <AppSelect label="Frecuencia" name="cadence" value={cadence} options={[{ value: 'fortnightly', label: 'Quincenal · 15 días' }, { value: 'monthly', label: 'Mensual' }]} onValueChange={(value) => setCadence(value as typeof cadence)} />
         <AppLabel>Comienza el<AppInput type="date" name="starts_on" defaultValue={todayLima()} required /></AppLabel>
@@ -133,17 +132,21 @@ export default function Shopping({ client, userId, spaceId, canShare, initialSco
         </form>
         <h3>Lista de compras</h3>
         {related.length ? <ul className="shopping-items">{related.map((item) => <li key={item.id}><span><strong>{item.title}</strong><small>{item.expense_id ? 'Pagado · gasto registrado' : `Estimado ${moneyFromCents(cents(item.estimated_amount))}`}</small></span>
-          {!item.expense_id && <div className="shopping-actions"><button type="button" className="secondary" onClick={() => { setBuying(item); setCategory('food'); }}>Registrar compra</button>
+          {!item.expense_id && <div className="shopping-actions"><button type="button" className="secondary" onClick={() => { setBuying(item); }}>Registrar compra</button>
             <button type="button" className="secondary" disabled={busy} onClick={() => void mutate(async () => {
               const { error: saveError } = await client.from('shopping_items').delete().eq('id', item.id); if (saveError) throw saveError;
             }, 'Artículo quitado de la lista.')}>Quitar</button></div>}</li>)}</ul> : <p>Agrega lo que planeas comprar.</p>}
-        {buying && <form className="shopping-form" onSubmit={purchase}><h3>Registrar {buying.title}</h3><p>Confirma el importe que pagaste; se añadirá una sola vez a tus gastos.</p>
-          <AppLabel>Importe pagado (S/)<AppInput type="number" name="actual_amount" min="0.01" step="0.01" defaultValue={buying.estimated_amount} required /></AppLabel>
-          <AppSelect label="Categoría del gasto" name="category" value={category} options={categories} onValueChange={setCategory} />
-          <div className="shopping-actions"><button disabled={busy}>Guardar gasto</button><button type="button" className="secondary" onClick={() => setBuying(null)}>Cancelar</button></div></form>}
         <form className="shopping-form" onSubmit={addItem}><h3>Añadir artículo</h3><AppLabel>Nombre<AppInput name="title" maxLength={160} required /></AppLabel>
           <AppLabel>Precio estimado (S/)<AppInput type="number" name="estimated_amount" min="0.01" step="0.01" required /></AppLabel><button disabled={busy}>Añadir a la lista</button></form>
       </div> : <p className="lav-inline-status">Crea tu primer período de compras para comenzar.</p>}
+      </>}
+      {buying && <PurchaseForm client={client} spaceId={scope === 'shared' ? spaceId : null}
+        item={buying === true ? undefined : buying} categories={categories} today={todayLima()}
+        onClose={() => setBuying(null)} onSaved={() => {
+          setMessage('Compra registrada como gasto.');
+          setRevision(current => current + 1);
+          void refresh();
+        }} />}
     </>}
   </section>;
 }

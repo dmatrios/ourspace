@@ -7,6 +7,9 @@
   padding-block: max(var(--os-space-3), env(safe-area-inset-top)) var(--os-space-3);
 }
 .header:has(+ main) { margin-bottom: .15rem; }
+.header[data-compact=true] { padding: 0; margin: 0; height: 0; }
+.header[data-compact=true] .actions { display: contents; }
+.actions :global(.notification-inbox) { width: min(26rem, 100%); }
 .actions { display: flex; align-items: center; gap: var(--os-space-2); }
 .actions :global(.notification-inbox) {
   left: auto;

@@ -31,6 +31,7 @@ const CoupleLists = dynamic(() => import('./couple-lists'), { ssr: false, loadin
 const Reminders = dynamic(() => import('./reminders'), { ssr: false, loading: () => <LoadingState /> });
 const CourierWork = dynamic(() => import('./courier-work'), { ssr: false, loading: () => <GlassSkeleton label="Cargando Reparto" rows={[[42, 38, 25], [48, 100], [36, 65], [55, 50, 50], [115, 100]]} /> });
 const Shopping = dynamic(() => import('./shopping'), { ssr: false, loading: () => <LoadingState label="Cargando compras…" /> });
+const Kitchen = dynamic(() => import('./kitchen'), { ssr: false, loading: () => <LoadingState label="Cargando cocina…" /> });
 const Planner = dynamic(() => import('./planner'), { ssr: false, loading: () => <AgendaLoading /> });
 const FinancePlanning = dynamic(() => import('./finance-planning'), { ssr: false, loading: () => <LoadingState label="Cargando tus finanzas…" /> });
 const IncomeTarget = dynamic(() => import('./income-target'), { ssr: false, loading: () => <LoadingState label="Preparando tu plan…" /> });
@@ -102,6 +103,8 @@ export default function Workspace({ client, userId, email, onSignOut }: Workspac
         <MoreHub onNavigate={openHubDestination} />
       ) : tab === 'appearance' ? (
         <Appearance />
+      ) : tab === 'kitchen' ? (
+        <Kitchen key={sharedSpaceId} client={client} userId={userId} spaceId={sharedSpaceId} today={today} onPair={() => navigate('home')} />
       ) : tab === 'shopping' ? (
         <Shopping client={client} userId={userId} spaceId={space?.id ?? null} canShare={canEditHome}
           initialScope={mainTab === 'couple' ? 'shared' : 'personal'} />

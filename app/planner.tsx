@@ -3,6 +3,8 @@ import './styles/planner.css';
 
 import { BottomSheet } from './design/bottom-sheet';
 import { GlassButton } from './design/components';
+import { syncBlock } from './agenda-block-sync';
+import { AgendaColors } from './agenda-colors';
 import { AgendaBoard, AgendaLoading, agendaRange, type Scope, type View } from './agenda-board';
 import { AgendaTaskForm, type AgendaTask, type TaskFields } from './agenda-task';
 import { AgendaReminder, type Reminder } from './agenda-reminder';
@@ -29,7 +31,7 @@ type Client = NonNullable<ReturnType<typeof connect>>;
 type Category = { id: string; owner_id: string; space_id: string | null; name: string; color: string | null };
 type EntryScope = 'personal' | 'shared';
 type Section = 'agenda' | 'categories' | 'templates';
-type Draft = { id: string | null; title: string; day: string; start: string; end: string; categoryId: string;
+type Draft = { id: string | null; title: string; day: string; start: string; end: string; categoryId: string; color: string | null;
   recurrence: Recurrence; until: string; scope: EntryScope };
 const recurrenceOptions = [{ value: 'none', label: 'No repetir' }, { value: 'daily', label: 'Cada día' },
   { value: 'weekly', label: 'Cada semana' }, { value: 'monthly', label: 'Cada mes' }];
@@ -40,11 +42,11 @@ function freshDraft(day: string, scope: EntryScope, zone: string): Draft {
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
   const start = Math.min(hour + 1, 22);
   return { id: null, title: '', day, start: `${String(start).padStart(2, '0')}:00`, end: `${String(start + 1).padStart(2, '0')}:00`,
-    categoryId: '', recurrence: 'none', until: '', scope };
+    categoryId: '', color: null, recurrence: 'none', until: '', scope };
 }
 function entryDraft(entry: PlannerEntry): Draft {
   return { id: entry.id, title: entry.title, day: entry.starts_on ?? todayLima(), start: entry.start_time.slice(0, 5),
-    end: entry.end_time.slice(0, 5), categoryId: entry.category_id ?? '', recurrence: entry.recurrence,
+    end: entry.end_time.slice(0, 5), categoryId: entry.category_id ?? '', color: entry.color_id ?? null, recurrence: entry.recurrence,
     until: entry.repeat_until ?? '', scope: entry.space_id ? 'shared' : 'personal' };
 }
 
@@ -74,7 +76,8 @@ export default function Planner({ client, userId, spaceId, canShare, tasks, onOp
   const requestId = useRef('');
   const pendingStart = useRef<ShiftPlan | undefined>(undefined);
   const generation = useRef(0);
-  const { token } = useGoogleCalendarAuth();
+  const { token, expire } = useGoogleCalendarAuth();
+  const [publish, setPublish] = useState(false);
   const [entries, setEntries] = useState<PlannerEntry[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [plans, setPlans] = useState<ShiftPlan[]>([]);
@@ -95,7 +98,7 @@ export default function Planner({ client, userId, spaceId, canShare, tasks, onOp
     const request = ++generation.current;
     try {
       const [nextEntries, nextCategories, nextPlans, nextShifts, nextPlatforms, notices, transport] = await Promise.all([
-        allRows<PlannerEntry>(client, 'planner_entries', 'id,owner_id,space_id,category_id,title,starts_on,start_time,end_time,recurrence,repeat_until,is_template'),
+        allRows<PlannerEntry>(client, 'planner_entries', 'id,owner_id,space_id,category_id,color_id,title,starts_on,start_time,end_time,recurrence,repeat_until,is_template'),
         allRows<Category>(client, 'planner_categories', 'id,owner_id,space_id,name,color'),
         allRows<ShiftPlan>(client, 'courier_shift_plans', '*'),
         allRows<WorkShift>(client, 'courier_shifts', 'id,platform_id,started_at,ended_at,status'),
@@ -141,6 +144,7 @@ export default function Planner({ client, userId, spaceId, canShare, tasks, onOp
   }
   const external = googleItems(google.events.filter(event => {
     const link = event.extendedProperties?.private;
+    if (link?.ourspace_user === userId && visibleEntries.some(item => !item.space_id && item.id === link.ourspace_block)) return false;
     return !(link?.ourspace_user === userId && authorized.some(item => item.id === link.ourspace_task && !item.space_id))
       && !plans.some(plan => plan.google_event_id === event.id || plan.id === link?.ourspace_shift_plan);
   }), start, end, zone);
@@ -166,10 +170,11 @@ export default function Planner({ client, userId, spaceId, canShare, tasks, onOp
 
   function openNew(date = day) {
     setOverlapAcknowledged(false);
+    setPublish(!!token);
     setDraft(freshDraft(date, scope === 'shared' ? 'shared' : 'personal', zone));
     setPanel('block');
   }
-  function openExisting(entry: PlannerEntry) { setOverlapAcknowledged(false); setDraft(entryDraft(entry)); setPanel('block'); }
+  function openExisting(entry: PlannerEntry) { setPublish(!!token); setOverlapAcknowledged(false); setDraft(entryDraft(entry)); setPanel('block'); }
   async function saveEntry(asTemplate = false) {
     if (!draft || busy) return;
     const title = draft.title.trim();
@@ -183,14 +188,25 @@ export default function Planner({ client, userId, spaceId, canShare, tasks, onOp
     setBusy(true); setMessage('');
     try {
       const payload = { title, owner_id: userId, space_id: draft.scope === 'shared' ? spaceId : null,
-        category_id: draft.categoryId || null, starts_on: asTemplate ? null : draft.day,
+        category_id: draft.categoryId || null, color_id: draft.color, starts_on: asTemplate ? null : draft.day,
         start_time: draft.start, end_time: draft.end, recurrence: draft.recurrence,
         repeat_until: asTemplate || draft.recurrence === 'none' ? null : draft.until || null, is_template: asTemplate };
       const result = draft.id && !asTemplate
-        ? await client.from('planner_entries').update({ title, category_id: payload.category_id, starts_on: payload.starts_on,
+        ? await client.from('planner_entries').update({ title, category_id: payload.category_id, color_id: payload.color_id, starts_on: payload.starts_on,
           start_time: payload.start_time, end_time: payload.end_time, recurrence: payload.recurrence, repeat_until: payload.repeat_until }).eq('id', draft.id).select('id').maybeSingle()
         : await client.from('planner_entries').insert(payload).select('id').maybeSingle();
       if (result.error || !result.data) throw result.error ?? new Error('Block unavailable');
+      if (!asTemplate && publish && token && !payload.space_id) {
+        try {
+          await syncBlock(token, { ...payload, id: result.data.id }, zone, categories.find(item => item.id === payload.category_id)?.color);
+        } catch (error) {
+          if (error instanceof Error && error.message === 'expired') expire();
+          await refresh();
+          setDraft({ ...draft, id: result.data.id });
+          setMessage('Bloque guardado en OurSpace. Revisa los permisos o los cambios en Google antes de sincronizar otra vez.');
+          return;
+        }
+      }
       await refresh(); setClosing(true); setOverlapAcknowledged(false);
       setMessage(asTemplate ? 'Plantilla guardada.' : draft.id ? 'Bloque actualizado.' : 'Bloque agendado.');
     } catch { setMessage('No se pudo guardar. Revisa la conexión e inténtalo de nuevo.'); }
@@ -200,6 +216,7 @@ export default function Planner({ client, userId, spaceId, canShare, tasks, onOp
     if (busy || !await confirmAction(`¿Quitar «${entry.title}»${entry.recurrence !== 'none' && !entry.is_template ? ' y todas sus repeticiones' : ''}?`)) return;
     setBusy(true); setMessage('');
     try {
+      if (token && publish) await syncBlock(token, entry, zone, null, true);
       const { error: removeError } = await client.from('planner_entries').delete().eq('id', entry.id);
       if (removeError) throw removeError;
       await refresh(); setClosing(true); setMessage(entry.is_template ? 'Plantilla quitada.' : 'Bloque quitado.');
@@ -294,7 +311,7 @@ export default function Planner({ client, userId, spaceId, canShare, tasks, onOp
       token={token} userId={userId} zone={zone} client={client} onTaskSave={onTaskSave}
       onRefresh={() => { setRevision(count => count + 1); void refresh(); }} />}
     {!loaded ? <AgendaLoading /> : error ? <LoadError onRetry={() => void refresh()} /> :
-      <AgendaBoard day={day} today={today} view={view} onDay={setDay} onView={setView} items={all.filter(matches)}
+      <AgendaBoard day={day} today={today} zone={zone} view={view} onDay={setDay} onView={setView} items={all.filter(matches)}
         onItem={openItem} onNew={() => openPanel('new')} onSettings={() => openPanel('settings')} onGoogle={() => onNavigate('calendar')}
         onToggle={item => onToggle(item.id)} onStart={startShift} canStart={canStart} categories={categories} scope={scope}
         busy={busy} connected={!!token} undated={undated.filter(matches)} onSlot={(date, hour) => {
@@ -364,6 +381,9 @@ export default function Planner({ client, userId, spaceId, canShare, tasks, onOp
           <AppTimeInput label="Hasta" value={draft.end} onChange={(value) => { setDraft({ ...draft, end: value }); setOverlapAcknowledged(false); }} required /></div>
         <AppSelect label="Categoría" name="category" value={draft.categoryId || 'none'} options={[{ value: 'none', label: 'Sin categoría' }, ...activeCategories.map((item) => ({ value: item.id, label: item.name }))]}
           onValueChange={(value) => setDraft({ ...draft, categoryId: value === 'none' ? '' : value })} />
+        {draft.scope === 'personal' && token && <label><input type="checkbox" checked={publish}
+          onChange={event => setPublish(event.target.checked)} /> Sincronizar con Google Calendar</label>}
+        <AgendaColors value={draft.color} onChange={color => setDraft({ ...draft, color })} />
         <AppSelect label="Repetición" name="recurrence" value={draft.recurrence} options={recurrenceOptions}
           onValueChange={(value) => { setDraft({ ...draft, recurrence: value as Recurrence }); setOverlapAcknowledged(false); }} />
         {draft.recurrence !== 'none' && <AppInput type="date" label="Repetir hasta (opcional)" min={draft.day} max={shiftDay(draft.day, 730)} value={draft.until}

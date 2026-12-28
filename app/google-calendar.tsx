@@ -6,10 +6,11 @@ import StatusBadge from './status-badge';
 import { agendaZone, localInstant } from '../lib/agenda-time';
 import { useGoogleCalendarAuth } from './google-calendar-auth';
 
-export type CalendarTask = { space_id?: string | null; id: string; title: string; due_on: string | null; due_time: string | null; end_time: string | null; requirements: string | null; completed: boolean };
+export type CalendarTask = { color_id?: string | null; space_id?: string | null; id: string; title: string; due_on: string | null; due_time: string | null; end_time: string | null; requirements: string | null; completed: boolean };
 export type CalendarEvent = { etag?: string; status?: string; recurringEventId?: string; organizer?: { self?: boolean };
+  colorId?: string | null; recurrence?: string[];
   id: string; summary?: string; description?: string; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string };
-  extendedProperties?: { private?: { ourspace_task?: string; ourspace_user?: string; ourspace_shift_plan?: string; ourspace_version?: string } };
+  extendedProperties?: { private?: { ourspace_block?: string; ourspace_task?: string; ourspace_user?: string; ourspace_shift_plan?: string; ourspace_version?: string } };
 };
 
 export const endpoint = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
@@ -30,6 +31,7 @@ export function eventBody(task: CalendarTask, userId: string) {
   const body = {
     id: `a${task.id.replaceAll('-', '')}`,
     summary: `Our Space · ${task.title}`,
+    colorId: task.color_id ?? null,
     description: task.requirements ? `Qué hace falta: ${task.requirements}` : 'Tarea de Our Space',
     start: { dateTime: start.toISOString(), timeZone: zone },
     end: { dateTime: taskEnd(task, start, zone).toISOString(), timeZone: zone },
@@ -40,7 +42,10 @@ export function eventBody(task: CalendarTask, userId: string) {
 }
 
 export function version(event: CalendarEvent) {
-  const value = JSON.stringify([event.summary, event.description, Date.parse(event.start?.dateTime ?? ''), Date.parse(event.end?.dateTime ?? '')]);
+  const parts = [event.summary, event.description, Date.parse(event.start?.dateTime ?? ''), Date.parse(event.end?.dateTime ?? '')];
+  if (event.colorId || event.recurrence?.length) parts.push(event.colorId ?? undefined);
+  if (event.recurrence?.length) parts.push(event.recurrence.join(';'));
+  const value = JSON.stringify(parts);
   let hash = 0;
   for (const letter of value) hash = Math.imul(hash, 31) + letter.charCodeAt(0) | 0;
   return String(hash);
@@ -114,15 +119,14 @@ async function syncEvents(token: string, userId: string, tasks: CalendarTask[]):
 export default function GoogleCalendar({ userId, tasks, dataReady = false, active = false }: { userId: string; tasks: CalendarTask[]; dataReady?: boolean; active?: boolean }) {
   const { ready, token, connect, revoke: revokeAccess, expire, retry, error: authError } = useGoogleCalendarAuth();
   const [syncRequest, setSyncRequest] = useState(0);
-  const [syncEnabled, setSyncEnabled] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [message, setMessage] = useState('');
   const lastSync = useRef('');
-  const fingerprint = agendaZone(userId) + JSON.stringify(tasks.filter(task => !task.space_id).map(({ id, title, due_on, due_time, end_time, requirements, completed }) =>
-    [id, title, due_on, due_time, end_time, requirements, completed]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
+  const fingerprint = agendaZone(userId) + JSON.stringify(tasks.filter(task => !task.space_id).map(({ id, title, due_on, due_time, end_time, requirements, completed, color_id }) =>
+    [id, title, due_on, due_time, end_time, requirements, completed, color_id]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
 
   useEffect(() => {
-    if (!token || syncing || !dataReady || !syncEnabled) return;
+    if (!token || syncing || !dataReady) return;
     const key = `${token}:${fingerprint}:${syncRequest}`;
     if (lastSync.current === key) return;
     setSyncing(true);
@@ -138,7 +142,7 @@ export default function GoogleCalendar({ userId, tasks, dataReady = false, activ
       } else setMessage('No se pudieron sincronizar las tareas. Revisa los permisos de Calendar y vuelve a intentar.');
       lastSync.current = key;
     }).finally(() => setSyncing(false));
-  }, [token, syncing, fingerprint, syncRequest, userId, tasks, expire, dataReady, syncEnabled]);
+  }, [token, syncing, fingerprint, syncRequest, userId, tasks, expire, dataReady]);
 
   async function revoke() {
     try {
@@ -168,10 +172,10 @@ export default function GoogleCalendar({ userId, tasks, dataReady = false, activ
         <button type="button" className="secondary" disabled={!tasks.some((task) => !task.space_id && !task.completed && task.due_on)} onClick={downloadCalendar}>
           Descargar tareas para Google Calendar (.ics)
         </button></div> : <div className="calendar-actions">
-        {!token ? <button type="button" className="secondary" disabled={!ready} onClick={() => { setMessage(''); setSyncEnabled(true); connect(); }}>
+        {!token ? <button type="button" className="secondary" disabled={!ready} onClick={() => { setMessage(''); connect(); }}>
           {ready ? 'Conectar mi Google Calendar' : 'Preparando Google Calendar…'}
         </button> : <>
-          <button type="button" disabled={syncing || !dataReady || !active} onClick={() => { setSyncEnabled(true); setSyncRequest((value) => value + 1); }}>
+          <button type="button" disabled={syncing || !dataReady || !active} onClick={() => setSyncRequest((value) => value + 1)}>
             {syncing ? 'Sincronizando…' : 'Sincronizar ahora'}
           </button>
           <button type="button" className="secondary" disabled={syncing} onClick={revoke}>Revocar acceso</button>

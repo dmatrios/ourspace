@@ -20,6 +20,7 @@ export type ShiftPlan = {
   scheduled_end_at: string;
   status: 'scheduled' | 'cancelled';
   started_shift_id: string | null;
+  color_id?: string | null;
   google_sync_enabled: boolean;
   google_reminder_minutes: number;
   google_event_id: string | null;
@@ -41,6 +42,7 @@ async function googleRequest<T>(token: string, url: string, method = 'GET', body
 
 type GoogleEvent = {
   id: string;
+  colorId?: string;
   summary?: string;
   description?: string;
   start?: { dateTime?: string };
@@ -51,7 +53,7 @@ type GoogleEvent = {
 
 function eventId(planId: string) { return `os${planId.replaceAll('-', '')}`; }
 function planEvent(plan: ShiftPlan, platform: string) {
-  return { id: eventId(plan.id), summary: `Our Space · Reparto · ${platform}`,
+  return { id: eventId(plan.id), colorId: plan.color_id ?? null, summary: `Our Space · Reparto · ${platform}`,
     description: 'Turno agendado en Our Space. Inicia la jornada desde la app para comenzar a contar el tiempo trabajado.',
     start: { dateTime: plan.scheduled_start_at, timeZone: 'America/Lima' }, end: { dateTime: plan.scheduled_end_at, timeZone: 'America/Lima' },
     reminders: { useDefault: false, overrides: plan.google_reminder_minutes === 0 ? [] : [{ method: 'popup', minutes: plan.google_reminder_minutes }] },
@@ -63,7 +65,7 @@ function matchesPlanEvent(existing: GoogleEvent, expected: ReturnType<typeof pla
     actual !== undefined && new Date(actual).getTime() === new Date(wanted).getTime();
   const actualReminders = existing.reminders?.overrides ?? [];
   const wantedReminders = expected.reminders.overrides;
-  return existing.summary === expected.summary
+  return (existing.colorId ?? null) === expected.colorId && existing.summary === expected.summary
     && existing.description === expected.description
     && sameTime(existing.start?.dateTime, expected.start.dateTime)
     && sameTime(existing.end?.dateTime, expected.end.dateTime)
@@ -131,7 +133,7 @@ export function usePlanSync({ client, userId, platforms, plans, unavailable, onS
       for (const plan of plans) {
         const shouldHaveEvent = plan.google_sync_enabled && plan.status === 'scheduled';
         const version = JSON.stringify([plan.platform_id, plan.scheduled_start_at, plan.scheduled_end_at,
-          plan.google_reminder_minutes, plan.google_event_id]);
+          plan.google_reminder_minutes, plan.google_event_id, plan.color_id]);
         if (shouldHaveEvent && plan.google_sync_status === 'synced' && plan.google_event_id
           && verifiedEvents.current.plans.get(plan.id) === version) continue;
         if (!shouldHaveEvent && !plan.google_event_id && plan.google_sync_status === 'not_requested') continue;
@@ -206,7 +208,8 @@ export default function CourierShiftCalendar({ client, userId, platforms, plans,
   const [platformId, setPlatformId] = useState(platforms.find((item) => item.active)?.id ?? '');
   const [startTime, setStartTime] = useState('18:00');
   const [endTime, setEndTime] = useState('22:00');
-  const [googleSyncEnabled, setGoogleSyncEnabled] = useState(false);
+  const { ready: googleReady, token: googleToken, connect: connectGoogle, error: googleError } = useGoogleCalendarAuth();
+  const [googleSyncEnabled, setGoogleSyncEnabled] = useState(!!googleToken);
   const [reminderMinutes, setReminderMinutes] = useState(30);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -218,13 +221,11 @@ export default function CourierShiftCalendar({ client, userId, platforms, plans,
   }, {}), [plans]);
   const selectedPlans = plansByDate[selectedDate] ?? [];
   const selectedLabel = dateLabel.format(new Date(`${selectedDate}T12:00:00Z`));
-  const { ready: googleReady, token: googleToken, connect: connectGoogle, error: googleError } = useGoogleCalendarAuth();
-
   usePlanSync({ client, userId, platforms, plans, unavailable, onSaved });
 
   function resetForm(date = selectedDate) {
     setEditingId(null); setPlatformId(platforms.find((item) => item.active)?.id ?? '');
-    setSelectedDate(date); setStartTime('18:00'); setEndTime('22:00'); setGoogleSyncEnabled(false); setReminderMinutes(30); setMessage('');
+    setSelectedDate(date); setStartTime('18:00'); setEndTime('22:00'); setGoogleSyncEnabled(!!googleToken); setReminderMinutes(30); setMessage('');
   }
 
   function editPlan(plan: ShiftPlan) {

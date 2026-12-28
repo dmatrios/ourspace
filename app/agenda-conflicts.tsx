@@ -24,7 +24,8 @@ export function CalendarChanges({ events, tasks, plans, token, userId, zone, cli
     const from = localParts(event.start.dateTime, zone);
     const end = localParts(event.end.dateTime, zone);
     if (task && version(eventBody(task, userId)) === version(event)) return [];
-    if (plan && Date.parse(plan.scheduled_start_at) === Date.parse(event.start.dateTime) && Date.parse(plan.scheduled_end_at) === Date.parse(event.end.dateTime)) return [];
+    if (plan && Date.parse(plan.scheduled_start_at) === Date.parse(event.start.dateTime) && Date.parse(plan.scheduled_end_at) === Date.parse(event.end.dateTime)
+      && (plan.color_id ?? null) === (event.colorId ?? null)) return [];
     return [{ event, task, plan, from, end }];
   });
   async function resolve(change: typeof changes[number], useGoogle: boolean) {
@@ -40,15 +41,16 @@ export function CalendarChanges({ events, tasks, plans, token, userId, zone, cli
         const title = event.summary?.replace(/^Our Space · /, '').trim() || task.title;
         if (useGoogle && (from.day !== end.day || end.time <= from.time || title.length > 160))
           throw new Error('La tarea debe terminar el mismo día y tener un título de hasta 160 caracteres.');
-        const values = useGoogle ? { ...task, title, due_on: from.day, due_time: from.time, end_time: end.time } : task;
+        const values = useGoogle ? { ...task, title, color_id: event.colorId ?? null, due_on: from.day, due_time: from.time, end_time: end.time } : task;
         const body = eventBody(values, userId);
         await calendarRequest(token, url, 'PATCH', body, event.etag);
         if (useGoogle) await onTaskSave({ title, due_on: from.day, due_time: from.time, end_time: end.time,
-          priority: task.priority, status: task.status, space_id: null, requirements: task.requirements }, task);
+          priority: task.priority, status: task.status, space_id: null, color_id: values.color_id, requirements: task.requirements }, task);
       } else if (plan) {
         const times = useGoogle ? { scheduled_start_at: event.start!.dateTime, scheduled_end_at: event.end!.dateTime } :
           { scheduled_start_at: plan.scheduled_start_at, scheduled_end_at: plan.scheduled_end_at };
         const { data, error } = await client.from('courier_shift_plans').update({ ...times, google_sync_status: 'pending',
+          color_id: useGoogle ? event.colorId ?? null : plan.color_id,
           ...(useGoogle && plan.series_id ? { series_exception: true } : {}) })
           .eq('user_id', userId).eq('id', plan.id).is('started_shift_id', null).eq('status', 'scheduled')
           .eq('scheduled_start_at', plan.scheduled_start_at).eq('scheduled_end_at', plan.scheduled_end_at).select('id').maybeSingle();

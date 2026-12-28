@@ -1,0 +1,5 @@
+.stack { display: grid; gap: .85rem; min-width: 0; overflow-wrap: anywhere; }
+.fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }
+.stack summary { font-weight: 750; cursor: pointer; }
+.stack small { color: var(--os-muted); }
+.stack p { margin-block: .4rem; }

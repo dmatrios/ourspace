@@ -6,14 +6,14 @@ import type { ShiftBatch } from './agenda-shift';
 export async function savePlans(client: Client, userId: string, zone: string, batch: ShiftBatch, targets: ShiftPlan[],
   series: boolean, requestId: string) {
   const rows = batch.map((item, index) => ({
-    platform_id: item.platform, ...planTimes(item.day, item.start, item.end, zone),
+    platform_id: item.platform, color_id: item.color_id, ...planTimes(item.day, item.start, item.end, zone),
     google_sync_enabled: item.sync, google_reminder_minutes: item.reminder,
     google_sync_status: item.sync || targets[index]?.google_event_id ? 'pending' : 'not_requested',
   }));
   if (!targets.length) {
     if (rows.length === 1 && !batch[0].sync) {
       const { error } = await client.from('courier_shift_plans').insert({
-        user_id: userId, platform_id: rows[0].platform_id, scheduled_start_at: rows[0].scheduled_start_at,
+        user_id: userId, platform_id: rows[0].platform_id, color_id: rows[0].color_id, scheduled_start_at: rows[0].scheduled_start_at,
         scheduled_end_at: rows[0].scheduled_end_at,
       });
       if (error) throw new Error('No se pudo guardar el turno.');
