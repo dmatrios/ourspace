@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import { connect } from '../lib/supabase';
 import { GlassProgress } from './design/components';
@@ -22,7 +23,7 @@ export function GoalPicture({ goal }: { goal: SharedGoal }) {
     return () => { active = false; };
   }, [key, image, goal.id, goal.revision, goal.has_photo]);
   const src = image ?? (photo?.key === key ? photo.url : undefined);
-  return src ? <img src={src} alt="" loading="lazy" decoding="async" /> : <span className={styles.loadingArt} />;
+  return src ? <Image src={src} alt="" width={418} height={418} unoptimized /> : <span className={styles.loadingArt} />;
 }
 
 export function GoalProgress({ goal }: { goal: SharedGoal }) {

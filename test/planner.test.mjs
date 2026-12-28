@@ -27,18 +27,21 @@ test('las plantillas no ocupan tiempo y los cruces se detectan sin bloquearlos',
 });
 
 test('el calendario distingue turnos previstos de jornadas reales y divide medianoche en Lima', () => {
-  const items = agendaItems({ entries: [], tasks: [{ id: 'task', title: 'Ordenar la casa', space_id: 'home',
+  const input = { entries: [], tasks: [{ id: 'task', title: 'Ordenar la casa', space_id: 'home',
     due_on: '2026-12-12', due_time: null, end_time: null, status: 'pending' }],
     plans: [{ id: 'plan', platform_id: 'platform', scheduled_start_at: '2026-12-13T04:00:00Z',
-      scheduled_end_at: '2026-12-13T06:00:00Z', status: 'scheduled', started_shift_id: 'shift' }],
+      scheduled_end_at: '2026-12-13T06:00:00Z', status: 'scheduled', started_shift_id: null }],
     shifts: [{ id: 'shift', platform_id: 'platform', started_at: '2026-12-13T04:25:00Z',
       ended_at: '2026-12-13T06:10:00Z', status: 'completed' }],
     platforms: [{ id: 'platform', name: 'PedidosYa' }], start: '2026-12-12', end: '2026-12-14',
-    now: '2026-12-13T06:10:00Z' });
+    now: '2026-12-13T06:10:00Z' };
+  const items = agendaItems({ ...input, shifts: [] });
   assert.equal(items.filter((item) => item.source === 'task').length, 1);
   assert.deepEqual(items.filter((item) => item.source === 'plan').map((item) => [item.day, item.start, item.end]),
     [['2026-12-12', '23:00', '24:00'], ['2026-12-13', '00:00', '01:00']]);
-  assert.deepEqual(items.filter((item) => item.source === 'shift').map((item) => [item.day, item.start, item.end]),
+  const started = agendaItems({ ...input, plans: [{ ...input.plans[0], started_shift_id: 'shift' }] });
+  assert.equal(started.some((item) => item.source === 'plan'), false);
+  assert.deepEqual(started.filter((item) => item.source === 'shift').map((item) => [item.day, item.start, item.end]),
     [['2026-12-12', '23:25', '24:00'], ['2026-12-13', '00:00', '01:10']]);
 });
 

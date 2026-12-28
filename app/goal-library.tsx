@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useState } from 'react';
 import { GlassButton, GlassSelector } from './design/components';
 import { LavenderIcon } from './lavender-ui';
@@ -56,7 +57,7 @@ export function GoalLibrary({ goal, onSelect, onBack }: {
         {options.map(([id, name]) => {
           const url = '/goals/' + id + '.webp';
           return <button type="button" aria-pressed={choice === url} key={id} onClick={() => setChoice(url)}>
-            <img src={url} alt="" loading="lazy" />{name}
+            <Image src={url} alt="" width={418} height={418} unoptimized />{name}
           </button>;
         })}
       </div>
@@ -74,7 +75,7 @@ export function GoalLibrary({ goal, onSelect, onBack }: {
         }} />
       </AppLabel>
       <small>La foto será visible para quienes tengan acceso a esta meta.</small>
-      {selected && <img src={choice} className={styles.photo} alt="Foto elegida" />}
+      {selected && choice && <Image src={choice} width={560} height={560} unoptimized className={styles.photo} alt="Foto elegida" />}
       {error && <p role="alert">{error}</p>}
     </>}
     <GlassButton disabled={!selected || loading} onClick={() => {

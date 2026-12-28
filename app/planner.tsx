@@ -112,10 +112,11 @@ export default function Planner({ client, userId, spaceId, canShare, tasks, onOp
   }, [client, userId]);
   useEffect(() => {
     const update = () => { if (!document.hidden) void refresh(); };
+    const invalidate = () => { generation.current++; };
     const first = window.setTimeout(update, 0);
     const timer = window.setInterval(update, 60000);
     window.addEventListener('focus', update);
-    return () => { generation.current++; window.clearTimeout(first); window.clearInterval(timer); window.removeEventListener('focus', update); };
+    return () => { invalidate(); window.clearTimeout(first); window.clearInterval(timer); window.removeEventListener('focus', update); };
   }, [refresh]);
   usePlanSync({ client, userId, platforms, plans, unavailable: error, onSaved: refresh });
   const today = localParts(now, zone).day;

@@ -24,7 +24,8 @@ export function CourierReceipt({ platforms, shifts, shiftOptions, initialShiftId
   const [message, setMessage] = useState('');
   const form = useRef<HTMLFormElement>(null);
   const cash = method === 'cash';
-  const parsed = date ? Date.parse(date + ':00-05:00') : Date.now();
+  const [openedAt] = useState(() => Date.now());
+  const parsed = date ? Date.parse(date + ':00-05:00') : openedAt;
   const timestamp = Number.isFinite(parsed) ? new Date(parsed).toISOString() : '';
   const compatible = shifts.filter(item => item.platform_id === platform && shiftAt(item, timestamp));
   const options = shiftOptions.filter(item => !item.value || compatible.some(shift => shift.id === item.value));
@@ -65,9 +66,9 @@ export function CourierReceipt({ platforms, shifts, shiftOptions, initialShiftId
         <AppSelect label="Plataforma" name="platform" value={platform} options={platforms.map(item => ({ value: item.id, label: item.name }))}
           onValueChange={value => { setPlatform(value); setShift(''); }} />
         <AppSelect label="Jornada" name="shift" value={shiftId} options={options} onValueChange={setShift} />
-        <AppLabel>Fecha y hora<AppDateTimeInput value={date || limaDateTime(new Date())}
+        <AppLabel>Fecha y hora<AppDateTimeInput value={date || limaDateTime(new Date(openedAt))}
           onValueChange={value => { setDate(value); setShift(''); }} /></AppLabel>
-        <input type="hidden" name="occurred_at" value={date || limaDateTime(new Date())} />
+        <input type="hidden" name="occurred_at" value={date || limaDateTime(new Date(openedAt))} />
         {cash && <AppInput label="Efectivo recibido" name="cash_received" type="number" step="0.01" min="0" value={received}
           onChange={event => setReceived(event.target.value)} />}
         {cash && received && change >= 0 && <strong>Vuelto {money(change)}</strong>}

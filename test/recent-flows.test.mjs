@@ -327,3 +327,28 @@ test("objetivos mensuales preservan la privacidad personal y la edición compart
   await assert.rejects(as(a,
     "insert into finance_monthly_targets(owner_id,scope,month_start) values ($1,'personal','2026-12-01')", [a]));
 });
+
+test("Metas personales y compartidas respetan el ámbito y el fondo registra cada aporte una sola vez", async () => {
+  const home = await value(a, "select id from spaces");
+  const fund = await value(a,
+    "insert into finance_funds(owner_id,space_id,scope,name,target_amount) values ($1,$2,'shared','Viaje',1000) returning id",
+    [a, home]);
+  const goal = {
+    id: crypto.randomUUID(), title: "Viaje", description: "", kind: "mixed", unit: "soles",
+    target_value: 1000, current_value: 0, steps: [{ title: "Reservar", done: false }],
+    space_id: home, fund_id: fund,
+  };
+  const personal = { ...goal, id: crypto.randomUUID(), space_id: null, fund_id: null, current_value: 50 };
+  await value(a, "select save_goal($1,null)", [personal]);
+  assert.deepEqual(await as(b, "select id from goal_list where id=$1", [personal.id]), []);
+  await assert.rejects(as(b, "select save_goal($1,0)", [personal]), /Acceso denegado/);
+  await value(a, "select save_goal($1,null)", [goal]);
+  await value(b, "select save_goal($1,0,125)", [goal]);
+  await assert.rejects(as(b, "select save_goal($1,0,125)", [goal]), /La meta cambió/);
+  assert.equal(Number(await value(a, "select current_value from goal_list where id=$1", [goal.id])), 125);
+  assert.deepEqual(await as(a, "select author_id from goal_history where goal_id=$1", [goal.id]), [{ author_id: b }]);
+  assert.equal(Number(await value(a, "select count(*) from finance_fund_entries where fund_id=$1", [fund])), 1);
+  assert.equal(Number(await value(a, "select count(*) from expenses where description='Viaje'")), 0);
+  await as(a, "insert into finance_fund_entries(fund_id,author_id,amount) values ($1,$2,-25)", [fund, a]);
+  assert.equal(Number(await value(b, "select current_value from goal_list where id=$1", [goal.id])), 100);
+});
