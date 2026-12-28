@@ -35,7 +35,8 @@ import GoogleCalendar from './google-calendar';
 import { GoogleCalendarAuthProvider } from './google-calendar-auth';
 import { defaultAvatar, type AvatarAppearance, type MemberAvatar } from './avatar';
 import InvitationActions from './invitation-actions';
-import SharedGoals, { overallGoalPercent, type SharedGoal } from './shared-goals';
+import SharedGoals from './shared-goals';
+import { overallGoalPercent, type SharedGoal } from './goal-data';
 import { connect } from '../lib/supabase';
 import { readPages } from '../lib/supabase-pages';
 import { defaultRoomStyle, roomPalettes, type RoomPalette, type RoomStyle } from '../lib/room-style';
@@ -287,6 +288,8 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
   const [space, setSpace] = useState<Space | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [goals, setGoals] = useState<SharedGoal[]>([]);
+  const [goalId, setGoalId] = useState<string>();
+  const [goalOrigin, setGoalOrigin] = useState<WorkspaceTab>('couple');
   const [goalReadError, setGoalReadError] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [invite, setInvite] = useState('');
@@ -380,10 +383,9 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
     const stylePromise = home.data && home.data.state !== 'waiting'
       ? client.from('room_styles').select('palette,revision').eq('space_id', home.data.id).maybeSingle()
       : null;
-    const goalsPromise = home.data && (home.data.state === 'paired' || home.data.state === 'retained')
-      ? client.from('shared_goals').select('id,space_id,title,description,target_value,current_value,unit,due_on,revision,created_at')
-        .eq('space_id', home.data.id)
-      : null;
+    const goalsPromise = readPages<SharedGoal>((from, to) => client.from('goal_list')
+      .select('*', { count: 'exact' }).order('id').range(from, to))
+      .then(data => ({ data, error: false }), () => ({ data: [], error: true }));
     const [style, introduction, goalsResult] = await Promise.all([
       stylePromise ?? Promise.resolve(null),
       introductionPromise ?? Promise.resolve(null),
@@ -399,7 +401,7 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
     setSpace(home.data);
     setOnboarding(introduction && !introduction.error ? introduction.data : null);
     setRoomStyle(style && !style.error ? style.data ?? defaultRoomStyle : null);
-    if (!goalsResult?.error) setGoals(goalsResult ? goalsResult.data as SharedGoal[] : []);
+    setGoals(goalsResult?.data.filter(goal => !goal.space_id || goal.space_id === home.data?.id) ?? []);
     setGoalReadError(Boolean(goalsResult?.error));
     setTasks(list.data.filter((item) => item.space_id === null || item.space_id === home.data?.id));
     setPending(request.data);
@@ -507,6 +509,7 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
 
   const hasHome = space?.state === 'paired' || space?.state === 'retained' || space?.state === 'separated';
   const canEditHome = hasHome && space.state !== 'separated';
+  const sharedGoals = canEditHome ? goals.filter(goal => goal.space_id === space.id) : [];
   const canEditCoupleProfile = Boolean(space && space.state !== 'separated');
   const homeTasks = tasks.filter((task) => task.space_id === space?.id);
   const completed = homeTasks.filter((task) => task.completed).length;
@@ -554,6 +557,8 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
     });
   }
   function navigate(destination: WorkspaceTab, action: DashboardQuickAction | null = null, scope?: Scope) {
+    if (destination !== 'goals') setGoalId(undefined);
+    else if (tab !== 'goals') setGoalOrigin(tab);
     if (destination === 'tasks' || destination === 'taskNew') setSelectedTaskId(null);
     if (destination === 'tasks' || destination === 'planner') setTaskScopeFilter(scope === 'shared' ? 'shared' : 'all');
     if (destination === 'movements' || destination === 'movementHistory') setMovementScope(scope ?? 'all');
@@ -629,6 +634,7 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
         <LavenderHome key={canEditHome ? space.id : 'personal'} client={client} userId={userId} spaceId={canEditHome ? space.id : null}
           name={onboarding?.introductions.find(item => item.is_mine)?.display_name ?? ''}
           today={today} financeRevision={financeRevision} tasks={todayTasks} goals={goals} busy={busy} scope={homeScope} onScope={setHomeScope}
+          onGoal={id => { setGoalId(id); navigate('goals'); }}
           onOpen={(target, shared, month) => {
             if (target === 'movementHistory') setMovementMonth(month);
             if (target === 'tasks') setTaskView('today');
@@ -651,7 +657,8 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
           }} />
       ) : tab === 'couple' ? (
         <CoupleHub key={space?.id ?? 'personal'} state={space?.state ?? null} spaceId={space?.id ?? null}
-          data={onboarding} goals={canEditHome ? goals : []} pending={homeTasks.length - completed}
+          data={onboarding} goals={sharedGoals} pending={homeTasks.length - completed}
+          onGoal={id => { setGoalId(id); navigate('goals'); }}
           client={client} userId={userId} today={today} revision={financeRevision} onNavigate={openHubDestination} />
       ) : tab === 'more' ? (
         <MoreHub onNavigate={openHubDestination} />
@@ -705,7 +712,7 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
         <section className={`house-screen ${houseStyles.screen}`}>
           {hasHome ? (
             <>
-              <Room key={space.id} completed={completed} totalTasks={homeTasks.length} goalProgress={overallGoalPercent(goals)} goalCount={goals.length}
+              <Room key={space.id} completed={completed} totalTasks={homeTasks.length} goalProgress={overallGoalPercent(sharedGoals)} goalCount={sharedGoals.length}
                 palette={roomStyle?.palette ?? 'forest'} avatar={memberAvatar}
                 client={client} spaceId={space.id} userId={userId} ownerId={space.owner_id} paired={space.state === 'paired'}
                 canEdit={canEditHome} onAvatarChange={saveAvatar} openTasks={() => openHubDestination('coupleTasks')}
@@ -845,6 +852,9 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
         </section>
       ) : tab === 'goals' ? (
         <SharedGoals client={client} userId={userId} spaceId={space?.id ?? null} canEdit={canEditHome}
+          initialId={goalId} onBack={() => navigate(goalOrigin)}
+          names={[onboarding?.introductions.find(person => person.is_mine)?.display_name ?? '',
+            onboarding?.introductions.find(person => !person.is_mine)?.display_name ?? '']}
           startNew={quickAction === 'goal'}
           goals={goals} readError={goalReadError} onSaved={refresh} />
       ) : tab === 'chat' ? (

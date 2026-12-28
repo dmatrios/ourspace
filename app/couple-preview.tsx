@@ -22,13 +22,13 @@ const data: CoupleOnboardingData = {
 const goal = { id: 'demo', title: 'Nuestro departamento', space_id: 'demo', unit: 'soles' as const,
   current_value: 2400, target_value: 10000, description: '', revision: 0, due_on: null, created_at: '2026-12-26' };
 
-export function CouplePreview({ house, onOpen }: { house?: HouseTab; onOpen: (target: string) => void }) {
+export function CouplePreview({ house, onOpen, onGoal }: { house?: HouseTab; onOpen: (target: string) => void; onGoal: (id: string) => void }) {
   const [avatar, setAvatar] = useState<MemberAvatar>({
     ...defaultAvatar, progress: { ...defaultAvatar.progress, active_days: 6, completed_tasks: 1,
       unlocked_outfits: ['sage', 'plum', 'ocean', 'coral'], unlocked_hair_styles: ['short', 'medium', 'long'] },
   });
   if (!house) return <CoupleView state="paired" spaceId="demo" data={data} goals={[goal]} pending={3}
-    summary={{ cravings: 5, wishes: 8, plans: 2, balance: -16500 }} onNavigate={onOpen} />;
+    summary={{ cravings: 5, wishes: 8, plans: 2, balance: -16500 }} onGoal={onGoal} onNavigate={onOpen} />;
   if (house === 'story') return <div className={styles.room}>
     <StoryProfiles data={data} paired />
     <GlassButton variant="secondary" onClick={() => onOpen('Editar mi presentación')}>Editar mi presentación</GlassButton>

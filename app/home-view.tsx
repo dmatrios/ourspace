@@ -7,7 +7,8 @@ import { moneyFromCents } from './lavender-money';
 import { LoadError } from './load-state';
 import { BottomSheet } from './design/bottom-sheet';
 import { cents, nextDay } from '../lib/finance-plan';
-import { goalPercent, type SharedGoal } from './shared-goals';
+import type { SharedGoal } from './goal-data';
+import { GoalCard } from './goal-card';
 import type { HomeFinance, HomeScope, HomeWork } from './home-data';
 import styles from './home-view.module.css';
 
@@ -35,22 +36,12 @@ function movementDate(day: string, created: string, today: string) {
   return day === savedDay ? date + ', ' + timeLabel.format(timestamp) : date;
 }
 
-export function GoalCard({ goal, onOpen }: { goal: SharedGoal; onOpen: () => void }) {
-  const percent = goalPercent(goal);
-  const amount = (value: number | string) => goal.unit === 'soles' ? moneyFromCents(cents(value)) : Number(value).toLocaleString('es-PE');
-  const housing = /departamento|casa|vivienda|apartamento|piso|mudanza/i.test(goal.title);
-  return <button type="button" className={styles.goal} data-housing={housing} onClick={onOpen}>
-    <strong>{goal.title}</strong>
-    <span>{amount(goal.current_value)} de {amount(goal.target_value)} {goal.unit !== 'soles' && goal.unit}</span>
-    <span className={styles.progress}><GlassProgress value={percent} label={'Avance de ' + goal.title} />{percent}%</span>
-  </button>;
-}
-
 export function HomeView({ name, today, month, onMonth, scope, onScope, canShare, finance, work, tasks,
-  goal, onOpen, onAction, onTask, onRetry, busy, shoppingCard }: {
+  goal, onGoal, onOpen, onAction, onTask, onRetry, busy, shoppingCard }: {
   name: string; today: string; month: string; onMonth: (value: string) => void;
   scope: HomeScope; onScope: (value: HomeScope) => void; canShare: boolean;
   finance: Result<HomeFinance>; work: Result<HomeWork>; tasks: HomeTask[]; goal?: SharedGoal;
+  onGoal?: (id: string) => void;
   onOpen: (destination: HomeTarget, shared?: boolean, month?: string) => void;
   onAction: (action: HomeAction) => void; onTask: (task: HomeTask) => void; onRetry: () => void;
   busy?: boolean; shoppingCard?: ReactNode;
@@ -150,7 +141,7 @@ export function HomeView({ name, today, month, onMonth, scope, onScope, canShare
             {budgetRows.length > 2 && <button type="button" className={styles.link} onClick={() => onOpen('financePlanning', scope === 'shared')}>Ver todos</button>}
           </GlassCard>
         </section>
-        {scope !== 'personal' && goal && <GoalCard goal={goal} onOpen={() => onOpen('goals')} />}
+        {goal && <GoalCard goal={goal} onOpen={() => onGoal ? onGoal(goal.id) : onOpen('goals')} />}
         <section>
           <div className={styles.heading}><h2>Últimos movimientos</h2>
             <button type="button" className={styles.link} onClick={() => onOpen('movementHistory', scope === 'shared', month)}>Ver todos <LavenderIcon name="chevron" size={16} /></button>

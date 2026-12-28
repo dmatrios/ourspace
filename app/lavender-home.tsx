@@ -6,12 +6,13 @@ import { readHomeFinance, readHomeWork, type HomeScope, type HomeFinance, type H
 import { HomeView, type HomeAction, type HomeTask, type HomeTarget } from './home-view';
 import { ShoppingHomeSummary } from './shopping';
 import { StartShiftSheet, startCourierShift } from './start-shift-sheet';
-import { activeGoals, type SharedGoal } from './shared-goals';
+import { activeGoals, type SharedGoal } from './goal-data';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
 type Result<T> = T | 'error' | null;
 export default function LavenderHome({ client, userId, spaceId, name, today, tasks, goals, busy, scope, onScope,
-  onOpen, onAction, onTask, financeRevision }: {
+  onOpen, onGoal, onAction, onTask, financeRevision }: {
+  onGoal: (id: string) => void;
   client: Client; userId: string; spaceId: string | null; name: string; today: string;
   financeRevision: number;
   tasks: HomeTask[]; goals: SharedGoal[]; busy: boolean;
@@ -58,7 +59,8 @@ export default function LavenderHome({ client, userId, spaceId, name, today, tas
     return () => { active = false; window.clearTimeout(timer); window.removeEventListener('focus', update); };
   }, [client, userId, today, scope, revision, financeRevision]);
 
-  const goal = activeGoals(goals, spaceId)[0];
+  const goal = (scope !== 'personal' && spaceId ? activeGoals(goals, spaceId)[0] : undefined)
+    ?? (scope !== 'shared' ? activeGoals(goals, null)[0] : undefined);
   function handleAction(action: HomeAction) {
     if (action !== 'shift') return onAction(action);
     if (!work || work === 'error' || !work.enabled || !work.vehicle || !work.platforms.length || work.state) {
@@ -70,7 +72,7 @@ export default function LavenderHome({ client, userId, spaceId, name, today, tas
     <HomeView name={name} today={today} month={month} scope={scope} canShare={Boolean(spaceId)}
       onMonth={setMonth} onScope={onScope}
       finance={finance} work={work} goal={goal} tasks={tasks} busy={busy}
-      onOpen={onOpen} onAction={handleAction} onTask={onTask} onRetry={retry}
+      onGoal={onGoal} onOpen={onOpen} onAction={handleAction} onTask={onTask} onRetry={retry}
       shoppingCard={scope !== 'shared' && <ShoppingHomeSummary client={client} userId={userId} onOpen={() => onOpen('shopping')} />} />
     {open && work && work !== 'error' && <StartShiftSheet platforms={work.platforms}
       odometer={work.vehicle?.odometer_km ?? null} plan={work.plan} onClose={() => setOpen(false)}

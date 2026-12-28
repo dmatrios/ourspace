@@ -6,10 +6,10 @@ import type { connect } from '../lib/supabase';
 import { Relationship, type CoupleOnboardingData } from './couple-onboarding';
 import { GlassButton, GlassCard, GlassSkeleton } from './design/components';
 import { readHomeFinance } from './home-data';
-import { GoalCard } from './home-view';
+import { GoalCard } from './goal-card';
 import { moneyFromCents } from './lavender-money';
 import { LavenderIcon } from './lavender-ui';
-import { activeGoals, type SharedGoal } from './shared-goals';
+import { activeGoals, type SharedGoal } from './goal-data';
 import styles from './couple.module.css';
 
 type Summary = { cravings: number | null; wishes: number | null; plans: number | null; balance: number | null };
@@ -20,6 +20,7 @@ type Props = {
   pending: number;
   spaceId: string | null;
   onNavigate: (destination: string) => void;
+  onGoal?: (id: string) => void;
 };
 
 export function CoupleHub({ client, userId, today, revision, ...props }: Props & {
@@ -50,7 +51,7 @@ export function CoupleHub({ client, userId, today, revision, ...props }: Props &
     onRetry={() => { setSummary(null); setAttempt(value => value + 1); }} />;
 }
 
-export function CoupleView({ state, data, goals, pending, spaceId, onNavigate, summary, onRetry }: Props & {
+export function CoupleView({ state, data, goals, pending, spaceId, onNavigate, onGoal, summary, onRetry }: Props & {
   summary: Summary | null; onRetry?: () => void;
 }) {
   const hasHome = state === 'paired' || state === 'retained' || state === 'separated';
@@ -73,7 +74,7 @@ export function CoupleView({ state, data, goals, pending, spaceId, onNavigate, s
     {state && <Relationship data={data} paired={state === 'paired'} onOpen={() => onNavigate('story')} />}
     {!shared && <p role="status">{state === 'separated' ? 'Hay una decisión pendiente sobre la casa y sus recuerdos.'
       : state === 'waiting' ? 'Invita a tu pareja para compartir este espacio.' : 'Crea tu espacio o únete con un código.'}</p>}
-    {active[0] && <GoalCard goal={active[0]} onOpen={() => onNavigate('goals')} />}
+    {active[0] && <GoalCard goal={active[0]} onOpen={() => onGoal ? onGoal(active[0].id) : onNavigate('goals')} />}
     {shared && !summary && <GlassSkeleton label="Cargando resúmenes" rows={[[16, 46, 46]]} />}
     {shared && summary && Object.values(summary).includes(null) && <GlassButton variant="secondary" onClick={onRetry}>
       Reintentar carga de resúmenes

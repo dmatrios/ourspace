@@ -1,155 +1,170 @@
 'use client';
-import { LoadError } from './load-state';
+
+import { useEffect, useState } from 'react';
+import { fundBalance, type Fund, type FundEntry } from '../lib/finance-debt';
+import { cents } from '../lib/finance-plan';
+import { allRows } from '../lib/supabase-pages';
 import { confirmAction } from './confirm-action';
+import { BottomSheet } from './design/bottom-sheet';
+import { EmptyState, GlassButton, GlassCard, GlassSelector, GlassSkeleton } from './design/components';
+import { GoalCard } from './goal-card';
+import { goalPercent, goalType, kinds, type GoalClient, type GoalEvent, type GoalFund, type SharedGoal } from './goal-data';
+import { GoalDetail } from './goal-detail';
+import { GoalForm } from './goal-form';
+import { moneyFromCents } from './lavender-money';
+import { LavenderIcon } from './lavender-ui';
+import { AppInput, AppSelect } from './ui-fields';
+import styles from './goals.module.css';
 
-import { AppDateInput, AppInput, AppLabel, AppTextarea, AppSelect, type AppSelectOption } from './ui-fields';
+type Props = {
+  client?: GoalClient; userId: string; spaceId: string | null; canEdit: boolean; goals: SharedGoal[];
+  onSaved: () => Promise<void>; readError: boolean; startNew?: boolean; initialId?: string;
+  onBack: () => void; names?: string[]; sample?: GoalEvent[];
+};
+type Panel = 'new' | 'edit' | 'advance' | 'filter';
 
-import AppToast from './app-toast';
-import StatusBadge from './status-badge';
-
-import { useState, type FormEvent } from 'react';
-import { connect } from '../lib/supabase';
-
-type Client = NonNullable<ReturnType<typeof connect>>;
-const unitOptions: AppSelectOption[] = [
-  { value: 'soles', label: 'Soles (S/)' }, { value: 'días', label: 'Días' },
-  { value: 'veces', label: 'Veces' }, { value: 'horas', label: 'Horas' },
-  { value: 'pasos', label: 'Pasos' }, { value: 'kilómetros', label: 'Kilómetros' },
-  { value: 'libros', label: 'Libros' }, { value: 'porcentaje', label: 'Porcentaje' },
-];
-export type SharedGoal = { id: string; space_id: string; title: string; description: string;
-  target_value: number | string; current_value: number | string; unit: string; due_on: string | null;
-  revision: number; created_at: string };
-
-export function goalPercent(goal: SharedGoal) {
-  return Math.min(100, Math.round(Number(goal.current_value) / Number(goal.target_value) * 100));
-}
-
-export function activeGoals(goals: SharedGoal[], spaceId: string | null) {
-  return goals.filter(goal => goal.space_id === spaceId && goalPercent(goal) < 100)
-    .sort((a, b) => (a.due_on ?? '9999').localeCompare(b.due_on ?? '9999') || a.id.localeCompare(b.id));
-}
-
-export function overallGoalPercent(goals: SharedGoal[]) {
-  return goals.length ? Math.round(goals.reduce((sum, goal) => sum + goalPercent(goal), 0) / goals.length) : 0;
-}
-
-export default function SharedGoals({ client, userId, spaceId, canEdit, goals, onSaved, readError, startNew = false }: {
-  client: Client; userId: string; spaceId: string | null; canEdit: boolean; goals: SharedGoal[];
-  onSaved: () => Promise<void>; readError: boolean; startNew?: boolean;
-}) {
+export default function SharedGoals({ client, userId, spaceId, canEdit, goals, onSaved, readError, startNew,
+  initialId, onBack, names = [], sample }: Props) {
+  const [selected, setSelected] = useState(initialId);
+  const goal = goals.find(item => item.id === selected);
+  const [scope, setScope] = useState<'personal' | 'shared'>(canEdit && (!goal || goal.space_id) ? 'shared' : 'personal');
+  const [panel, setPanel] = useState<Panel | null>(startNew ? 'new' : null);
+  const [closing, setClosing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  const [screen, setScreen] = useState<'list' | 'new'>(startNew ? 'new' : 'list');
-  const [editing, setEditing] = useState<string | null>(null);
-  const [newUnit, setNewUnit] = useState('veces');
-  const [editUnit, setEditUnit] = useState('veces');
-  const sorted = [...goals].sort((a, b) => Number(goalPercent(a) === 100) - Number(goalPercent(b) === 100)
-    || (a.due_on ?? '9999-12-31').localeCompare(b.due_on ?? '9999-12-31') || a.created_at.localeCompare(b.created_at));
+  const [error, setError] = useState('');
+  const [state, setState] = useState('all');
+  const [type, setType] = useState('all');
+  const [funds, setFunds] = useState<GoalFund[] | null>(null);
+  const [fundError, setFundError] = useState(false);
+  const [draftId, setDraftId] = useState('');
+  const [advance, setAdvance] = useState('');
+  const visible = goals.filter(item => item.space_id === (scope === 'shared' ? spaceId : null));
+  const active = visible.filter(item => goalPercent(item) < 100);
+  const saved = visible.reduce((sum, item) => sum + (item.unit === 'soles' ? cents(item.current_value) : 0), 0);
+  const filtered = visible.filter(item => (state === 'all' || (state === 'done') === (goalPercent(item) === 100))
+    && (type === 'all' || goalType(item) === type))
+    .sort((a, b) => Number(goalPercent(a) === 100) - Number(goalPercent(b) === 100)
+      || (a.due_on ?? '9999').localeCompare(b.due_on ?? '9999') || a.created_at.localeCompare(b.created_at));
 
-  async function act(operation: () => Promise<void>, success: string) {
-    setBusy(true); setMessage('');
-    try { await operation(); await onSaved(); setMessage(success); }
-    catch (error) { setMessage(error instanceof Error ? error.message : 'No se pudo guardar. Revisa la conexión.'); }
+  useEffect(() => {
+    if (panel !== 'new' && panel !== 'edit') return;
+    if (!client) return;
+    let activeRequest = true;
+    void Promise.all([
+      allRows<Fund>(client, 'finance_funds', 'id,name,space_id,active'),
+      allRows<FundEntry>(client, 'finance_fund_entries', 'id,fund_id,amount'),
+    ]).then(([items, entries]) => {
+      if (activeRequest) setFunds(items.map(item => ({ ...item, balance: fundBalance(entries, item.id) / 100 })));
+    }, () => { if (activeRequest) setFundError(true); });
+    return () => { activeRequest = false; };
+  }, [client, panel]);
+
+  function open(next: Panel) {
+    setError('');
+    setFunds(null);
+    setFundError(false);
+    setAdvance('');
+    setDraftId(next === 'new' ? crypto.randomUUID() : '');
+    setPanel(next);
+  }
+  function select(id?: string) {
+    setSelected(id);
+    setError('');
+    window.scrollTo(0, 0);
+  }
+  async function save(item: SharedGoal, delta?: number) {
+    if (busy) return;
+    if (!client) return setError('Entra a OurSpace para guardar la meta y sus avances.');
+    setBusy(true);
+    setError('');
+    const id = item.id || crypto.randomUUID();
+    try {
+      const { error: failure } = await client.rpc('save_goal', {
+        payload: { ...item, id, kind: goalType(item), steps: item.steps ?? [], fund_id: item.fund_id ?? null },
+        expected_revision: item.created_at ? item.revision : null, advance: delta ?? null,
+      });
+      if (failure) throw failure;
+      setClosing(Boolean(panel));
+      setScope(item.space_id ? 'shared' : 'personal');
+      await onSaved();
+      select(id);
+    } catch (err) {
+      const message = (err as { message?: string }).message;
+      setError(message?.includes('duplicate key') ? 'La meta o el fondo ya están registrados. Actualiza la lista.'
+        : message || 'No se pudo guardar. Revisa tu conexión.');
+    } finally { setBusy(false); }
+  }
+  async function remove(item: SharedGoal) {
+    if (busy || !client) return setError('Entra a OurSpace para eliminar una meta.');
+    if (!await confirmAction('¿Eliminar la meta «' + item.title + '» y su historial? El fondo vinculado se conserva.')) return;
+    setBusy(true);
+    try {
+      const { data, error: failure } = await client.from('shared_goals').delete().eq('id', item.id)
+        .eq('revision', item.revision).select('id').maybeSingle();
+      if (failure || !data) throw new Error('La meta cambió. Actualiza antes de eliminarla.');
+      await onSaved();
+      select();
+    } catch { setError('No se pudo eliminar. Actualiza la lista.'); }
     finally { setBusy(false); }
   }
-
-  function create(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!spaceId || !canEdit) return;
-    const form = event.currentTarget; const data = new FormData(form);
-    void act(async () => {
-      const { error } = await client.from('shared_goals').insert({
-        space_id: spaceId, created_by: userId, title: String(data.get('title') ?? '').trim(),
-        description: String(data.get('description') ?? '').trim(), target_value: data.get('target_value'),
-        current_value: 0, unit: newUnit, due_on: data.get('due_on') || null,
-      });
-      if (error) throw error;
-      form.reset();
-    }, 'Meta compartida creada.');
-  }
-
-  function update(goal: SharedGoal, values: Record<string, unknown>, success: string) {
-    void act(async () => {
-      const { data, error } = await client.from('shared_goals').update(values).eq('id', goal.id)
-        .eq('revision', goal.revision).select('id').maybeSingle();
-      if (error) throw error;
-      if (!data) throw new Error('La meta cambió en otro dispositivo. Recarga sus datos antes de editarla.');
-      setEditing(null);
-    }, success);
-  }
-
-  return <section className="panel shared-goals lav-child">
-    <h1>Metas de los dos</h1>
-    {message && <AppToast message={message} setMessage={setMessage} />}
-    {readError && <LoadError onRetry={() => { void onSaved().catch(() => setMessage('No pudimos actualizar las metas. Inténtalo nuevamente.')); }} />}
-    {!canEdit ? <p>Vincúlense para empezar a seguir metas compartidas.</p> : <>
-      <nav className="section-tabs" aria-label="Pantallas de metas">
-        <button type="button" className="secondary" aria-current={screen === 'list' ? 'page' : undefined} onClick={() => setScreen('list')}>Seguimiento</button>
-        <button type="button" className="secondary" aria-current={screen === 'new' ? 'page' : undefined} onClick={() => setScreen('new')}>+ Nueva meta</button>
-      </nav>
-      {screen === 'list' ? <>
-      {(!readError || goals.length > 0) && <div className="goal-overview">
-        <strong>{overallGoalPercent(goals)}% de avance conjunto</strong>
-        <progress value={overallGoalPercent(goals)} max={100} data-tone={overallGoalPercent(goals) === 100 ? 'done' : overallGoalPercent(goals) > 0 ? 'progress' : 'pending'} aria-label="Avance conjunto de metas" />
-        <span>{goals.filter((goal) => goalPercent(goal) === 100).length} de {goals.length} metas completadas</span>
-      </div>}
-      <h2>Seguimiento</h2>
-      {sorted.length === 0 ? readError ? null : <div className="empty-state"><p>Aún no tienen metas.</p><button type="button" onClick={() => setScreen('new')}>Crear la primera</button></div>
-        : <ul className="goal-list">{sorted.map((goal) => {
-          const percent = goalPercent(goal);
-          return <li key={goal.id}>
-            <div className="goal-heading"><h3>{goal.title}</h3><StatusBadge tone={percent === 100 ? 'done' : percent > 0 ? 'progress' : 'pending'}>{percent === 100 ? 'Cumplida' : percent > 0 ? 'En progreso' : 'Pendiente'} · {percent}%</StatusBadge></div>
-            {goal.description && <p>{goal.description}</p>}
-            <progress value={percent} max={100} data-tone={percent === 100 ? 'done' : percent > 0 ? 'progress' : 'pending'} aria-label={`Avance de ${goal.title}`} />
-            <p>{Number(goal.current_value).toLocaleString('es-PE')} de {Number(goal.target_value).toLocaleString('es-PE')} {goal.unit}
-              {goal.due_on ? ` · Para ${new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${goal.due_on}T00:00:00Z`))}` : ''}</p>
-            {percent === 100 ? <p className="goal-done">¡Meta cumplida! Su casa lo celebra.</p> : <button type="button" disabled={busy}
-              onClick={() => update(goal, { current_value: Math.min(Number(goal.target_value),
-                Math.round(Number(goal.current_value) * 100 + 100) / 100) }, 'Avance guardado.')}>+ 1 {goal.unit}</button>}
-            <button type="button" className="text-button" aria-expanded={editing === goal.id} onClick={() => {
-              setEditing(editing === goal.id ? null : goal.id); setEditUnit(goal.unit);
-            }}>
-              {editing === goal.id ? 'Cerrar edición' : 'Editar meta y avance'}</button>
-            {editing === goal.id && <form className="goal-form" onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget);
-              const target = Number(data.get('target_value')); const current = Number(data.get('current_value'));
-              if (current > target) { setMessage('El avance no puede superar la meta.'); return; }
-              update(goal, { title: String(data.get('title') ?? '').trim(), description: String(data.get('description') ?? '').trim(),
-                target_value: target, current_value: current, unit: editUnit, due_on: data.get('due_on') || null },
-              'Meta actualizada.'); }}>
-              <AppLabel>Nombre<AppInput name="title" maxLength={160} defaultValue={goal.title} required /></AppLabel>
-              <AppLabel>Meta numérica<AppInput name="target_value" type="number" min="0.01" step="0.01" defaultValue={goal.target_value} required /></AppLabel>
-              <AppLabel>Avance actual<AppInput name="current_value" type="number" min="0" step="0.01" defaultValue={goal.current_value} required /></AppLabel>
-              <AppSelect label="Unidad" name="unit" value={editUnit} options={unitOptions.some((option) => option.value === editUnit)
-                ? unitOptions : [...unitOptions, { value: editUnit, label: editUnit }]} onValueChange={setEditUnit} />
-              <AppLabel>Fecha deseada<AppDateInput name="due_on" defaultValue={goal.due_on ?? ''} /></AppLabel>
-              <AppLabel className="goal-description">Cómo lo harán<AppTextarea name="description" maxLength={500} rows={2} defaultValue={goal.description} /></AppLabel>
-              <button disabled={busy}>Guardar cambios</button>
-            </form>}
-            <button type="button" className="text-button" disabled={busy} onClick={async () => {
-              if (!await confirmAction(`¿Eliminar la meta «${goal.title}»?`)) return;
-              void act(async () => { const { data, error } = await client.from('shared_goals').delete().eq('id', goal.id)
-                .eq('revision', goal.revision).select('id').maybeSingle();
-                if (error) throw error;
-                if (!data) throw new Error('La meta cambió. Recarga antes de eliminarla.');
-              }, 'Meta eliminada.');
-            }}>Eliminar meta</button>
-          </li>;
-        })}</ul>}
-      </> : <>
-      <h2>Nueva meta</h2>
-      <form className="goal-form" onSubmit={create}>
-        <AppLabel>¿Qué quieren lograr?<AppInput name="title" maxLength={160} placeholder="Ej. Ahorrar para un viaje" required /></AppLabel>
-        <AppLabel>Meta numérica<AppInput name="target_value" type="number" min="0.01" step="0.01" placeholder="100" required /></AppLabel>
-        <AppSelect label="Unidad" name="unit" value={newUnit} options={unitOptions} onValueChange={setNewUnit} />
-        <details className="form-more"><summary>Fecha y plan (opcional)</summary><div>
-          <AppLabel>Fecha deseada<AppDateInput name="due_on" /></AppLabel>
-          <AppLabel>Cómo lo harán<AppTextarea name="description" maxLength={500} rows={2}
-            placeholder="¿Qué cuenta como progreso?" /></AppLabel>
-        </div></details>
-        <button disabled={busy}>Crear meta</button>
-      </form>
+  const initial: SharedGoal = panel === 'edit' && goal ? goal : {
+    id: draftId, space_id: scope === 'shared' ? spaceId : null, title: '', unit: 'soles', description: '',
+    target_value: 0, current_value: 0, due_on: null, revision: 0, created_at: '', kind: 'savings', steps: [],
+  };
+  const message = error && <p role="alert" className={styles.error}>{error}</p>;
+  const back = () => goal ? select() : onBack();
+  return <section className={styles.goals}>
+    <header>
+      <GlassButton variant="icon" onClick={back} aria-label="Volver"><LavenderIcon name="back" /></GlassButton>
+      <h1>{goal ? 'Detalle de meta' : 'Metas'}</h1>
+      <GlassButton variant="icon" onClick={() => open(goal ? 'edit' : 'filter')} aria-label={goal ? 'Editar meta' : 'Filtros'}>
+        <LavenderIcon name={goal ? 'more' : 'filter'} />
+      </GlassButton>
+    </header>
+    {!panel && message}
+    {readError ? <GlassButton variant="secondary" onClick={() => void onSaved()}>Reintentar carga de metas</GlassButton>
+      : goal ? <GoalDetail key={goal.id} goal={goal} busy={busy} client={client}
+        sample={sample?.filter(event => event.goal_id === goal.id)}
+        author={id => id === userId ? names[0] || 'Tú' : id ? names[1] || 'Tu pareja' : 'Integrante anterior'}
+        onEdit={() => open('edit')} onDelete={() => void remove(goal)}
+        onAdvance={value => value ? void save(goal, value) : open('advance')}
+        onToggle={index => void save({ ...goal, steps: goal.steps?.map((step, i) => index === i ? { ...step, done: !step.done } : step) })} />
+      : <>
+        <GlassSelector label="Ámbito" value={scope} onChange={setScope} options={[
+          { value: 'personal', label: 'Mis metas' }, { value: 'shared', label: 'En pareja', disabled: !canEdit },
+        ]} />
+        <GlassCard className={styles.summary}>
+          <span><LavenderIcon name="wallet" /><strong>{moneyFromCents(saved)}</strong><small>ahorrados</small></span>
+          <span><LavenderIcon name="goal" /><strong>{active.length}</strong><small>metas activas</small></span>
+        </GlassCard>
+        {(state !== 'all' || type !== 'all') && <GlassButton variant="secondary" onClick={() => { setState('all'); setType('all'); }}>Quitar filtros</GlassButton>}
+        {filtered.map(item => <GoalCard key={item.id} goal={item} onOpen={() => select(item.id)} />)}
+        {!filtered.length && <EmptyState>{visible.length ? 'Ninguna meta coincide con estos filtros.' : 'Crea tu primera meta.'}</EmptyState>}
+        <GlassButton onClick={() => open('new')}><LavenderIcon name="plus" />Nueva meta</GlassButton>
       </>}
-    </>}
+    {panel && <BottomSheet title={{ new: 'Nueva meta', edit: 'Editar meta', advance: 'Registrar avance', filter: 'Filtros' }[panel]}
+      closing={closing} busy={busy} onClose={() => { setClosing(false); setPanel(null); setError(''); }}>
+      {message}
+      {panel === 'filter' ? <div className={styles.stack}>
+        <AppSelect name="state" label="Estado" value={state} onValueChange={setState} options={[
+          { value: 'all', label: 'Todas' }, { value: 'active', label: 'Activas' }, { value: 'done', label: 'Completadas' },
+        ]} />
+        <AppSelect name="kind" label="Tipo" value={type} onValueChange={setType} options={[{ value: 'all', label: 'Todos' }, ...kinds]} />
+        <GlassButton onClick={() => setClosing(true)}>Ver metas</GlassButton>
+      </div> : panel === 'advance' && goal ? <form className={styles.stack} onSubmit={event => {
+        event.preventDefault();
+        void save(goal, Number(advance));
+      }}>
+        <AppInput label={goal.unit === 'soles' ? 'Importe (S/)' : 'Avance en ' + goal.unit} required type="number" min="0.01"
+          step="0.01" max={Math.max(0, (cents(goal.target_value) - cents(goal.current_value)) / 100)} value={advance}
+          onChange={event => setAdvance(event.target.value)} />
+        <GlassButton type="submit" disabled={busy}>Guardar avance</GlassButton>
+      </form> : client && !funds && !fundError ? <GlassSkeleton label="Cargando fondos" rows={[[100, 100], [42, 100], [48, 50, 50]]} />
+        : <>
+          {fundError && <p role="status">No se pudieron consultar los fondos.</p>}
+          <GoalForm initial={initial} funds={funds ?? []} goals={goals} spaceId={canEdit ? spaceId : null} busy={busy}
+            onSave={item => void save(item)} />
+        </>}
+    </BottomSheet>}
   </section>;
 }

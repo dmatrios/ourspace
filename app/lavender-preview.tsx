@@ -6,6 +6,7 @@ import { AgendaPreview } from './agenda-preview';
 import { CourierPreview } from './courier-preview';
 import { MoreHub } from './lavender-hubs';
 import { CouplePreview } from './couple-preview';
+import { GoalPreview } from './goal-preview';
 import { HouseHeader } from './workspace-navigation';
 import Appearance from './appearance';
 import { HomeView, type HomeTask } from './home-view';
@@ -47,6 +48,7 @@ export default function LavenderPreview() {
   const rows = movements.map(item => expenseRow({ ...item, owner_id: 'demo', paid_by: 'demo' }, []))
     .filter(item => item.day >= period.start && item.day < period.end && (movementScope === 'all' || item.scope === movementScope));
   const [house, setHouse] = useState<HouseTab>();
+  const [goalId, setGoalId] = useState<string>();
   const [detail, setDetail] = useState('');
   const [scope, setScope] = useState<HomeScope>('all');
   const [tasks, setTasks] = useState(exampleTasks);
@@ -54,11 +56,13 @@ export default function LavenderPreview() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const requested = new URLSearchParams(window.location.search).get('tab');
+      if (requested === 'goals') { setTab('couple'); setDetail('goals'); }
       if (requested === 'couple' || requested === 'movements' || requested === 'more' || requested === 'courier' || requested === 'planner') setTab(requested);
     }, 0);
     return () => window.clearTimeout(timer);
   }, []);
   function selectTab(next: MainTab) {
+    setGoalId(undefined);
     setHouse(undefined);
     setTab(next); setDetail(''); setSheet(null);
     const url = new URL(window.location.href);
@@ -76,10 +80,14 @@ export default function LavenderPreview() {
     if (next === 'coupleTasks') { selectTab('planner'); return; }
     if (next === 'coupleMovements') { setMovementScope('shared'); selectTab('movements'); return; }
     if (next === 'movements') { selectTab('movements'); return; }
+    if (next === 'goals') {
+      setHouse(undefined);
+      window.scrollTo(0, 0);
+    }
     setDetail(next);
   }
   return <div className="shell lav-preview-shell"><a href="#contenido" className="skip-link">Ir al contenido</a>
-    {house && !detail ? <HouseHeader tab={house} onBack={() => setHouse(undefined)} onSettings={() => setDetail('appearance')} />
+    {detail === 'goals' ? null : house && !detail ? <HouseHeader tab={house} onBack={() => setHouse(undefined)} onSettings={() => setDetail('appearance')} />
       : tab === 'couple' && !detail ? <header className={styles.header}><LavenderBrand /><div className={styles.actions}>
         <GlassButton variant="icon" aria-label="Chat" onClick={() => setDetail('Chat')}><LavenderIcon name="chat" /></GlassButton>
         <GlassButton aria-label="Te extraño" onClick={() => setDetail('Te extraño')}><LavenderIcon name="heart" /></GlassButton>
@@ -88,13 +96,15 @@ export default function LavenderPreview() {
       <GlassButton variant="icon" aria-label="Perfil y opciones" onClick={() => selectTab('more')}><LavenderIcon name="profile" /></GlassButton>
     </div></header>}
     <main id="contenido">
-      {detail ? <section className="lav-preview-detail"><button type="button" onClick={() => setDetail('')}>← Volver</button>
+      {detail === 'goals' ? <GoalPreview initialId={goalId} onBack={() => selectTab(tab)} />
+      : detail ? <section className="lav-preview-detail"><button type="button" onClick={() => setDetail('')}>← Volver</button>
         {detail === 'appearance' ? <Appearance /> : <><h1>{detail}</h1>
         <p>Este acceso abre el módulo existente al entrar a tu cuenta. La vista previa no guarda cambios.</p><Link href="/">Entrar a OurSpace</Link></>}</section>
       : tab === 'overview' ? <HomeView name="Daniel" today={today} month={month} onMonth={setMonth} scope={scope} onScope={setScope}
           canShare finance={summarizeHome(movements, budgets, [], month + '-26', scope)}
           work={demoWork} tasks={tasks} goal={{ id: 'demo', title: 'Nuestro departamento', space_id: 'demo', unit: 'soles',
             current_value: 2400, target_value: 10000, description: '', revision: 0, due_on: null, created_at: today }}
+          onGoal={id => { setGoalId(id); openDetail('goals'); }}
           onOpen={(target, shared, selectedMonth) => {
             if (target === 'movementHistory') {
               setPeriod(periodBounds((selectedMonth ?? month) + '-01', 'month'));
@@ -111,7 +121,7 @@ export default function LavenderPreview() {
           }}
           onTask={task => setTasks(items => items.map(item => item.id === task.id ? { ...item, completed: !item.completed } : item))}
           onRetry={() => setMonth(today.slice(0, 7))} />
-        : tab === 'couple' ? <CouplePreview house={house} onOpen={openDetail} />
+        : tab === 'couple' ? <CouplePreview house={house} onOpen={openDetail} onGoal={id => { setGoalId(id); openDetail('goals'); }} />
           : tab === 'movements' ? <MovementHistory today={today} scope={movementScope} onScope={setMovementScope}
             period={period} onPeriod={setPeriod} rows={rows} onRetry={() => setPeriod(periodBounds(today, 'month'))}
             onOpen={row => setSheet({ row })} onRegister={() => setSheet({ kind: 'expense', scope: movementScope === 'all' ? 'personal' : movementScope })}
