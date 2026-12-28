@@ -1,4 +1,5 @@
 'use client';
+import './styles/courier-reports.css';
 
 import { AppDateInput, AppInput, AppLabel, AppSelect } from './ui-fields';
 

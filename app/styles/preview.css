@@ -1,0 +1,33 @@
+.preview-layout { padding-top: 1rem; }
+
+.preview-badge { width: fit-content; padding: .2rem .5rem; border: 1px solid var(--wood); background: #f0e7c7; font-size: .85rem; font-weight: 700; }
+
+.preview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
+
+.preview-grid > div { display: grid; align-content: start; gap: .6rem; padding: 1rem; border: 2px solid var(--wood); background: #fffaf0; }
+
+.preview-pixels { display: flex; align-items: center; justify-content: center; min-height: 7rem; overflow: hidden; border: 2px solid var(--green); background: #1b2e32; }
+
+.preview-pixels img { width: 100%; height: auto; image-rendering: pixelated; }
+
+.lav-preview-shell { max-width: 40rem; }
+
+.lav-preview-enter { padding: .5rem .8rem; border: 1px solid #d9d5fa; border-radius: 99px; color: #3932a6; text-decoration: none; font-weight: 700; }
+
+.lav-preview-badge { width: fit-content; margin: 1rem auto; padding: .28rem .65rem; border: 1px solid #d8d4f6; border-radius: 99px; background: #f0edff; font-size: .75rem; }
+
+.lav-preview-detail { display: grid; gap: 1rem; padding: 1.5rem; border: 1px solid #dcd8fa; border-radius: 24px; background: #fff; }
+
+.lav-preview-detail button { width: fit-content; }
+
+.lav-preview-detail h1 { font-family: system-ui, sans-serif; }
+
+.lav-preview-detail a { color: #453bc7; font-weight: 700; }
+
+.lav-preview-detail { border-color: var(--os-border); background: var(--os-surface); color: var(--os-muted); }
+
+.lav-preview-enter, .lav-preview-badge { border-color: var(--os-border); color: var(--os-focus); }
+
+.lav-preview-badge { background: var(--os-accent-pale); }
+
+.lav-preview-detail a { color: var(--os-focus); }

@@ -1,0 +1,13 @@
+.reminder-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+
+.reminder-form fieldset { grid-column: 1 / -1; border: 1px solid var(--wood); }
+
+.reminder-form fieldset > div { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+
+.reminder-form fieldset label { display: flex; align-items: center; gap: .3rem; }
+
+.reminder-form button { justify-self: start; }
+
+@media (max-width: 42rem) {
+  .reminder-form { grid-template-columns: 1fr; }
+}

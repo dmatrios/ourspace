@@ -1,4 +1,5 @@
 'use client';
+import './styles/courier.css';
 
 import { useRef, useState } from 'react';
 import { BottomSheet } from './design/bottom-sheet';

@@ -1,4 +1,5 @@
 'use client';
+import './styles/hubs.css';
 
 import { LavenderIcon } from './lavender-ui';
 

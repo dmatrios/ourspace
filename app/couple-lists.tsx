@@ -1,4 +1,5 @@
 'use client';
+import './styles/lists.css';
 import { LoadingState, LoadError } from './load-state';
 import { confirmAction } from './confirm-action';
 

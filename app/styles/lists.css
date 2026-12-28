@@ -1,0 +1,23 @@
+.life-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: .7rem; }
+
+.life-wide { grid-column: 1 / -1; }
+
+.product-link { display: inline-flex; align-items: center; min-height: 36px; margin-top: .35rem; padding: .2rem .55rem; border: 1px solid var(--green); background: var(--soft); color: var(--ink); font-weight: 700; text-decoration: none; }
+
+@media (max-width: 42rem) {
+  .life-form { grid-template-columns: 1fr; }
+  .life-wide { grid-column: 1; }
+}
+
+.lav-child .couple-list-card, .lav-child .wish-card { border-color: var(--os-border); border-radius: 18px; background: var(--os-accent-pale); color: var(--os-ink); }
+
+.lav-child .life-form { gap: .8rem; }
+
+.lav-child .product-link { border-color: var(--os-border); border-radius: 10px; background: var(--os-accent-pale); color: var(--os-focus); }
+
+@media (hover: hover) and (pointer: fine) {
+  .product-link:hover {
+    background: var(--os-accent-pale);
+    color: var(--os-ink);
+  }
+}

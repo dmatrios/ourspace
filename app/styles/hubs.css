@@ -1,0 +1,46 @@
+.lav-hub { color: #0b1038; font-family: system-ui, sans-serif; }
+
+.lav-hub h1, .lav-hub h2 { font-family: system-ui, sans-serif; font-weight: 800; letter-spacing: -.045em; line-height: 1.08; }
+
+.lav-hub h2 { font-size: clamp(1.35rem, 4vw, 1.6rem); }
+
+.lav-hub { display: grid; gap: .9rem; max-width: 40rem; margin: 0 auto; }
+
+.lav-hub > h1 { font-size: clamp(2rem, 7vw, 2.7rem); margin: .4rem 0 .1rem; }
+
+.lav-hub-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+
+.lav-hub-links { overflow: hidden; border: 1px solid #dcd8fa; border-radius: 23px; background: #ffffffdd; }
+
+.lav-hub-link { display: flex; align-items: center; gap: .65rem; width: 100%; min-width: 0; padding: .8rem !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; color: #5c55e8 !important; text-align: left; }
+
+.lav-hub-link + .lav-hub-link { border-top: 1px solid #e3dffa !important; }
+
+.lav-hub-pair .lav-hub-link { min-height: 4.8rem; border: 1px solid #dcd8fa !important; border-radius: 18px !important; background: #fff !important; }
+
+.lav-hub-link > span { display: grid; flex: 1; min-width: 0; color: #12153c; }
+
+.lav-hub-link strong { font-size: 1rem; }
+
+.lav-hub-link small { color: #5e5a83; font-weight: 500; }
+
+.lav-section-title { margin-top: .35rem; }
+
+@media (max-width: 600px) {
+  .lav-hub-pair .lav-hub-link { align-items: flex-start; gap: .3rem; }
+  .lav-hub-pair .lav-hub-link > svg:last-child { display: none; }
+}
+
+.lav-hub { color: var(--os-ink); }
+
+.lav-hub-link small { color: var(--os-muted); }
+
+.lav-hub-links, .lav-hub-pair .lav-hub-link { border-color: var(--os-border) !important; background: var(--os-surface) !important; }
+
+.lav-hub-link { color: var(--os-accent) !important; }
+
+.lav-hub-link + .lav-hub-link { border-color: var(--os-border) !important; }
+
+.lav-hub-link > span { color: var(--os-ink); }
+
+html[data-os-theme='custom'] .lav-hub { border-color: var(--os-border); background: color-mix(in srgb, var(--os-surface) 88%, var(--os-accent-pale)); }

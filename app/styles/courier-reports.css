@@ -1,0 +1,85 @@
+.courier-week-close { display: grid; gap: 1rem; padding: clamp(1rem, 3vw, 1.5rem); border: 1px solid var(--os-border, var(--wood)); border-radius: 1.2rem; background: var(--os-surface, var(--paper)); color: var(--os-ink, var(--ink)); }
+
+.courier-week-close-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .75rem; }
+
+.courier-week-close-day { display: grid; align-content: start; gap: .8rem; min-width: 0; padding: 1rem; border: 1px solid var(--os-border, var(--wood)); border-radius: 1rem; background: color-mix(in srgb, var(--os-surface, var(--paper)) 80%, var(--os-accent, var(--soft))); }
+
+.courier-week-close-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+
+.courier-week-close-heading h3 { margin: 0; font-size: 1rem; text-transform: capitalize; }
+
+.courier-week-close-day .status-badge { white-space: normal; }
+
+.courier-close-import, .courier-weekly-balance { display: grid; gap: .85rem; padding: 1rem; border: 1px solid var(--os-border, var(--wood)); border-radius: 1rem; background: var(--os-accent-pale, var(--paper)); color: var(--os-ink, var(--ink)); }
+
+.courier-close-import h3 { margin: 0; }
+
+.courier-close-import p, .courier-weekly-balance p { margin: .25rem 0 0; color: var(--os-muted, var(--ink)); }
+
+.courier-close-import-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+
+.courier-close-import-tabs button[aria-pressed='true'] { background: var(--os-accent, var(--purple)); color: var(--os-on-accent, white); }
+
+.courier-close-import-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .65rem; }
+
+.courier-close-import-day { display: grid; gap: .25rem; min-width: 0; padding: .7rem; border: 1px solid var(--os-border, var(--wood)); border-radius: .85rem; background: var(--os-surface, var(--paper)); }
+
+.courier-close-import-day small { color: var(--os-muted, var(--ink)); overflow-wrap: anywhere; }
+
+.courier-close-import-check { display: flex; align-items: flex-start; gap: .6rem; color: var(--os-ink, var(--ink)); }
+
+.courier-close-import-check input { margin-top: .2rem; accent-color: var(--os-accent, var(--purple)); }
+
+.courier-close-import-message { padding: .75rem; border-radius: .75rem; background: var(--os-surface, var(--paper)); }
+
+.courier-close-import pre { max-height: 14rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.courier-weekly-balance { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+
+.courier-weekly-balance[data-status='verified'] { border-color: var(--os-success, var(--green)); }
+
+@media (max-width: 36rem) {
+  .courier-weekly-balance { grid-template-columns: 1fr; }
+}
+
+.courier-report-nav { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; }
+
+.courier-report-nav .app-select-field { min-width: 8rem; }
+
+.courier-report-nav label { max-width: 13rem; }
+
+.courier-report-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .6rem; }
+
+.courier-report-cards p { display: grid; gap: .2rem; padding: .8rem; border: 1px solid var(--os-border); border-radius: 16px; background: var(--os-accent-pale); }
+
+.courier-report-cards strong { color: var(--ink); font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+
+.courier-goal { display: grid; gap: .4rem; }
+
+.courier-goal progress { width: 100%; height: 1rem; accent-color: var(--green); }
+
+.courier-bars { display: grid; gap: .7rem; }
+
+.courier-bars > div > div:first-child { display: flex; justify-content: space-between; gap: .5rem; }
+
+.courier-bar { height: .7rem; background: #e1d4b3; }
+
+.courier-bar span { display: block; height: 100%; background: var(--green); }
+
+.courier-report-cards p {
+  border-color: var(--os-border);
+  border-radius: 18px;
+  background-color: var(--os-surface);
+  color: var(--os-ink);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--os-ink) 6%, transparent);
+}
+
+.courier-report-cards p { background: var(--os-accent-pale); }
+
+.courier-report-cards p { border: 1px solid var(--os-border); }
+
+.courier-report-cards strong { color: var(--os-ink); }
+
+.courier-bar { overflow: hidden; border-radius: 999px; background: var(--os-accent-pale); }
+
+.courier-bar span { border-radius: inherit; background: var(--os-accent); }

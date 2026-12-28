@@ -1,4 +1,5 @@
 'use client';
+import './styles/notifications.css';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AppToast from './app-toast';

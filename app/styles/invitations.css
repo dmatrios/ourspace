@@ -1,0 +1,53 @@
+.pair-grid { display: grid; gap: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+
+.invite-card { display: grid; gap: .65rem; padding: .85rem; background: #f0e7c7; border: 2px dashed #9b825b; }
+
+.invite-caption { color: var(--muted); font-size: .88rem; font-weight: 700; }
+
+.invite { display: block; overflow-wrap: anywhere; padding: .45rem 0; color: var(--ink); font-family: ui-monospace, monospace; font-size: clamp(1.5rem, 5vw, 2rem); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .18em; }
+
+.invite-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; }
+
+.invite-actions .share-link { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; padding: .55rem .8rem; border: 2px solid var(--ink); background: var(--green); box-shadow: 0 3px 0 var(--ink); color: white; font-weight: 700; text-align: center; text-decoration: none; }
+
+.invite-actions .share-link:focus-visible { outline: 3px solid #984c40; outline-offset: 3px; }
+
+.invite-actions .share-link:last-of-type { color: var(--ink); background: var(--soft); }
+
+.share-status { min-height: 1.4em; color: var(--muted); font-size: .9rem; }
+
+.separation { padding-top: .5rem; }
+
+.lav-child .invite-card { border-color: var(--os-border); border-radius: 18px; background: var(--os-accent-pale); color: var(--os-ink); }
+
+.invite-card {
+  border-color: var(--os-border);
+  border-radius: 18px;
+  background-color: var(--os-surface);
+  color: var(--os-ink);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--os-ink) 6%, transparent);
+}
+
+.invite-actions .share-link { border: 1px solid var(--os-border); border-radius: 14px; background: var(--os-accent); color: var(--os-on-accent); box-shadow: none; }
+
+.invite-actions .share-link:last-of-type { border-color: var(--os-border); background: var(--os-accent-pale); color: var(--os-focus); }
+
+@media (hover: hover) and (pointer: fine) {
+  .invite-actions .share-link:not(:disabled):hover:first-of-type {
+    background: var(--os-accent-hover);
+    color: var(--os-on-accent);
+  }
+  .invite-actions .share-link:last-of-type:not(:disabled):hover {
+    background: var(--os-accent-pale);
+    color: var(--os-ink);
+  }
+}
+
+.invite-card {
+  border: 1px solid var(--os-border, var(--wood));
+  border-style: solid;
+  border-radius: 20px;
+  background: var(--os-accent-pale, var(--paper));
+  color: var(--os-ink, var(--ink));
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--os-ink, var(--ink)) 6%, transparent);
+}

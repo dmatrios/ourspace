@@ -1,4 +1,5 @@
 'use client';
+import './styles/courier-reports.css';
 
 import { useState } from 'react';
 import type { connect } from '../lib/supabase';

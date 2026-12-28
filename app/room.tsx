@@ -1,4 +1,5 @@
 'use client';
+import './styles/room.css';
 
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';

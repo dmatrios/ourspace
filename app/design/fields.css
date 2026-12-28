@@ -1,0 +1,135 @@
+.app-select-field[data-tone='pending'] { --status-color: var(--os-muted); --status-on-color: var(--os-surface); --status-border: var(--os-border); --status-bg: color-mix(in srgb, var(--os-muted) 8%, var(--os-surface)); --status-ink: var(--os-ink); }
+
+.app-select-field[data-tone='progress'] { --status-color: var(--os-accent); --status-on-color: var(--os-on-accent); --status-border: color-mix(in srgb, var(--os-accent) 45%, var(--os-border)); --status-bg: var(--os-accent-pale); --status-ink: var(--os-focus); }
+
+.app-select-field[data-tone='done'] { --status-color: var(--os-success); --status-on-color: var(--os-on-success); --status-border: color-mix(in srgb, var(--os-success) 45%, var(--os-border)); --status-bg: color-mix(in srgb, var(--os-success) 12%, var(--os-surface)); --status-ink: var(--os-ink); }
+
+.app-select-field[data-tone='paused'] { --status-color: var(--os-muted); --status-on-color: var(--os-surface); --status-border: var(--os-border); --status-bg: color-mix(in srgb, var(--os-ink) 5%, var(--os-surface)); --status-ink: var(--os-muted); }
+
+.app-select-field[data-tone='urgent'] { --status-color: var(--os-danger); --status-on-color: var(--os-on-danger); --status-border: color-mix(in srgb, var(--os-danger) 45%, var(--os-border)); --status-bg: color-mix(in srgb, var(--os-danger) 10%, var(--os-surface)); --status-ink: var(--os-ink); }
+
+.app-select-field[data-tone='neutral'] { --status-color: var(--os-muted); --status-on-color: var(--os-surface); --status-border: var(--os-border); --status-bg: color-mix(in srgb, var(--os-ink) 5%, var(--os-surface)); --status-ink: var(--os-ink); }
+
+.app-field { display: grid; gap: var(--os-field-gap); min-width: 0; color: var(--os-ink); }
+
+.app-field-label { color: var(--os-ink); font-weight: var(--os-field-label-weight); line-height: 1.3; }
+
+.app-field-description { color: var(--os-muted); font-size: .9rem; line-height: 1.45; }
+
+.app-field-error { color: var(--os-focus); font-size: .9rem; }
+
+.app-field[data-invalid='true'] .mantine-Input-input, .app-field[data-invalid='true'] .mantine-Select-input { border-color: var(--os-focus); }
+
+.app-select-field { min-width: 0; color: var(--os-ink); }
+
+.app-select-field[data-tone] .mantine-Select-input { border-color: var(--status-border); background: var(--status-bg); color: var(--status-ink); }
+
+.mantine-InputWrapper-root, .mantine-TextInput-root, .mantine-Textarea-root, .mantine-DateInput-root, .mantine-DateTimePicker-root, .mantine-TimePicker-root, .mantine-Select-root { width: 100%; min-width: 0; }
+
+.mantine-InputWrapper-label { color: var(--os-ink); font-weight: var(--os-field-label-weight); line-height: 1.3; }
+
+.mantine-Input-input, .mantine-Select-input, .mantine-DateInput-input, .mantine-DateTimePicker-input, .mantine-TimePicker-input, .mantine-FileInput-input { min-height: var(--os-control-height); padding: var(--os-control-padding); border: var(--os-control-border-width) solid var(--os-border); border-radius: var(--os-control-radius); background: var(--os-surface); color: var(--os-ink); }
+
+.mantine-Input-input:focus-visible, .mantine-Select-input:focus-visible { border-color: var(--os-accent); outline: 2px solid var(--os-focus); outline-offset: 2px; }
+
+.mantine-Select-dropdown, .mantine-DateInput-dropdown, .mantine-DateTimePicker-dropdown, .mantine-TimePicker-dropdown, .app-select-dropdown { border: var(--os-control-border-width) solid var(--os-border); border-radius: var(--os-control-radius); background: var(--os-surface); box-shadow: 0 10px 24px color-mix(in srgb, var(--os-ink) 10%, transparent); }
+
+.mantine-Select-option[data-combobox-selected], .app-select-option[data-combobox-selected], .app-select-option:hover { background: var(--os-accent-pale); color: var(--os-ink); }
+
+.app-select-option { min-height: 42px; padding: .6rem .75rem; border-radius: 9px; color: var(--os-ink); font-weight: 600; }
+
+.app-select-option + .app-select-option { border-top: 1px solid var(--os-border); }
+
+.mantine-TimePicker-input { font-variant-numeric: tabular-nums; font-weight: 700; }
+
+.app-time-segment { color: var(--os-ink); font-variant-numeric: tabular-nums; font-weight: 700; }
+
+.app-time-dropdown { width: min(18rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem); padding: .65rem; border: var(--os-control-border-width) solid var(--os-border); border-radius: var(--os-control-radius); background: var(--os-surface); box-shadow: 0 10px 24px color-mix(in srgb, var(--os-ink) 10%, transparent); }
+
+.app-time-wheels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+
+.app-time-wheel { min-width: 0; border: 1px solid var(--os-border); border-radius: var(--os-control-radius); background: var(--os-surface); }
+
+.app-time-wheel-list { padding: .2rem; }
+
+.app-time-option { display: block; width: 100%; min-height: 42px; border-radius: 9px; color: var(--os-ink); font-variant-numeric: tabular-nums; font-size: 1rem; font-weight: 700; }
+
+.mantine-Checkbox-input { border: var(--os-control-border-width) solid var(--os-border); border-radius: 6px; background: var(--os-surface); }
+
+.mantine-Checkbox-input:checked { background: var(--os-accent); border-color: var(--os-accent); }
+
+.mantine-Table-table { background: #fffaf0; }
+
+.form-more summary { width: fit-content; cursor: pointer; color: var(--ink); font-weight: 700; }
+
+.form-more { grid-column: 1 / -1; }
+
+.form-more > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; padding-top: .65rem; }
+
+.form-more > div > fieldset { grid-column: 1 / -1; }
+
+.form-more textarea { min-height: 4.5rem; }
+
+@media (max-width: 540px) {
+  .form-more > div { grid-template-columns: 1fr; }
+}
+
+.mantine-InputWrapper-label { color: var(--os-ink); font-weight: var(--os-field-label-weight); }
+
+.mantine-Input-input, .mantine-Select-input, .mantine-DateInput-input, .mantine-DateTimePicker-input, .mantine-TimePicker-input, .mantine-FileInput-input {
+  min-height: var(--os-control-height); padding: var(--os-control-padding); border-width: var(--os-control-border-width);
+  border-color: var(--os-border); border-radius: var(--os-control-radius); background: var(--os-surface); color: var(--os-ink);
+}
+
+.mantine-Input-input:focus, .mantine-Select-input:focus { border-color: var(--os-accent); outline-color: var(--os-focus); }
+
+.mantine-Select-dropdown, .mantine-DateInput-dropdown, .mantine-DateTimePicker-dropdown, .mantine-TimePicker-dropdown, .app-select-dropdown { border-color: var(--os-border); border-radius: 15px; background: var(--os-surface); box-shadow: 0 10px 24px color-mix(in srgb, var(--os-ink) 10%, transparent); }
+
+.mantine-Select-option[data-combobox-selected], .app-select-option[data-combobox-selected] { background: var(--os-accent-pale); color: var(--os-ink); }
+
+.mantine-Checkbox-input { border-color: var(--os-border); border-radius: 6px; background: var(--os-surface); }
+
+.mantine-Checkbox-input:checked { border-color: var(--os-accent); background: var(--os-accent); }
+
+.lav-child .mantine-Table-table { border: 0; border-radius: 16px; background: var(--os-surface); color: var(--os-ink); }
+
+.lav-child .mantine-Table-th { border-color: var(--os-border); background: var(--os-accent-pale); color: var(--os-ink); }
+
+.lav-child .mantine-Table-td { border-color: var(--os-border); color: var(--os-ink); }
+
+.lav-child .form-more { border-color: var(--os-border); border-radius: 14px; background: var(--os-surface); color: var(--os-ink); }
+
+.lav-child .form-more summary { color: var(--os-focus); }
+
+.app-time-option[data-active] {
+  border-color: transparent;
+  border-radius: 14px;
+  background: var(--os-accent);
+  color: var(--os-on-accent);
+  box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .app-select-option:hover, .mantine-Select-option:hover, .app-time-option:hover:not([data-active]) {
+    background: var(--os-accent-pale);
+    color: var(--os-ink);
+  }
+}
+
+.mantine-Modal-content, .mantine-Modal-header { border-radius:20px; background:var(--os-surface); color:var(--os-ink); }
+
+@media (hover:hover) {
+  .mantine-Select-option:hover { background:var(--os-accent-pale); color:var(--os-ink); }
+}
+
+.app-time-input { display:flex; align-items:center; min-height:44px; padding:.4rem .75rem; }
+
+.app-time-fields-root, .app-time-fields-group { display:flex; align-items:center; gap:.2rem; min-width:0; }
+
+input.mantine-TimePicker-field.app-time-segment { width:2.6ch; min-width:2.6ch; height:1.8rem; min-height:0; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; text-align:center; }
+
+.app-time-dropdown .app-time-wheels { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+
+.app-time-dropdown .app-time-wheel { width:100%; }
+
+.app-confirm-actions { display:flex; flex-wrap:wrap; gap:.75rem; justify-content:flex-end; margin-top:1rem; }

@@ -1,4 +1,5 @@
 'use client';
+import './styles/planner.css';
 
 import { BottomSheet } from './design/bottom-sheet';
 import { GlassButton } from './design/components';

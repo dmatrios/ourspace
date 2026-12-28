@@ -1,4 +1,5 @@
 'use client';
+import './styles/story.css';
 
 import { GlassButton, GlassCard } from './design/components';
 import { LavenderIcon } from './lavender-ui';

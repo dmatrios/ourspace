@@ -1,0 +1,30 @@
+.calendar-panel summary { width: fit-content; cursor: pointer; color: var(--ink); font-weight: 700; }
+
+.calendar-connect { display: grid; gap: .65rem; padding: .85rem; border: 2px dashed var(--wood); background: #f0e7c7; }
+
+.calendar-panel { margin-top: 0; }
+
+.calendar-panel[hidden] { display: none; }
+
+.calendar-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.calendar-connect {
+  border-color: var(--os-border);
+  border-radius: 18px;
+  background-color: var(--os-surface);
+  color: var(--os-ink);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--os-ink) 6%, transparent);
+}
+
+.calendar-connect { background: var(--os-accent-pale); }
+
+.calendar-panel summary { color: var(--os-ink); }
+
+.calendar-connect {
+  border: 1px solid var(--os-border, var(--wood));
+  border-style: solid;
+  border-radius: 20px;
+  background: var(--os-accent-pale, var(--paper));
+  color: var(--os-ink, var(--ink));
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--os-ink, var(--ink)) 6%, transparent);
+}

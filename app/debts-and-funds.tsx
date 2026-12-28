@@ -1,4 +1,6 @@
 'use client';
+import './styles/debts-funds.css';
+import './styles/finance.css';
 
 import { Modal } from '@mantine/core';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';

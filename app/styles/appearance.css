@@ -1,0 +1,41 @@
+.lav-appearance { color: var(--os-ink); }
+
+.lav-appearance { display: grid; gap: 1.2rem; max-width: 40rem; margin: 0 auto; }
+
+.lav-appearance-options { display: grid; gap: .7rem; }
+
+.lav-appearance-options button { display: flex; align-items: center; gap: .85rem; width: 100%; min-height: 5.25rem; padding: .8rem; border: 1px solid var(--os-border); border-radius: 20px; background: var(--os-surface); color: var(--os-ink); text-align: left; box-shadow: 0 6px 18px color-mix(in srgb, var(--os-ink) 7%, transparent); }
+
+.lav-appearance-options button[aria-pressed=true] { border-color: var(--os-accent); background: var(--os-accent-pale); }
+
+.lav-appearance-options button > span:nth-child(2) { display: grid; gap: .1rem; flex: 1; }
+
+.lav-appearance-options small, .lav-appearance-note { color: var(--os-muted); }
+
+.lav-custom-palette { display: grid; gap: .8rem; padding: 1rem; border: 1px solid var(--os-border); border-radius: 20px; background: var(--os-surface); color: var(--os-ink); }
+
+.lav-custom-palette h2 { margin: 0; color: var(--os-ink); font-size: 1.1rem; }
+
+.lav-custom-palette p { color: var(--os-muted); }
+
+.lav-custom-palette-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .7rem; }
+
+.lav-custom-palette-fields input[type=color] { min-height: 3.25rem; padding: .25rem; cursor: pointer; }
+
+.lav-custom-palette-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+.lav-appearance-swatch { display: flex; align-items: end; gap: .15rem; width: 3.5rem; height: 3.5rem; flex: none; padding: .35rem; border-radius: 15px; background: var(--palette-pale); }
+
+.lav-appearance-swatch i { width: 32%; height: 62%; border-radius: 6px; background: var(--palette-accent); }
+
+.lav-appearance-swatch i:nth-child(2) { height: 85%; opacity: .75; }
+
+.lav-appearance-swatch i:nth-child(3) { height: 45%; opacity: .5; }
+
+.lav-appearance-options [data-palette='lavender'] { --palette-accent: #5d55e7; --palette-pale: #eeebff; }
+
+.lav-appearance-options [data-palette='ocean'] { --palette-accent: #167da8; --palette-pale: #e8f6fc; }
+
+.lav-appearance-options [data-palette='rose'] { --palette-accent: #ac4c83; --palette-pale: #faeaf2; }
+
+.lav-appearance-check { color: var(--os-accent); font-size: 1.25rem; font-weight: 800; }

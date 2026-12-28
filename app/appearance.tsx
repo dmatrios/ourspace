@@ -1,4 +1,5 @@
 'use client';
+import './styles/appearance.css';
 
 import { defaultCustomPalette, useAppTheme, type AppTheme } from './ui-provider';
 import { AppField, AppInput } from './ui-fields';

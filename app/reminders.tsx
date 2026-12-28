@@ -1,4 +1,5 @@
 'use client';
+import './styles/reminders.css';
 import { LoadingState, LoadError } from './load-state';
 import { confirmAction } from './confirm-action';
 

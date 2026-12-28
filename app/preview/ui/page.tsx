@@ -1,4 +1,6 @@
 "use client";
+import '../../styles/tasks.css';
+import '../../styles/auth.css';
 import { useState } from "react";
 import Link from "next/link";
 import {

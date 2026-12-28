@@ -1,0 +1,7 @@
+.account-section { display: grid; gap: 1rem; min-width: 0; }
+
+.account-section h2 { padding-top: .35rem; }
+
+.account-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); align-items: end; gap: .7rem; padding: .75rem; border: 1px solid var(--os-border); border-radius: 18px; background: var(--os-accent-pale); }
+
+.account-form button { align-self: end; }

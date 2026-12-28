@@ -1,4 +1,5 @@
 'use client';
+import './styles/dashboard.css';
 
 import { Menu } from '@mantine/core';
 import { useEffect, useState } from 'react';

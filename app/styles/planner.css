@@ -1,0 +1,46 @@
+.planner-page { display:grid; gap:1rem; min-width:0; padding:1.2rem; border:1px solid var(--os-border); border-radius:24px; background:var(--os-surface); color:var(--os-ink); }
+
+.planner-page .lav-page-heading h1 { margin:0; }
+
+.planner-page .lav-page-heading p { margin:.3rem 0 0; color:var(--os-muted); }
+
+.planner-page .section-tabs, .planner-page .lav-scope-tabs { margin:0; }
+
+.planner-manage { display:grid; gap:.8rem; }
+
+.planner-manage h2, .planner-manage p { margin:0; }
+
+.planner-manage p { color:var(--os-muted); }
+
+.planner-category-list, .planner-template-list { display:grid; gap:.5rem; }
+
+.planner-category-row, .planner-template-row { display:flex; flex-wrap:wrap; align-items:center; gap:.6rem; padding:.6rem; border:1px solid var(--os-border); border-radius:12px; }
+
+.planner-category-row strong, .planner-template-row > div { flex:1; min-width:8rem; }
+
+.planner-category-swatch { width:1.2rem; height:1.2rem; border-radius:50%; background:var(--os-accent); }
+
+.planner-template-row small { display:block; color:var(--os-muted); }
+
+.planner-category-form { display:flex; flex-wrap:wrap; align-items:end; gap:.6rem; padding:.8rem; border-radius:14px; background:var(--os-accent-pale); }
+
+.planner-category-form .mantine-TextInput-root { flex:1 1 12rem; }
+
+.planner-color-label { display:grid; gap:.2rem; color:var(--os-ink); font-weight:600; }
+
+.planner-color-label input { width:3.8rem; height:44px; padding:.25rem; border:1px solid var(--os-border); border-radius:10px; background:var(--os-surface); }
+
+.planner-form { display:grid; gap:.8rem; }
+
+.planner-time-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; }
+
+.planner-form-actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.4rem; }
+
+.planner-conflict { display:flex; flex-wrap:wrap; gap:.3rem; margin:0; padding:.7rem; border:1px solid var(--os-warning); border-radius:12px; background:var(--os-surface); color:var(--os-ink); }
+
+.planner-page button:not(:disabled) { transition:background-color .18s ease, border-color .18s ease, transform .18s ease; }
+
+@media (max-width:42rem) {
+  .planner-page { padding:.8rem; border-radius:18px; }
+  .planner-time-row { grid-template-columns:1fr 1fr; }
+}
