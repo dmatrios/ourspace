@@ -49,5 +49,3 @@ export async function savePlans(client: Client, userId: string, zone: string, ba
   const { error } = await client.rpc('agenda_update_series', { p_series: targets[0].series_id, p_changes: changes });
   if (error) throw new Error('La serie cambió. Actualiza la agenda y revisa los turnos pendientes.');
 }
-
-export funct
