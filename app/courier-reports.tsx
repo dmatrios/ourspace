@@ -7,6 +7,9 @@ import CourierCloseImport from './courier-close-import';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { connect } from '../lib/supabase';
+import { cashBalance } from './courier-data';
+import { earningGross as grossAmount, limaDay } from '../lib/income-target';
+import { cents, nextDay as dayAfter, periodBounds } from '../lib/finance-plan';
 import { allRows } from '../lib/supabase-pages';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
@@ -28,27 +31,12 @@ type Receipt = { id: string; platform_id: string; shift_id: string | null; occur
 type Pause = { id: string; shift_id: string; started_at: string; ended_at: string | null };
 type Category = { id: string; name: string; kind: 'operational' | 'personal' };
 const formatMoney = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' });
-const cents = (value: string | number) => { const [whole, fraction = ''] = String(value).split('.'); return Number(whole) * 100 + Number(fraction.padEnd(2, '0').slice(0, 2)); };
 const money = (value: number) => formatMoney.format(value / 100);
-const localDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-const grossAmount = (item: Earning) => cents(item.reported_amount) + (item.tips_included ? 0 : cents(item.tips))
-  + (item.bonuses_included ? 0 : cents(item.bonuses));
+const localDay = () => limaDay(new Date().toISOString());
 const confirmationKey = (platformId: string, day: string) => `${platformId}:${day}`;
-const dayAfter = (day: string, count: number) => { const date = new Date(`${day}T12:00:00Z`); date.setUTCDate(date.getUTCDate() + count); return date.toISOString().slice(0, 10); };
 const closeDayLabel = (day: string) => new Intl.DateTimeFormat('es-PE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
   .format(new Date(`${day}T12:00:00Z`));
 const closeStatusLabel: Record<Confirmation['status'], string> = { verified: 'Coincide', explained: 'Diferencia explicada', needs_review: 'Por verificar' };
-
-function periodRange(kind: 'day' | 'week' | 'month', anchor: string) {
-  const start = new Date(`${anchor}T12:00:00Z`);
-  if (kind === 'week') { const day = start.getUTCDay(); start.setUTCDate(start.getUTCDate() - ((day + 6) % 7)); }
-  if (kind === 'month') start.setUTCDate(1);
-  const end = new Date(start);
-  if (kind === 'day') end.setUTCDate(end.getUTCDate() + 1);
-  if (kind === 'week') end.setUTCDate(end.getUTCDate() + 7);
-  if (kind === 'month') end.setUTCMonth(end.getUTCMonth() + 1);
-  return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
-}
 
 function navigate(kind: 'day' | 'week' | 'month', anchor: string, delta: number) {
   const date = new Date(`${anchor}T12:00:00Z`);
@@ -133,13 +121,10 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
   useEffect(() => { const timer = window.setTimeout(() => { void refresh().catch(() => { setLoaded(true); setMessage('No se pudieron cargar los reportes.'); }); }, 0);
     return () => window.clearTimeout(timer); }, [refresh]);
 
-  const range = periodRange(period, anchor);
+  const range = periodBounds(anchor, period);
   const report = useMemo(() => {
     const withinDay = (day: string) => day >= range.start && day < range.end;
-    const withinTime = (timestamp: string) => {
-      const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(timestamp));
-      return withinDay(day);
-    };
+    const withinTime = (timestamp: string) => withinDay(limaDay(timestamp));
     const periodEarnings = earnings.filter((item) => withinDay(item.earned_on));
     const periodConfirmations = confirmations.filter((item) => withinDay(item.earned_on));
     const confirmedKeys = new Set(confirmations.map((item) => confirmationKey(item.platform_id, item.earned_on)));
@@ -168,8 +153,6 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
         .reduce((sum, item) => sum + grossAmount(item), 0) }));
     const byCategory = categories.map((category) => ({ name: category.name,
       total: periodExpenses.filter((item) => item.category_id === category.id).reduce((sum, item) => sum + cents(item.amount), 0) }));
-    const limaDay = (timestamp: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric',
-      month: '2-digit', day: '2-digit' }).format(new Date(timestamp));
     const byDay = Array.from(new Set([
       ...periodEarnings.map((item) => item.earned_on), ...periodConfirmations.map((item) => item.earned_on), ...periodExpenses.map((item) => limaDay(item.occurred_at)),
       ...periodFuel.map((item) => limaDay(item.occurred_at)),
@@ -344,11 +327,11 @@ export default function CourierReports({ client, platforms, weeklyGoal }: {
           const cashSpent = expenses.filter((item) => item.shift_id === shift.id && item.payment_method === 'cash')
             .reduce((sum, item) => sum + cents(item.amount), 0) + fuel.filter((item) => item.shift_id === shift.id && item.payment_method === 'cash')
             .reduce((sum, item) => sum + cents(item.amount), 0);
-          const expected = cents(shift.opening_cash) + cashReceipts - cashSpent;
-          const limit = platforms.find((item) => item.id === shift.platform_id)?.cash_limit;
+          const { expected, margin } = cashBalance(shift, { cashReceipts, cashSpent },
+            platforms.find(item => item.id === shift.platform_id));
           return <li key={shift.id}><strong>{platforms.find((item) => item.id === shift.platform_id)?.name}</strong>
             <p>Saldo esperado {money(expected)} · Cobros en efectivo {money(cashReceipts)}
-              {limit != null ? ` · Exceso sobre límite ${money(Math.max(0, cashReceipts - cents(limit)))}` : ''}
+              {margin != null ? ` · Exceso sobre límite ${money(Math.max(0, -margin))}` : ''}
               {shift.cash_counted != null ? ` · Diferencia de arqueo ${money(cents(shift.cash_counted) - expected)}` : ''}</p>
           </li>;
         })}</ul></details>

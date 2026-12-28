@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { CourierPreview } from './courier-preview';
 import { CoupleHub, MoreHub } from './lavender-hubs';
 import Appearance from './appearance';
 import { HomeView, type HomeTask } from './home-view';
@@ -67,7 +68,7 @@ export default function LavenderPreview() {
     setDetail(next);
   }
   return <div className="shell lav-preview-shell"><a href="#contenido" className="skip-link">Ir al contenido</a>
-    {(tab !== 'movements' || detail) && <header className={styles.header}><LavenderBrand /><div className={styles.actions}>
+    {(tab !== 'movements' && tab !== 'courier' || detail) && <header className={styles.header}><LavenderBrand /><div className={styles.actions}>
       <GlassButton variant="icon" aria-label="Notificaciones" onClick={() => setDetail('Notificaciones')}><LavenderIcon name="bell" /></GlassButton>
       <GlassButton variant="icon" aria-label="Perfil y opciones" onClick={() => selectTab('more')}><LavenderIcon name="profile" /></GlassButton>
     </div></header>}
@@ -106,8 +107,9 @@ export default function LavenderPreview() {
             onOpen={row => setSheet({ row })} onRegister={() => setSheet({ kind: 'expense', scope: movementScope === 'all' ? 'personal' : movementScope })}
             onBack={() => selectTab('overview')} onTools={openDetail} />
             : tab === 'more' ? <MoreHub onNavigate={openDetail} />
+              : tab === 'courier' ? <CourierPreview today={today} onStart={() => setShiftOpen(true)} onDetail={openDetail} />
               : <section className="lav-preview-detail">
-                <h1>{tab === 'courier' ? 'Reparto' : 'Agenda'}</h1>
+                <h1>Agenda</h1>
                 <Link href={`/?view=${tab}`}>Entrar a OurSpace</Link>
               </section>}
       {sheet && <MovementSheet request={sheet} userId="demo" spaceId="demo" today={today}

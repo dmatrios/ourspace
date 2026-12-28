@@ -24,25 +24,30 @@ export async function startCourierShift(client: NonNullable<ReturnType<typeof co
   if (error) throw error;
 }
 
-export function StartShiftSheet({ platforms, odometer, plan, initialPlatform, onClose, onStart }: {
+export function StartShiftSheet({ platforms, odometer, plan, initialPlatform, onClose, onStart, onStarted }: {
   platforms: StartPlatform[];
   odometer: string | null;
   plan?: { id: string; platform_id: string };
   initialPlatform?: string;
   onClose: () => void;
   onStart: (values: ShiftStart) => Promise<void>;
+  onStarted?: () => void;
 }) {
   const [platformId, setPlatform] = useState(plan?.platform_id ??
     platforms.find(item => item.id === initialPlatform)?.id ?? platforms[0]?.id);
   const [planId, setPlanId] = useState(plan?.id);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [started, setStarted] = useState(false);
   const submitting = useRef(false);
   const available = platforms.some(item => item.id === platformId);
-  return <BottomSheet title="Iniciar jornada" busy={busy} onClose={onClose}>
+  return <BottomSheet title="Iniciar jornada" busy={busy} closing={started} onClose={() => {
+    onClose();
+    if (started) onStarted?.();
+  }}>
     <form className={styles.form} onSubmit={async event => {
       event.preventDefault();
-      if (submitting.current || !available) return;
+      if (submitting.current || !available || started) return;
       submitting.current = true;
       setBusy(true);
       setError('');
@@ -50,6 +55,7 @@ export function StartShiftSheet({ platforms, odometer, plan, initialPlatform, on
       try {
         await onStart({ platformId, planId, odometer: String(data.get('odometer') ?? '') || null,
           openingCash: String(data.get('opening_cash') ?? '') || '0' });
+        setStarted(true);
       } catch (reason) {
         setError(reason instanceof Error ? reason.message : 'No se pudo iniciar la jornada. Revisa los datos e inténtalo de nuevo.');
       } finally {
@@ -74,7 +80,7 @@ export function StartShiftSheet({ platforms, odometer, plan, initialPlatform, on
       <AppInput name="opening_cash" label="Efectivo al iniciar (S/)" type="number" min="0" step="0.01"
         leftSection={<LavenderIcon name="cash" />} defaultValue="0.00" disabled={busy} />
       {error && <p role="alert">{error}</p>}
-      <GlassButton type="submit" disabled={!available || busy}>{busy ? 'Iniciando…' : 'Iniciar jornada'}</GlassButton>
+      <GlassButton type="submit" disabled={!available || busy || started}>{busy ? 'Iniciando…' : 'Iniciar jornada'}</GlassButton>
       <p>La jornada comenzará al confirmar.</p>
     </form>
   </BottomSheet>;

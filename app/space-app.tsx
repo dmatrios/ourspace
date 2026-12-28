@@ -42,7 +42,7 @@ const MovementSheet = dynamic(() => import('./movement-sheet'), { ssr: false });
 const CycleCalendar = dynamic(() => import('./cycle-calendar'), { ssr: false, loading: () => <LoadingState /> });
 const CoupleLists = dynamic(() => import('./couple-lists'), { ssr: false, loading: () => <LoadingState /> });
 const Reminders = dynamic(() => import('./reminders'), { ssr: false, loading: () => <LoadingState /> });
-const CourierWork = dynamic(() => import('./courier-work'), { ssr: false, loading: () => <LoadingState /> });
+const CourierWork = dynamic(() => import('./courier-work'), { ssr: false, loading: () => <GlassSkeleton label="Cargando Reparto" rows={[[42, 38, 25], [48, 100], [36, 65], [55, 50, 50], [115, 100]]} /> });
 const Shopping = dynamic(() => import('./shopping'), { ssr: false, loading: () => <LoadingState label="Cargando compras…" /> });
 const Planner = dynamic(() => import('./planner'), { ssr: false, loading: () => <LoadingState label="Cargando planificador…" /> });
 const FinancePlanning = dynamic(() => import('./finance-planning'), { ssr: false, loading: () => <LoadingState label="Cargando tus finanzas…" /> });
@@ -656,7 +656,7 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
         <FinancePlanning revision={financeRevision} initialBudgets={Boolean(budgetShortcut)} newBudget={budgetShortcut === 'new'} initialScope={budgetScope} client={client} userId={userId} spaceId={space?.id ?? null} canShare={canEditHome}
           onNewMovement={(scope, kind) => {
             setSheet({ kind, scope });
-          }} onWorkReports={() => navigate('courier', null, 'work')} onIncomeTarget={() => navigate('incomeTarget')} />
+          }} onWorkReports={() => { navigate('courier', null, 'work'); setOpenReports(true); }} onIncomeTarget={() => navigate('incomeTarget')} />
       ) : tab === 'incomeTarget' ? (
         <IncomeTarget client={client} userId={userId} spaceId={space?.id ?? null} canShare={canEditHome}
           onPlans={() => navigate('financePlanning')} onDebts={() => navigate('debtsFunds')} />
@@ -977,7 +977,9 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
           startNew={quickAction === 'craving' || quickAction === 'wish'}
           view={tab === 'wishes' ? 'wishes' : 'cravings'} onViewChange={(view) => navigate(view === 'wishes' ? 'wishes' : 'lists')} />
       ) : tab === 'courier' || tab === 'courierAgenda' ? (
-        <CourierWork key={tab === 'courierAgenda' ? 'courier-agenda' : 'courier-work'}
+        <CourierWork key={tab === 'courierAgenda' ? 'courier-agenda' : openReports ? 'courier-reports' : 'courier-work'}
+          onReturn={mainTab === 'movements' ? () => navigate('movementHistory', null, 'work') :
+            mainTab === 'planner' ? () => navigate('planner') : undefined}
           initialSection={tab === 'courierAgenda' ? 'agenda' : openReports ? 'reportes' : quickAction === 'income' || quickAction === 'expense' ? 'finanzas' : 'jornadas'}
           initialFinanceEntry={quickAction === 'expense' ? 'expenses' : 'earnings'}
           client={client} userId={userId} paired={space?.state === 'paired'} onRoleChange={refreshAvatar} />

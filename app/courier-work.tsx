@@ -1,5 +1,12 @@
 'use client';
-import { LoadingState, LoadError } from './load-state';
+import { GlassSkeleton } from './design/components';
+import { CourierDashboard } from './courier-dashboard';
+import { CourierActionSheet } from './courier-actions';
+import { readPerformance, readShiftSummary, type Account, type Client, type CourierSection, type DeliveryAction,
+  type Pause, type Performance, type Platform, type Shift, type ShiftSummary, type Vehicle } from './courier-data';
+import { limaDay } from '../lib/income-target';
+import { cents, periodBounds } from '../lib/finance-plan';
+import { LoadError } from './load-state';
 import { confirmAction } from './confirm-action';
 
 import { AppCheckbox, AppDateTimeInput, AppInput, AppLabel, AppSelect } from './ui-fields';
@@ -7,53 +14,34 @@ import { AppCheckbox, AppDateTimeInput, AppInput, AppLabel, AppSelect } from './
 import AppToast from './app-toast';
 import StatusBadge from './status-badge';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import CourierFinance from './courier-finance';
-import { StartShiftSheet, startCourierShift, type ShiftStart } from './start-shift-sheet';
+import { StartShiftSheet, startCourierShift } from './start-shift-sheet';
 import CourierReports from './courier-reports';
 import CourierPartnerLog from './courier-partner-log';
 import CourierShiftCalendar, { type ShiftPlan } from './courier-shift-calendar';
-import { connect } from '../lib/supabase';
 import { allRows } from '../lib/supabase-pages';
 
-type Client = NonNullable<ReturnType<typeof connect>>;
-type Account = { user_id: string; enabled: boolean; allow_partner_logging: boolean; display_name: string | null; earning_mode: 'daily' | 'shift'; weekly_goal: string | null; ruc: string | null };
-type Platform = { id: string; name: string; active: boolean; cash_limit: string | null };
-type Vehicle = { name: string; odometer_km: string | null };
-type Shift = { id: string; platform_id: string; status: 'active' | 'paused' | 'completed'; started_at: string; ended_at: string | null;
-  odometer_start: string | null; odometer_end: string | null; opening_cash: string; cash_counted: string | null };
-type Pause = { id: string; shift_id: string; started_at: string; ended_at: string | null;
-  odometer_pause: string | null; odometer_resume: string | null };
-type ShiftMovement = { id: string; kind: 'Cobro' | 'Gasto' | 'Combustible'; amount: string;
-  occurred_at: string; description: string; payment_method: string | null };
-type UnlinkedReceipt = { id: string; amount: string; occurred_at: string; description: string; payment_method: string };
-type CourierSection = 'jornadas' | 'agenda' | 'historial' | 'finanzas' | 'reportes' | 'ajustes' | 'ayuda';
 const courierSections: { value: CourierSection; label: string }[] = [
   { value: 'jornadas', label: 'Jornada actual' }, { value: 'agenda', label: 'Calendario' },
   { value: 'historial', label: 'Historial' }, { value: 'finanzas', label: 'Cobros y gastos' },
   { value: 'reportes', label: 'Reportes' }, { value: 'ajustes', label: 'Ajustes' },
   { value: 'ayuda', label: 'Ayudar a mi pareja' },
 ];
-type ShiftSummary = { gross: number; receipts: number; cashReceipts: number; cashSpent: number;
-  expenses: number; fuel: number; earningCount: number; dailyEarning: boolean;
-  movements: ShiftMovement[]; unlinked: UnlinkedReceipt[] };
 const currency = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' });
 const dateTime = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima' });
 const paymentLabels: Record<string, string> = { cash: 'Efectivo', yape: 'Yape', plin: 'Plin', card: 'Tarjeta' };
 
 function money(value: string | number | null) { return currency.format(Number(value ?? 0)); }
-function cents(value: string | number | null) {
-  const [whole, fraction = ''] = String(value ?? 0).split('.');
-  return Number(whole) * 100 + Number(fraction.padEnd(2, '0').slice(0, 2));
-}
 function localDateTime(value: string) {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit',
     day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value)).replace(' ', 'T').slice(0, 16);
 }
 
 export default function CourierWork({ client, userId, paired, onRoleChange, initialSection = 'jornadas', initialFinanceEntry = 'earnings', initialShiftId = '', forceDailyEarning = false,
-  embedded = false, initialRecord, onMovementSaved, onMovementBusy }: {
+  embedded = false, initialRecord, onMovementSaved, onMovementBusy, onReturn }: {
   client: Client; userId: string; paired: boolean; onRoleChange: () => Promise<void>;
+  onReturn?: () => void;
   embedded?: boolean; initialRecord?: string; onMovementSaved?: () => void; onMovementBusy?: (busy: boolean) => void;
   initialSection?: 'jornadas' | 'agenda' | 'finanzas' | 'reportes'; initialFinanceEntry?: 'earnings' | 'expenses' | 'fuel' | 'receipts'; initialShiftId?: string; forceDailyEarning?: boolean;
 }) {
@@ -73,19 +61,23 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
   const [settingsScreen, setSettingsScreen] = useState<'profile' | 'ruc' | 'platforms' | 'vehicle'>('profile');
   const [onboardingStep, setOnboardingStep] = useState<'welcome' | 'vehicle' | 'platform' | 'start'>('welcome');
   const [onboardingDismissed, setOnboardingDismissed] = useState(false);
-  const [financeEntry, setFinanceEntry] = useState<'earnings' | 'receipts' | 'expenses' | 'fuel'>(initialFinanceEntry);
   const [startPlatform, setStartPlatform] = useState('');
   const [startSheet, setStartSheet] = useState<{ plan?: ShiftPlan } | null>(null);
   const [earningMode, setEarningMode] = useState('daily');
   const [vehicleName, setVehicleName] = useState('');
-  const [pauseOdometer, setPauseOdometer] = useState('');
+  const [action, setAction] = useState<DeliveryAction | null>(null);
+  const [today, setToday] = useState(() => limaDay(new Date().toISOString()));
+  const [refreshedAt, setRefreshedAt] = useState(Date.now);
+  const [selectedWeek, setWeek] = useState<string>();
+  const [performance, setPerformance] = useState<{ key: string; data: Performance | 'error' }>();
+  const [summaryResult, setSummary] = useState<{ id: string; data: ShiftSummary | 'error' }>();
+  const generation = useRef(0);
   const [summaryId, setSummaryId] = useState<string | null>(null);
   const [closeFlowId, setCloseFlowId] = useState<string | null>(null);
-  const [clockNow, setClockNow] = useState(() => Date.now());
-  const [summary, setSummary] = useState<ShiftSummary | null>(null);
   const [summaryReload, setSummaryReload] = useState(0);
 
   const refresh = useCallback(async () => {
+    const request = ++generation.current;
     const [profile, available, transport, history, breaks, planned] = await Promise.all([
       client.from('courier_accounts').select('user_id,enabled,allow_partner_logging,display_name,earning_mode,weekly_goal,ruc').eq('user_id', userId).maybeSingle(),
       allRows<Platform>(client, 'courier_platforms', 'id,name,active,cash_limit'),
@@ -96,6 +88,10 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
         .then((data) => ({ data, error: null as unknown }))
         .catch((error: unknown) => ({ data: [] as ShiftPlan[], error })),
     ]);
+    if (request !== generation.current) return;
+    const now = Date.now();
+    setRefreshedAt(now);
+    setToday(limaDay(new Date(now).toISOString()));
     const error = profile.error ?? transport.error;
     if (error) throw error;
     setAccount(profile.data); setEarningMode(profile.data?.earning_mode ?? 'daily');
@@ -115,53 +111,53 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
     return () => { window.clearTimeout(first); window.clearInterval(timer); window.removeEventListener('focus', update); };
   }, [refresh]);
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setClockNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
+  const openShift = shifts.find(item => item.status !== 'completed');
+  const activePlatforms = platforms.filter(item => item.active);
+  const week = openShift || !selectedWeek ? periodBounds(today, 'week').start : selectedWeek;
+  const start = openShift ? today : week;
+  const days = openShift ? 1 : 7;
+  const onboarding = loaded && shifts.length === 0 && !onboardingDismissed && section === 'jornadas';
+  const showDashboard = !embedded && !!account?.enabled && section === 'jornadas' && !onboarding;
+  const key = userId + ':' + start + ':' + days;
+  const target = showDashboard ? openShift : section === 'historial' ? shifts.find(item => item.id === summaryId) : undefined;
+  const summary = summaryResult && summaryResult.id === target?.id ? summaryResult.data : null;
+  const nextPlan = shiftPlans.find(item => item.status === 'scheduled' && !item.started_shift_id
+    && limaDay(item.scheduled_start_at) <= today && Date.parse(item.scheduled_end_at) >= refreshedAt
+    && activePlatforms.some(platform => platform.id === item.platform_id));
 
   useEffect(() => {
-    if (!summaryId) return;
+    if (!showDashboard) return;
     let active = true;
-    const load = async () => {
-      const shift = shifts.find((item) => item.id === summaryId);
-      if (!shift) return;
-      const day = localDateTime(shift.started_at).slice(0, 10);
-      const [earnings, daily, receipts, expenses, fuel, unlinked] = await Promise.all([
-        client.from('courier_earnings').select('reported_amount,tips,bonuses,tips_included,bonuses_included').eq('shift_id', summaryId),
-        client.from('courier_earnings').select('id').eq('platform_id', shift.platform_id).eq('earned_on', day).eq('mode', 'daily'),
-        client.from('courier_receipts').select('id,amount,payment_method,description,occurred_at').eq('shift_id', summaryId),
-        client.from('courier_expenses').select('id,amount,payment_method,description,occurred_at').eq('shift_id', summaryId),
-        client.from('courier_fuel').select('id,amount,payment_method,notes,occurred_at').eq('shift_id', summaryId),
-        client.from('courier_receipts').select('id,amount,payment_method,description,occurred_at')
-          .eq('platform_id', shift.platform_id).is('shift_id', null)
-          .gte('occurred_at', shift.started_at).lte('occurred_at', shift.ended_at ?? new Date().toISOString()),
-      ]);
-      if (!active || earnings.error || daily.error || receipts.error || expenses.error || fuel.error || unlinked.error) return;
-      const gross = (earnings.data ?? []).reduce((sum, item) => sum + cents(item.reported_amount) +
-        (item.tips_included ? 0 : cents(item.tips)) + (item.bonuses_included ? 0 : cents(item.bonuses)), 0);
-      const receiptTotal = (receipts.data ?? []).reduce((sum, item) => sum + cents(item.amount), 0);
-      const cashReceipts = (receipts.data ?? []).filter((item) => item.payment_method === 'cash')
-        .reduce((sum, item) => sum + cents(item.amount), 0);
-      const cashSpent = [...(expenses.data ?? []), ...(fuel.data ?? [])].filter((item) => item.payment_method === 'cash')
-        .reduce((sum, item) => sum + cents(item.amount), 0);
-      const movements: ShiftMovement[] = [
-        ...(receipts.data ?? []).map((item) => ({ id: item.id, kind: 'Cobro' as const, amount: item.amount,
-          payment_method: item.payment_method, occurred_at: item.occurred_at, description: item.description })),
-        ...(expenses.data ?? []).map((item) => ({ id: item.id, kind: 'Gasto' as const, amount: item.amount,
-          payment_method: item.payment_method, occurred_at: item.occurred_at, description: item.description })),
-        ...(fuel.data ?? []).map((item) => ({ id: item.id, kind: 'Combustible' as const, amount: item.amount,
-          payment_method: item.payment_method, occurred_at: item.occurred_at, description: item.notes })),
-      ].sort((a, b) => b.occurred_at.localeCompare(a.occurred_at));
-      setSummary({ gross, receipts: receiptTotal, cashReceipts, cashSpent,
-        expenses: (expenses.data ?? []).reduce((sum, item) => sum + cents(item.amount), 0),
-        fuel: (fuel.data ?? []).reduce((sum, item) => sum + cents(item.amount), 0),
-        earningCount: earnings.data?.length ?? 0, dailyEarning: Boolean(daily.data?.length),
-        movements, unlinked: unlinked.data ?? [] });
-    };
-    void load();
+    void readPerformance(client, userId, start, days).then(
+      data => { if (active) setPerformance({ key, data }); },
+      () => { if (active) setPerformance({ key, data: 'error' }); },
+    );
     return () => { active = false; };
-  }, [client, shifts, summaryId, summaryReload]);
+  }, [client, days, key, showDashboard, start, userId, summaryReload, shifts]);
+
+  useEffect(() => {
+    if (!target || embedded) return;
+    let active = true;
+    void readShiftSummary(client, userId, target).then(
+      data => { if (active) setSummary({ id: target.id, data }); },
+      () => { if (active) setSummary({ id: target.id, data: 'error' }); },
+    );
+    return () => { active = false; };
+  }, [client, target, embedded, userId, summaryReload]);
+
+  function showClosing(shift: Shift) {
+    setSummaryId(shift.id);
+    setCloseFlowId(shift.id);
+    setSection('historial');
+    setSummaryReload(count => count + 1);
+  }
+
+  function refreshAfterSave(notice: string, finished?: Shift) {
+    setMessage(notice);
+    if (finished) showClosing(finished);
+    setBusy(true);
+    void refresh().catch(() => setLoadError(true)).finally(() => setBusy(false));
+  }
 
   async function act(operation: () => Promise<void>, success: string) {
     setBusy(true); setMessage('');
@@ -222,24 +218,9 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
     }, 'Vehículo guardado.');
   }
 
-  async function submitStart(values: ShiftStart) {
-    await startCourierShift(client, values);
-    setStartSheet(null);
-    if (window.history.state?.osSheet) window.history.back();
-    setMessage('Jornada iniciada con la hora del servidor.');
-    await refresh().catch(() => setLoadError(true));
-  }
-
-  function startShift(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    void act(async () => {
-      await startCourierShift(client, {
-        platformId: activePlatforms.find(item => item.id === startPlatform)?.id ?? activePlatforms[0]?.id,
-        odometer: String(data.get('odometer') ?? '') || null,
-        openingCash: String(data.get('opening_cash') ?? '') || '0',
-      });
-    }, 'Jornada iniciada con la hora del servidor.');
+  function afterStart() {
+    setWeek(undefined);
+    refreshAfterSave('Jornada iniciada con la hora del servidor.');
   }
 
   function saveCloseEarning(event: FormEvent<HTMLFormElement>, shift: Shift) {
@@ -266,19 +247,18 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
     }, 'Cobro asociado a esta jornada.');
   }
 
-  const openShift = shifts.find((item) => item.status !== 'completed');
-  const activePlatforms = platforms.filter((item) => item.active);
-  const nextPlan = shiftPlans.find((item) => item.status === 'scheduled' && !item.started_shift_id
-    && new Date(item.scheduled_end_at).getTime() >= clockNow
-    && activePlatforms.some((platform) => platform.id === item.platform_id));
   function startPlannedShift(plan: ShiftPlan) {
     if (openShift) { setMessage('Finaliza o pausa tu jornada actual antes de iniciar otra.'); return; }
     setSection('jornadas');
     setStartSheet({ plan });
   }
-  function openFinance(entry: typeof financeEntry) { setFinanceEntry(entry); setSection('finanzas'); }
 
-  if (loaded && shifts.length === 0 && !onboardingDismissed && section !== 'ayuda' && section !== 'finanzas') {
+
+  const startDialog = startSheet && !openShift && <StartShiftSheet platforms={activePlatforms} odometer={vehicle?.odometer_km ?? null}
+    initialPlatform={startPlatform} plan={startSheet.plan} onClose={() => setStartSheet(null)}
+    onStart={values => startCourierShift(client, values)} onStarted={afterStart} />;
+
+  if (onboarding) {
     const step = account?.enabled ? onboardingStep : 'welcome';
     const steps = [
       { id: 'welcome', label: 'Bienvenida' },
@@ -288,6 +268,8 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
     ] as const;
     const current = steps.findIndex((item) => item.id === step);
     return <section className="panel courier-onboarding" aria-labelledby="courier-welcome-title">
+      {onReturn && <button type="button" className="text-button" onClick={onReturn}>← Volver</button>}
+      {startDialog}
       <div className="courier-onboarding-hero">
         <span className="dashboard-eyebrow">OUR SPACE · DELIVERY</span>
         <h1 id="courier-welcome-title">Bienvenido a Reparto</h1>
@@ -341,15 +323,8 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
         {step === 'start' && <>
           <h2>Ya puedes empezar</h2>
           <p>{vehicle?.name ?? 'Vehículo'} · La hora de inicio se guarda automáticamente.</p>
-          {activePlatforms.length ? <form className="courier-form" onSubmit={startShift}>
-            <AppSelect label="Plataforma" name="platform" value={startPlatform || activePlatforms[0].id}
-              options={activePlatforms.map((item) => ({ value: item.id, label: item.name }))} onValueChange={setStartPlatform} />
-            <details className="form-more"><summary>Odómetro y efectivo inicial (opcionales)</summary><div>
-              <AppLabel>Odómetro inicial (km)<AppInput type="number" name="odometer" min="0" step="0.1" defaultValue={vehicle?.odometer_km ?? ''} /></AppLabel>
-              <AppLabel>Efectivo inicial (PEN)<AppInput type="number" name="opening_cash" min="0" step="0.01" defaultValue="0" /></AppLabel>
-            </div></details>
-            <button disabled={busy}>Iniciar primera jornada</button>
-          </form> : <button type="button" onClick={() => setOnboardingStep('platform')}>Configurar plataforma</button>}
+          {activePlatforms.length ? <button type="button" disabled={busy} onClick={() => setStartSheet({ plan: nextPlan })}>Iniciar primera jornada</button>
+            : <button type="button" onClick={() => setOnboardingStep('platform')}>Configurar plataforma</button>}
         </>}
         <div className="courier-onboarding-actions">
           {current > 0 && <button type="button" className="text-button" onClick={() => setOnboardingStep(steps[current - 1].id)}>← Volver</button>}
@@ -362,7 +337,7 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
 
   if (embedded) {
     if (loadError) return <LoadError onRetry={() => { void refresh().catch(() => setLoadError(true)); }} />;
-    if (!loaded) return <LoadingState label="Cargando Reparto…" />;
+    if (!loaded) return <GlassSkeleton label="Cargando Reparto" rows={[[40, 60], [50, 100], [50, 100]]} />;
     if (!account?.enabled) return <p>Activa tu cuenta de Reparto para registrar movimientos.</p>;
     return <CourierFinance client={client} userId={userId} platforms={platforms} shifts={shifts}
       ruc={account.ruc} initialSection={initialFinanceEntry} initialShiftId={initialShiftId}
@@ -370,12 +345,34 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
       onBusy={onMovementBusy} onSaved={async () => { onMovementSaved?.(); }} />;
   }
 
+  if (showDashboard && account) return <>
+    {loadError && <LoadError onRetry={() => { void refresh().catch(() => setLoadError(true)); }} />}
+    {message && <AppToast message={message} setMessage={setMessage} />}
+    <CourierDashboard today={today} week={week} onWeek={setWeek}
+      performance={performance?.key === key ? performance.data : null}
+      shift={openShift} pauses={pauses} summary={summary} platforms={platforms} vehicle={vehicle?.name}
+      plan={nextPlan} plansUnavailable={plansUnavailable} recent={shifts.filter(item => item.status === 'completed').slice(0, 3)}
+      onStart={plan => setStartSheet({ plan })} onSection={value => {
+        if (value === 'ajustes') setSettingsScreen(!vehicle ? 'vehicle' : !activePlatforms.length ? 'platforms' : 'profile');
+        setSection(value);
+      }} onAction={setAction} onHistory={showClosing} onRetry={() => {
+        setPerformance(undefined);
+        setSummary(undefined);
+        setSummaryReload(value => value + 1);
+      }} busy={busy} paired={paired} onReturn={onReturn} />
+    {startDialog}
+    {action && <CourierActionSheet action={action} client={client} userId={userId} account={account}
+      platforms={platforms} shifts={shifts} shift={openShift} pauses={pauses} summary={summary} week={week}
+      onClose={() => setAction(null)} onSaved={refreshAfterSave} />}
+  </>;
+
   return <section className="panel courier-panel">
+    {onReturn && <button type="button" className="text-button" onClick={onReturn}>← Volver</button>}
     <h1>Trabajo de reparto</h1>
     <p className="field-hint">Jornadas y movimientos privados.</p>
     {loadError && <LoadError busy={retrying} onRetry={() => { setRetrying(true); void refresh().catch(() => setLoadError(true)).finally(() => setRetrying(false)); }} />}
     {message && <AppToast message={message} setMessage={setMessage} />}
-    {!loaded ? (!loadError && <LoadingState />) : <>
+    {!loaded ? (!loadError && <GlassSkeleton label="Cargando Reparto" rows={[[36, 44, 25], [45, 100], [38, 55], [55, 50, 50], [115, 100], [50, 100]]} />) : <>
       {!account?.enabled && paired && <nav className="section-tabs" aria-label="Reparto personal o ayuda a mi pareja">
         <button type="button" className="secondary" aria-current={section !== 'ayuda' ? 'page' : undefined} onClick={() => setSection('jornadas')}>Mi reparto</button>
         <button type="button" className="secondary" aria-current={section === 'ayuda' ? 'page' : undefined} onClick={() => setSection('ayuda')}>Ayudar a mi pareja</button>
@@ -385,15 +382,6 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
         <button type="button" disabled={busy} onClick={() => void setRole(true)}>Soy repartidor</button>
       </div>}
       {account?.enabled && <>
-        <div className="courier-quickbar" aria-label="Registro rápido de reparto">
-          <strong>Registrar rápido</strong>
-          <div className="courier-actions">
-            <button type="button" onClick={() => openFinance('receipts')}>+ Cobro</button>
-            <button type="button" className="secondary" onClick={() => openFinance('expenses')}>+ Gasto</button>
-            <button type="button" className="secondary" onClick={() => openFinance('fuel')}>+ Combustible</button>
-            <button type="button" className="secondary" onClick={() => openFinance('earnings')}>+ Ganancia</button>
-          </div>
-        </div>
         <div className="courier-mobile-section"><AppSelect label="Ver en Reparto" name="courier_section"
           value={section} options={courierSections.filter((item) => paired || item.value !== 'ayuda')}
           onValueChange={(value) => setSection(value as CourierSection)} /></div>
@@ -407,73 +395,6 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
         {section === 'agenda' && <CourierShiftCalendar client={client} userId={userId} platforms={platforms}
           plans={shiftPlans} shifts={shifts} unavailable={plansUnavailable} activeShift={Boolean(openShift)}
           onSaved={refresh} onStartPlan={startPlannedShift} />}
-        {section === 'jornadas' && <div className="courier-section">
-          {shifts.length === 0 && <div className="courier-shift-active">
-            <h2>Primeros pasos en reparto</h2>
-            <p>Configura una plataforma e inicia tu primera jornada.</p>
-            <div className="courier-actions"><button type="button" className="secondary" onClick={() => { setSettingsScreen(vehicle ? 'platforms' : 'vehicle'); setSection('ajustes'); }}>
-              {vehicle ? 'Revisar vehículo y plataformas' : 'Configurar vehículo'}</button>
-              <button type="button" className="secondary" onClick={() => openFinance('receipts')}>Ver cómo anotar un cobro</button></div>
-          </div>}
-          {nextPlan && !openShift && <div className="courier-shift-active courier-next-plan">
-            <div><span className="field-hint">Próximo turno agendado</span>
-              <strong>{platforms.find((item) => item.id === nextPlan.platform_id)?.name ?? 'Plataforma'}</strong>
-              <p>{dateTime.format(new Date(nextPlan.scheduled_start_at))}–{dateTime.format(new Date(nextPlan.scheduled_end_at))}</p>
-              <small>El tiempo trabajado empieza al iniciar, no a la hora prevista.</small></div>
-            <div className="courier-actions"><button type="button" disabled={busy} onClick={() => startPlannedShift(nextPlan)}>Iniciar este turno</button>
-              <button type="button" className="secondary" onClick={() => setSection('agenda')}>Ver calendario</button></div>
-          </div>}
-          <h2>Tu jornada</h2>
-          {openShift ? <div className="courier-shift-active">
-            <strong>{platforms.find((item) => item.id === openShift.platform_id)?.name ?? 'Plataforma'} <StatusBadge tone={openShift.status === 'paused' ? 'paused' : 'progress'}>{openShift.status === 'paused' ? 'En pausa' : 'En curso'}</StatusBadge></strong>
-            <p>Comenzó {dateTime.format(new Date(openShift.started_at))} · Efectivo inicial {money(openShift.opening_cash)}</p>
-            <p>Tiempo efectivo: {(() => {
-              const paused = pauses.filter((item) => item.shift_id === openShift.id).reduce((sum, item) => sum +
-                (new Date(item.ended_at ?? clockNow).getTime() - new Date(item.started_at).getTime()), 0);
-              const minutes = Math.max(0, Math.floor((clockNow - new Date(openShift.started_at).getTime() - paused) / 60000));
-              return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;
-            })()}</p>
-            <button type="button" className="secondary" onClick={() => { setSummaryId(openShift.id); setSummary(null); setSummaryReload((count) => count + 1); }}>Ver caja actual</button>
-            {summaryId === openShift.id && <div>
-              {!summary ? <LoadingState /> : <>
-                <p>Caja esperada {money((cents(openShift.opening_cash) + summary.cashReceipts - summary.cashSpent) / 100)}</p>
-                <p>Cobros en efectivo {money(summary.cashReceipts / 100)} · Pagos en efectivo {money(summary.cashSpent / 100)}</p>
-                {platforms.find((item) => item.id === openShift.platform_id)?.cash_limit != null && <p>
-                  Exceso sobre límite de plataforma: {money(Math.max(0, summary.cashReceipts -
-                    cents(platforms.find((item) => item.id === openShift.platform_id)!.cash_limit)) / 100)}</p>}
-              </>}
-            </div>}
-            <section className="courier-shift-control" aria-labelledby="shift-transition-title">
-              <div className="courier-shift-control-copy">
-                <h3 id="shift-transition-title">{openShift.status === 'paused' ? 'Continuar trabajando' : 'Tomar una pausa'}</h3>
-                <p>{openShift.status === 'paused' ? 'Registra el odómetro para reanudar el tiempo efectivo.' : 'Registra el odómetro para pausar el tiempo efectivo.'}</p>
-              </div>
-              <AppLabel>Odómetro al {openShift.status === 'paused' ? 'reanudar' : 'pausar'} {openShift.odometer_start != null ? '(obligatorio)' : '(sin odómetro inicial)'}
-                <AppInput type="number" min="0" step="0.1" value={pauseOdometer} disabled={openShift.odometer_start == null}
-                  onChange={(event) => setPauseOdometer(event.target.value)} /></AppLabel>
-              <button type="button" disabled={busy || Boolean(openShift.odometer_start != null && !pauseOdometer)} onClick={() => void act(async () => {
-                const { error } = await client.rpc('courier_transition_shift', { p_shift_id: openShift.id,
-                  p_action: openShift.status === 'paused' ? 'resume' : 'pause',
-                  p_odometer: pauseOdometer || null }); if (error) throw error; setPauseOdometer('');
-              }, openShift.status === 'paused' ? 'Jornada reanudada.' : 'Pausa iniciada.')}>{openShift.status === 'paused' ? 'Reanudar jornada' : 'Pausar jornada'}</button>
-            </section>
-            <form className="courier-form" onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget);
-              void act(async () => { const { error } = await client.rpc('courier_transition_shift', {
-                p_shift_id: openShift.id, p_action: 'finish', p_odometer: String(data.get('odometer_end') ?? '') || null,
-              }); if (error) throw error; setSummaryId(openShift.id); setCloseFlowId(openShift.id); setSummary(null); setSummaryReload((count) => count + 1);
-                setSection('historial');
-              }, 'Jornada terminada. Registra la ganancia y cuenta el efectivo.'); }}>
-              <div className="courier-shift-finish-copy"><h3>Terminar por hoy</h3><p>La jornada se cerrará y podrás revisar tu resumen.</p></div>
-              <AppLabel>Odómetro final (km)<AppInput type="number" name="odometer_end" min="0" step="0.1"
-                required={openShift.odometer_start != null && openShift.status !== 'paused'} disabled={openShift.odometer_start == null} /></AppLabel>
-              <button className="courier-finish-button" disabled={busy}>Finalizar jornada</button>
-            </form>
-          </div> : <button type="button" disabled={busy || activePlatforms.length === 0}
-            onClick={() => setStartSheet({})}>Iniciar jornada</button>}
-          {startSheet && !openShift && <StartShiftSheet platforms={activePlatforms} odometer={vehicle?.odometer_km ?? null}
-            initialPlatform={startPlatform} plan={startSheet.plan} onClose={() => setStartSheet(null)} onStart={submitStart} />}
-          {activePlatforms.length === 0 && <p>Primero añade una plataforma en Ajustes.</p>}
-        </div>}
         {section === 'historial' && <div className="courier-section">
           <h2>Historial de jornadas</h2>
           {shifts.length === 0 ? <p>Aún no tienes jornadas.</p> : <ul className="courier-list">{shifts.map((shift) => {
@@ -491,10 +412,11 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
                 {item.odometer_resume ? ` · Reanudó ${item.odometer_resume} km` : ''}</li>)}</ul></details>}
               {shift.status === 'completed' && <>
                 <button type="button" className="secondary" onClick={() => { setSummaryId(shift.id); setCloseFlowId(shift.id);
-                  setSummary(null); setSummaryReload((count) => count + 1); }}>Ver cierre</button>
+                  setSummary(undefined); setSummaryReload((count) => count + 1); }}>Ver cierre</button>
                 {summaryId === shift.id && <div className="courier-shift-active">
                   <strong>Resumen de cierre</strong>
-                  {!summary ? <LoadingState /> : <>
+                  {summary === 'error' ? <LoadError onRetry={() => setSummaryReload(count => count + 1)} /> :
+                    !summary ? <GlassSkeleton label="Cargando cierre" rows={[[25, 75], [32, 60], [24, 100]]} /> : <>
                     <p>Ganancia informada {money(summary.gross / 100)} · Cobros de clientes {money(summary.receipts / 100)} (se muestran aparte)</p>
                     <p>Gastos {money(summary.expenses / 100)} · Combustible {money(summary.fuel / 100)}</p>
                     <p>Caja esperada {money((cents(shift.opening_cash) + summary.cashReceipts - summary.cashSpent) / 100)}
@@ -552,8 +474,8 @@ export default function CourierWork({ client, userId, paired, onRoleChange, init
             </li>;
           })}</ul>}
         </div>}
-        {section === 'finanzas' && <CourierFinance key={`${financeEntry}:${initialShiftId}`} client={client} userId={userId} platforms={platforms} shifts={shifts}
-          ruc={account.ruc} initialSection={financeEntry}
+        {section === 'finanzas' && <CourierFinance key={`${initialFinanceEntry}:${initialShiftId}`} client={client} userId={userId} platforms={platforms} shifts={shifts}
+          ruc={account.ruc} initialSection={initialFinanceEntry}
           initialShiftId={initialShiftId}
           forceDailyEarning={forceDailyEarning}
           earningMode={account.earning_mode} onSaved={async () => { await refresh(); setSummaryReload((count) => count + 1); }} />}

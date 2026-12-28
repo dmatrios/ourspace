@@ -403,10 +403,6 @@ progress[data-tone='done'] { accent-color: var(--os-success); }
 .courier-tabs, .courier-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .courier-mobile-section { display: none; }
 @media (max-width: 700px) { .courier-tabs { display: none; } .courier-mobile-section { display: block; } .courier-mobile-section .app-select-field { width: 100%; } }
-.courier-quickbar { display: grid; gap: .65rem; padding: .85rem 1rem; border: 1px solid var(--os-border); border-radius: 18px; background: var(--os-accent-pale); }
-.courier-quickbar .courier-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.courier-quickbar button { min-width: 0; min-height: 48px; padding-inline: .45rem; }
-@media (max-width: 700px) { .courier-quickbar .courier-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .courier-onboarding { gap: 1.25rem; }
 .courier-onboarding-hero { display: grid; gap: .55rem; padding: clamp(1rem, 3vw, 1.5rem); border: 1px solid var(--os-border); border-radius: 22px; background: linear-gradient(135deg, var(--os-card-start), var(--os-card-end)); box-shadow: 0 10px 26px color-mix(in srgb, var(--os-accent) 9%, transparent); }
 .courier-onboarding-hero h1 { color: var(--os-ink); }
@@ -429,14 +425,7 @@ progress[data-tone='done'] { accent-color: var(--os-success); }
 .courier-form button { align-self: end; }
 .courier-check { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
 .courier-shift-active { display: grid; gap: .85rem; padding: clamp(.85rem, 2vw, 1.25rem); border: 1px solid var(--os-border); border-radius: 20px; background: linear-gradient(145deg, var(--os-card-start), var(--os-card-end)); }
-.courier-shift-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .75rem; padding: 1rem; border: 1px solid color-mix(in srgb, var(--os-accent) 30%, var(--os-border)); border-radius: 16px; background: var(--os-accent-pale); }
-.courier-shift-control-copy, .courier-shift-finish-copy { grid-column: 1 / -1; }
-.courier-shift-control-copy h3, .courier-shift-finish-copy h3 { margin: 0; font-size: 1rem; }
-.courier-shift-control-copy p, .courier-shift-finish-copy p { margin: .25rem 0 0; color: var(--os-muted); font-size: .9rem; }
-.courier-shift-control .app-field { min-width: 0; }
 .courier-shift-active > .courier-form { border-color: color-mix(in srgb, var(--os-danger) 28%, var(--os-border)); background: color-mix(in srgb, var(--os-danger) 5%, var(--os-surface)); }
-.courier-finish-button { background: var(--os-danger) !important; color: var(--os-on-danger) !important; }
-@media (max-width: 600px) { .courier-shift-control { grid-template-columns: 1fr; } .courier-shift-control > * { grid-column: 1; } .courier-shift-control > button { width: 100%; } }
 .courier-list { display: grid; gap: .6rem; list-style: none; margin: 0; padding: 0; }
 .courier-list > li { display: grid; gap: .5rem; padding: .8rem; border: 1px solid var(--os-border); border-radius: 16px; background: var(--os-surface); }
 .courier-chips { display: flex; flex-wrap: wrap; gap: .45rem; padding: 0; margin: 0; list-style: none; }
@@ -644,10 +633,6 @@ input:not([type=checkbox]):not([type=hidden]), textarea, .mantine-Input-input, .
 .courier-plan-form h3 { margin: 0; }
 .courier-plan-help, .courier-agenda-message { color: var(--os-muted); }
 .courier-agenda-message { padding: .65rem .8rem; border: 1px solid var(--os-border); border-radius: 12px; background: var(--os-surface); }
-.courier-next-plan { border-color: var(--os-accent); border-radius: 18px; background: var(--os-accent-pale); }
-.courier-next-plan > div:first-child { display: grid; gap: .3rem; }
-.courier-next-plan > div:first-child > strong { font-size: 1.1rem; }
-.courier-next-plan p { margin: 0; font-variant-numeric: tabular-nums; }
 .courier-start-plan-label { align-self: center; padding: .7rem; border: 1px solid var(--os-border); border-radius: 12px; background: var(--os-surface); font-weight: 700; }
 @media (max-width: 480px) {
   .courier-calendar-grid { gap: .22rem; }
@@ -740,7 +725,7 @@ html[data-os-theme='custom'] .lav-month { border-color: var(--os-border); backgr
 
 /* Superficies heredadas alineadas con el tema elegido. */
 .panel, .entry, .notification-inbox, .decor-palettes,
-.courier-role-card, .courier-quickbar, .courier-form, .courier-list > li,
+.courier-role-card, .courier-form, .courier-list > li,
 .courier-report-cards p, .cycle-estimate, .cycle-mantine-calendar,
 .task-form, .task-plan-details, .task-plan-actions, .calendar-connect,
 .data-table tbody tr, .empty-state, .invite-card, .room-presence-status,
@@ -754,7 +739,7 @@ html[data-os-theme='custom'] .lav-month { border-color: var(--os-border); backgr
 .panel { border-width: 1px; }
 .entry { border-width: 1px; }
 .courier-onboarding-hero, .courier-onboarding-stage { box-shadow: 0 8px 24px color-mix(in srgb, var(--os-ink) 6%, transparent); }
-.courier-form, .courier-quickbar, .courier-role-card, .courier-report-cards p,
+.courier-form, .courier-role-card, .courier-report-cards p,
 .cycle-estimate, .task-plan-details, .task-plan-actions, .calendar-connect,
 .room-presence-status, .room-goals-status, .furniture-editor, .furniture-move {
   background: var(--os-accent-pale);

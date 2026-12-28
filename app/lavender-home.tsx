@@ -75,10 +75,6 @@ export default function LavenderHome({ client, userId, spaceId, name, today, tas
       shoppingCard={scope !== 'shared' && <ShoppingHomeSummary client={client} userId={userId} onOpen={() => onOpen('shopping')} />} />
     {open && work && work !== 'error' && <StartShiftSheet platforms={work.platforms}
       odometer={work.vehicle?.odometer_km ?? null} plan={work.plan} onClose={() => setOpen(false)}
-      onStart={async values => {
-        await startCourierShift(client, values);
-        setOpen(false);
-        onOpen('courier');
-      }} />}
+      onStart={values => startCourierShift(client, values)} onStarted={() => onOpen('courier')} />}
   </>;
 }

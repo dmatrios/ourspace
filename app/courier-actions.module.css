@@ -1,0 +1,28 @@
+.stack, .receipt { display: grid; min-width: 0; gap: 1rem; color: var(--os-ink); }
+.stack p[role="alert"] { color: var(--os-danger); }
+.stack :global(.courier-form) { grid-template-columns: minmax(0, 1fr); background: transparent; padding: 0; border: 0; }
+.stack :global(.courier-close-import) { padding: 0; border: 0; background: transparent; }
+.stack :global(.courier-close-import) h3 { display: none; }
+.stack :global(.courier-close-import-tabs) button { min-width: 0; padding-inline: .35rem; }
+.stack :global(.courier-close-import-tabs) button[aria-pressed="false"] { background: var(--os-accent-pale); color: var(--os-ink); }
+.stack :global(.mantine-InputWrapper-label) { font-size: 1rem; font-weight: 700; margin-bottom: .25rem; }
+.stack :global(.mantine-Input-input) { min-height: 3rem; }
+.receipt .amount :global(.mantine-Input-input) {
+  padding-left: 3.25rem !important;
+  height: 4.25rem;
+  font-size: clamp(1.9rem, 8vw, 2.75rem);
+  font-weight: 800;
+  letter-spacing: -.035em;
+  font-variant-numeric: tabular-nums;
+}
+.receipt .amount :global(.mantine-Input-section) { width: 3rem; font-size: 1.55rem; font-weight: 700; color: var(--os-muted); }
+.receipt .amount input::-webkit-inner-spin-button { appearance: none; }
+.receipt .margin {
+  padding: .7rem;
+  background: color-mix(in srgb, var(--os-success) 13%, var(--os-surface));
+  border-radius: .85rem;
+  font-weight: 650;
+}
+.receipt .margin[data-alert="true"] { background: color-mix(in srgb, var(--os-danger) 14%, var(--os-surface)); }
+.receipt summary { cursor: pointer; min-height: 2.75rem; color: var(--os-focus); font-weight: 600; }
+.receipt button[type="submit"] { font-weight: 700; min-height: 3.1rem; }

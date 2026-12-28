@@ -1,8 +1,10 @@
 'use client';
-import { LoadingState, LoadError } from './load-state';
+import { CourierReceipt } from './courier-receipt';
+import { GlassSkeleton } from './design/components';
+import { LoadError } from './load-state';
 import { confirmAction } from './confirm-action';
 
-import { AppCheckbox, AppDateInput, AppDateTimeInput, AppInput, AppLabel, AppSelect } from './ui-fields';
+import { AppCheckbox, AppDateInput, AppInput, AppLabel, AppSelect } from './ui-fields';
 
 import AppToast from './app-toast';
 import { CategoryRemoval, ExpenseEditor, FuelEditor, ReceiptEditor } from './courier-finance-editors';
@@ -11,8 +13,8 @@ import { dateTime, methods, limaDateTime, shiftAt, type Shift, type Category, ty
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { connect } from '../lib/supabase';
 import { clearCourierDraft, readCourierDraft, saveCourierDraft } from '../lib/courier-draft';
-import { earningGross } from '../lib/income-target';
-import { allRows } from '../lib/supabase-pages';
+import { earningGross, limaDay } from '../lib/income-target';
+import { allRows, readPages } from '../lib/supabase-pages';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
 type Platform = { id: string; name: string; active: boolean };
@@ -30,7 +32,7 @@ const moneyInput = (value: FormDataEntryValue | null, optional = false) => {
   if (!/^\d{1,12}(?:\.\d{1,2})?$/.test(raw)) throw new Error('Escribe un importe válido con hasta dos decimales.');
   return raw;
 };
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const today = () => limaDay(new Date().toISOString());
 const paidDate = (value: string) => new Date(`${value}T12:00:00-05:00`).toISOString();
 const fromLimaDateTime = (value: string) => {
   const date = new Date(`${value}:00-05:00`);
@@ -52,8 +54,9 @@ function nextDue(rule: Recurring, payments: Expense[]) {
   return date.toISOString().slice(0, 10);
 }
 
-export default function CourierFinance({ client, userId, platforms, shifts, earningMode, ruc, initialSection = 'earnings', initialShiftId = '', forceDailyEarning = false, onSaved, onBusy, initialRecord }: {
+export default function CourierFinance({ client, userId, platforms, shifts, earningMode, ruc, initialSection = 'earnings', initialShiftId = '', forceDailyEarning = false, onSaved, onBusy, initialRecord, quick = false, cashMargin }: {
   client: Client; userId: string; platforms: Platform[]; shifts: Shift[]; earningMode: 'daily' | 'shift'; ruc: string | null;
+  quick?: boolean; cashMargin?: number | null;
   initialRecord?: string; onBusy?: (busy: boolean) => void;
   initialSection?: 'earnings' | 'receipts' | 'expenses' | 'fuel'; initialShiftId?: string; forceDailyEarning?: boolean; onSaved: () => Promise<void>;
 }) {
@@ -70,37 +73,42 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
   const [loadError, setLoadError] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [message, setMessage] = useState('');
-  const [receiptDraft] = useState(() => readCourierDraft(userId, 'receipt'));
+  const [receiptDraft, setReceiptDraft] = useState(() => readCourierDraft(userId, 'receipt'));
   const [expenseDraft] = useState(() => readCourierDraft(userId, 'expense'));
-  const receiptForm = useRef<HTMLFormElement>(null);
+  const [receiptVersion, setReceiptVersion] = useState(0);
   const expenseForm = useRef<HTMLFormElement>(null);
   const [section, setSection] = useState<'earnings' | 'receipts' | 'expenses' | 'fuel'>(initialSection);
   const [financeScreen, setFinanceScreen] = useState<'register' | 'history'>(initialRecord ? 'history' : 'register');
   const [expenseScreen, setExpenseScreen] = useState<'register' | 'history' | 'rules' | 'categories'>(initialRecord ? 'history' : 'register');
   const [platformId, setPlatformId] = useState('');
   const [shiftId, setShiftId] = useState(initialShiftId);
-  const [receiptPlatformId, setReceiptPlatformId] = useState(receiptDraft?.platform ?? '');
-  const [receiptShiftId, setReceiptShiftId] = useState(receiptDraft?.shift ?? '');
-  const [receiptMethod, setReceiptMethod] = useState(receiptDraft?.method ?? 'cash');
-  const [receiptAt, setReceiptAt] = useState(receiptDraft?.occurred_at ?? limaDateTime(new Date()));
   const [expenseCategoryId, setExpenseCategoryId] = useState(expenseDraft?.category ?? '');
-  const [expenseShiftId, setExpenseShiftId] = useState(expenseDraft?.shift ?? initialShiftId);
+  const [expenseShiftId, setExpenseShiftId] = useState(initialShiftId || expenseDraft?.shift || '');
   const [expenseMethod, setExpenseMethod] = useState(expenseDraft?.method ?? 'cash');
-  const [fuelShiftId, setFuelShiftId] = useState('');
+  const [fuelShiftId, setFuelShiftId] = useState(initialShiftId);
   const [fuelMethod, setFuelMethod] = useState('cash');
   const [categoryKind, setCategoryKind] = useState('operational');
   const [recurringCategoryId, setRecurringCategoryId] = useState('');
   const [recurringCadence, setRecurringCadence] = useState('monthly');
 
   const refresh = useCallback(async () => {
+    const read = <T,>(table: string, columns: string, needed: boolean): Promise<T[]> => {
+      if (!quick) return allRows<T>(client, table, columns);
+      if (!needed) return Promise.resolve([]);
+      return readPages<T>((from, to) => {
+        const query = client.from(table).select(columns, { count: 'exact' }).eq('user_id', userId);
+        if (initialRecord && table !== 'courier_categories') query.eq('id', initialRecord);
+        return query.order('id').range(from, to);
+      });
+    };
     const [categoriesList, earningsList, receiptsList, expensesList, fuelList, recurringList, historyList] = await Promise.all([
-      allRows<Category>(client, 'courier_categories', 'id,name,kind,active'),
-      allRows<Earning>(client, 'courier_earnings', 'id,platform_id,shift_id,earned_on,mode,reported_amount,tips,bonuses,tips_included,bonuses_included,orders,notes,revision'),
-      allRows<Receipt>(client, 'courier_receipts', 'id,platform_id,shift_id,amount,payment_method,cash_received,description,occurred_at,entered_by'),
-      allRows<Expense>(client, 'courier_expenses', 'id,category_id,shift_id,amount,description,occurred_at,payment_method,cash_paid,ruc,notes,recurring_id,due_date,entered_by,paid_with_ruc'),
-      allRows<Fuel>(client, 'courier_fuel', 'id,shift_id,amount,liters,odometer_km,full_tank,occurred_at,payment_method,cash_paid,notes'),
-      allRows<Recurring>(client, 'courier_recurring', 'id,category_id,description,amount,cadence,anchor_date,active'),
-      allRows<History>(client, 'courier_earnings_history', 'id,earning_id,before_value,after_value,changed_at'),
+      read<Category>('courier_categories', 'id,name,kind,active', section === 'expenses'),
+      read<Earning>('courier_earnings', 'id,platform_id,shift_id,earned_on,mode,reported_amount,tips,bonuses,tips_included,bonuses_included,orders,notes,revision', section === 'earnings' && !!initialRecord),
+      read<Receipt>('courier_receipts', 'id,platform_id,shift_id,amount,payment_method,cash_received,description,occurred_at,entered_by', section === 'receipts' && !!initialRecord),
+      read<Expense>('courier_expenses', 'id,category_id,shift_id,amount,description,occurred_at,payment_method,cash_paid,ruc,notes,recurring_id,due_date,entered_by,paid_with_ruc', section === 'expenses'),
+      read<Fuel>('courier_fuel', 'id,shift_id,amount,liters,odometer_km,full_tank,occurred_at,payment_method,cash_paid,notes', section === 'fuel' && !!initialRecord),
+      read<Recurring>('courier_recurring', 'id,category_id,description,amount,cadence,anchor_date,active', section === 'expenses' && !initialRecord),
+      read<History>('courier_earnings_history', 'id,earning_id,before_value,after_value,changed_at', false),
     ]);
     setCategories(categoriesList.sort((a, b) => a.name.localeCompare(b.name)));
     setEarnings(earningsList.sort((a, b) => b.earned_on.localeCompare(a.earned_on)));
@@ -109,15 +117,16 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
     setFuel(fuelList.sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)));
     setRecurring(recurringList.sort((a, b) => a.anchor_date.localeCompare(b.anchor_date)));
     setHistory(historyList.sort((a, b) => b.changed_at.localeCompare(a.changed_at))); setLoaded(true); setLoadError(false);
-  }, [client]);
+  }, [client, userId, quick, initialRecord, section]);
 
   useEffect(() => {
     const update = () => { void refresh().catch(() => { setLoadError(true); setMessage('No se pudieron cargar los movimientos.'); }); };
     const first = window.setTimeout(update, 0);
+    if (quick) return () => window.clearTimeout(first);
     const timer = window.setInterval(() => { if (!document.hidden) update(); }, 60000);
     window.addEventListener('focus', update);
     return () => { window.clearTimeout(first); window.clearInterval(timer); window.removeEventListener('focus', update); };
-  }, [refresh]);
+  }, [refresh, quick]);
 
   async function act(operation: () => Promise<void>, success: string) {
     if (operationRunning.current) return;
@@ -143,7 +152,7 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
     void act(async () => {
       const { error } = await client.from('courier_earnings').insert({
         user_id: userId, platform_id: selectedPlatform, shift_id: formEarningMode === 'shift' ? selectedShift?.id : null,
-        mode: formEarningMode, earned_on: formEarningMode === 'shift' ? new Date(selectedShift!.started_at).toISOString().slice(0, 10) : data.get('earned_on'),
+        mode: formEarningMode, earned_on: formEarningMode === 'shift' ? limaDateTime(new Date(selectedShift!.started_at)).slice(0, 10) : data.get('earned_on'),
         reported_amount: moneyInput(data.get('reported_amount')), tips: moneyInput(data.get('tips')),
         bonuses: moneyInput(data.get('bonuses')), tips_included: data.get('tips_included') === 'on',
         bonuses_included: data.get('bonuses_included') === 'on', orders: Number(data.get('orders') ?? 0), notes: String(data.get('notes') ?? ''),
@@ -162,7 +171,7 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
   </nav>;
 
   return <div className="courier-section">
-    {!initialRecord && <nav className="courier-tabs" aria-label="Movimientos de reparto">
+    {!quick && !initialRecord && <nav className="courier-tabs" aria-label="Movimientos de reparto">
       {(['earnings', 'receipts', 'expenses', 'fuel'] as const).map((name) => <button key={name} type="button"
         className={section === name ? '' : 'secondary'} aria-pressed={section === name} onClick={() => { setSection(name); setFinanceScreen('register'); }}>
         {{ earnings: 'Ganancias', receipts: 'Cobros', expenses: 'Gastos', fuel: 'Combustible' }[name]}</button>)}
@@ -170,9 +179,9 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
     {loadError && <LoadError busy={retrying} onRetry={() => { setRetrying(true); void refresh().catch(() => setLoadError(true)).finally(() => setRetrying(false)); }} />}
     {message && <AppToast message={message} setMessage={setMessage} />}
     {loaded && initialRecord && ![...earnings, ...expenses, ...receipts, ...fuel].some(item => item.id === initialRecord)
-      ? <p>Este registro ya no está disponible.</p> : !loaded ? (!loadError && <LoadingState />) : section === 'earnings' ? <>
-      <h2>Ganancias de plataforma</h2>
-      {!initialRecord && registerHistoryTabs}
+      ? <p>Este registro ya no está disponible.</p> : !loaded ? (!loadError && <GlassSkeleton label="Cargando registro" rows={[[44, 55], [54, 50, 50], [48, 100], [44, 85], [48, 100]]} />) : section === 'earnings' ? <>
+      {!quick && <h2>Ganancias de plataforma</h2>}
+      {!quick && !initialRecord && registerHistoryTabs}
       {financeScreen === 'register' && <>
       <p>Registra el importe que informa la plataforma. Propinas y bonos sólo se agregan al bruto cuando no están incluidos.</p>
       <form className="courier-form" onSubmit={addEarning}>
@@ -221,34 +230,26 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
         </form></details>
       </li>)}</ul>)}
     </> : section === 'receipts' ? <>
-      <h2>Cobros de pedidos</h2>
-      {!initialRecord && registerHistoryTabs}
-      {financeScreen === 'register' && <>
-      <p>Son dinero recibido del cliente; no aumentan la ganancia informada por la plataforma.</p>
-      <form ref={receiptForm} className="courier-form" onSubmit={(event) => { event.preventDefault(); const form = event.currentTarget; const data = new FormData(form);
-        const selectedPlatform = receiptPlatformId || platforms[0]?.id; if (!selectedPlatform) return;
-        void act(async () => { const { error } = await client.from('courier_receipts').insert({ user_id: userId,
-          platform_id: selectedPlatform, shift_id: receiptShiftId || null, amount: moneyInput(data.get('amount')),
-          occurred_at: fromLimaDateTime(String(data.get('occurred_at'))), payment_method: receiptMethod,
-          cash_received: receiptMethod === 'cash' ? moneyInput(data.get('cash_received'), true) : null,
-          description: String(data.get('description') ?? '').trim(),
-        }); if (error) throw error; form.reset(); setReceiptAt(limaDateTime(new Date())); setReceiptShiftId('');
-          clearCourierDraft(userId, 'receipt'); }, 'Cobro registrado.'); }}>
-        <AppSelect label="Plataforma" name="platform" value={receiptPlatformId || platforms[0]?.id || ''}
-          options={platforms.map((item) => ({ value: item.id, label: item.name }))} onValueChange={(value) => { setReceiptPlatformId(value); setReceiptShiftId(''); }} />
-        <AppSelect label="Jornada" name="shift" value={receiptShiftId} options={shiftOptions.filter((item) => !item.value || shifts.some((s) =>
-          s.id === item.value && s.platform_id === (receiptPlatformId || platforms[0]?.id) && shiftAt(s, fromLimaDateTime(receiptAt))))}
-          onValueChange={setReceiptShiftId} />
-        <AppLabel>Fecha y hora del cobro<AppDateTimeInput name="occurred_at" value={receiptAt}
-          onValueChange={(value) => { setReceiptAt(value); setReceiptShiftId(''); }} required /></AppLabel>
-        <AppLabel>Importe (PEN)<AppInput name="amount" type="number" min="0.01" step="0.01" defaultValue={receiptDraft?.amount ?? ''} required /></AppLabel>
-        <AppSelect label="Método" name="method" value={receiptMethod} options={methods} onValueChange={setReceiptMethod} />
-        {receiptMethod === 'cash' && <AppLabel>Efectivo recibido (para calcular vuelto)<AppInput name="cash_received" type="number" min="0" step="0.01" defaultValue={receiptDraft?.cash_received ?? ''} /></AppLabel>}
-        <AppLabel>Detalle<AppInput name="description" maxLength={200} defaultValue={receiptDraft?.description ?? ''} /></AppLabel>
-        <button disabled={busy || platforms.length === 0}>Registrar cobro</button>
-        <button type="button" className="secondary" onClick={() => { if (receiptForm.current) { saveCourierDraft(userId, 'receipt', receiptForm.current); setMessage('Borrador del cobro guardado en este navegador por 7 días.'); } }}>Guardar borrador</button>
-      </form>
-      </>}
+      {!quick && <h2>Cobros de pedidos</h2>}
+      {!quick && !initialRecord && registerHistoryTabs}
+      {financeScreen === 'register' && <CourierReceipt key={receiptVersion} platforms={platforms} shifts={shifts} shiftOptions={shiftOptions}
+        draft={receiptDraft} initialShiftId={initialShiftId} margin={cashMargin} busy={busy}
+        onDraft={form => { saveCourierDraft(userId, 'receipt', form); setMessage('Borrador guardado por 7 días.'); }}
+        onSave={(form, timestamp) => {
+          const data = new FormData(form);
+          void act(async () => {
+            const { error } = await client.from('courier_receipts').insert({
+              user_id: userId, platform_id: data.get('platform'), shift_id: data.get('shift') || null,
+              amount: moneyInput(data.get('amount')), occurred_at: timestamp, payment_method: data.get('method'),
+              cash_received: data.get('method') === 'cash' ? moneyInput(data.get('cash_received'), true) : null,
+              description: String(data.get('description') ?? '').trim(),
+            });
+            if (error) throw error;
+            clearCourierDraft(userId, 'receipt');
+            setReceiptDraft(null);
+            setReceiptVersion(value => value + 1);
+          }, 'Cobro registrado.');
+        }} />}
       {financeScreen === 'history' && (receipts.length === 0 ? <div className="empty-state"><p>Aún no hay cobros.</p>
         <button type="button" onClick={() => setFinanceScreen('register')}>Registrar el primero</button></div> : <ul className="courier-list">{receipts.filter(item => !initialRecord || item.id === initialRecord).map((item) => <li key={item.id}>
         <strong>{asMoney(item.amount)} · {methods.find((method) => method.value === item.payment_method)?.label}</strong>
@@ -270,10 +271,10 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
         }, 'Cobro actualizado.')} />
       </li>)}</ul>)}
     </> : section === 'expenses' ? <>
-      <h2>Gastos de reparto</h2>
+      {!quick && <h2>Gastos de reparto</h2>}
       {!initialRecord && <nav className="section-tabs" aria-label="Pantallas de gastos de reparto">
         {([{ key: 'register', label: '+ Registrar' }, { key: 'history', label: 'Historial' },
-          { key: 'rules', label: 'Recurrentes' }, { key: 'categories', label: 'Categorías' }] as const).map((item) =>
+          { key: 'rules', label: 'Recurrentes' }, { key: 'categories', label: 'Categorías' }] as const).filter(item => !quick || item.key === 'register' || item.key === 'categories').map((item) =>
           <button key={item.key} type="button" className="secondary" aria-current={expenseScreen === item.key ? 'page' : undefined}
             onClick={() => setExpenseScreen(item.key)}>{item.label}</button>)}
       </nav>}
@@ -393,8 +394,8 @@ export default function CourierFinance({ client, userId, platforms, shifts, earn
       </li>)}</ul>}
       </>}
     </> : <>
-      <h2>Combustible</h2>
-      {!initialRecord && registerHistoryTabs}
+      {!quick && <h2>Combustible</h2>}
+      {!quick && !initialRecord && registerHistoryTabs}
       {financeScreen === 'register' && <>
       <p>Las recargas se registran aparte y cuentan una sola vez en los reportes.</p>
       <form className="courier-form" onSubmit={(event) => { event.preventDefault(); const form = event.currentTarget; const data = new FormData(form);

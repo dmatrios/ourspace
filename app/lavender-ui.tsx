@@ -21,9 +21,15 @@ export function LavenderMonthPicker({ month, onMonth }: { month: string; onMonth
   </div>;
 }
 
-export function LavenderIcon({ name, size = 22 }: { name: 'search' | 'filter' | 'home' | 'list' | 'heart' | 'more' | 'chevron' | 'back' | 'scooter' | 'goal' | 'chat' | 'tasks' | 'book' | 'calendar' | 'wallet' | 'sparkles' | 'finance' | 'profile' | 'sofa' | 'cart' | 'plus' | 'play' | 'pie' | 'bell' | 'car' | 'up' | 'down' | 'info' | 'layers' | 'people' | 'odometer' | 'cash' | 'check'; size?: number }) {
+export function LavenderIcon({ name, size = 22 }: { name: 'settings' | 'clock' | 'pause' | 'stop' | 'photo' | 'fuel' | 'search' | 'filter' | 'home' | 'list' | 'heart' | 'more' | 'chevron' | 'back' | 'scooter' | 'goal' | 'chat' | 'tasks' | 'book' | 'calendar' | 'wallet' | 'sparkles' | 'finance' | 'profile' | 'sofa' | 'cart' | 'plus' | 'play' | 'pie' | 'bell' | 'car' | 'up' | 'down' | 'info' | 'layers' | 'people' | 'odometer' | 'cash' | 'check'; size?: number }) {
   const common = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true as const };
   const paths: Record<typeof name, React.ReactNode> = {
+    settings: <><circle cx="12" cy="12" r="3" /><path d="m10 2-1 3-2 1-3-1-2 4 2 2v2l-2 2 2 4 3-1 2 1 1 3h4l1-3 2-1 3 1 2-4-2-2v-2l2-2-2-4-3 1-2-1-1-3z" /></>,
+    clock: <><circle cx="12" cy="13" r="9" /><path d="M12 8v5l3 2M10 1h4" /></>,
+    pause: <><circle cx="12" cy="12" r="10" /><path d="M9 8v8m6-8v8" /></>,
+    stop: <rect x="4" y="4" width="16" height="16" rx="3" />,
+    photo: <><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="8" cy="8" r="2" /><path d="m3 17 5-5 4 4 5-6 4 4" /></>,
+    fuel: <path d="M4 21V4a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v17M4 10h10M2 21h14M14 13h2a2 2 0 0 1 2 2v3a2 2 0 0 0 4 0V8l-4-4m4 6h-3V6" />,
     search: <><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" /></>,
     filter: <path d="M3 4h18l-7 8v8l-4-2v-6z" />,
     cart: <><path d="M2 4h3l3 12h12l2-9H6" /><circle cx="9" cy="20" r="1" /><circle cx="18" cy="20" r="1" /></>,

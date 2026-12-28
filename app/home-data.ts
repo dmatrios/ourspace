@@ -1,7 +1,8 @@
 import type { connect } from '../lib/supabase';
 import { readPages } from '../lib/supabase-pages';
 import { budgetStatus, cents, periodBounds, type FinanceBudget } from '../lib/finance-plan';
-import { workTargetActual, type WorkTargetData } from '../lib/income-target';
+import { workTargetActual } from '../lib/income-target';
+import { readWorkLedger } from './courier-data';
 import type { StartPlatform } from './start-shift-sheet';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
@@ -85,25 +86,4 @@ export async function readHomeWork(client: Client, userId: string, day: string):
     shifts: [], pauses: [] }, start, end, new Date().toISOString());
   return { enabled: Boolean(profile.data?.enabled), state: shift.data?.status ?? null, net: result.net, platforms,
     vehicle: vehicle.data, plan: plans.data?.find(plan => platforms.some(item => item.id === plan.platform_id)) };
-}
-export async function readWorkLedger(client: Client, userId: string, start: string, end: string) {
-  const from = start + 'T00:00:00-05:00';
-  const until = end + 'T00:00:00-05:00';
-  const [earnings, confirmations, expenses, fuel, categories] = await Promise.all([
-    readPages<WorkTargetData['earnings'][number] & { id: string }>((a, b) => client.from('courier_earnings')
-      .select('id,platform_id,earned_on,reported_amount,tips,bonuses,tips_included,bonuses_included', { count: 'exact' })
-      .eq('user_id', userId).gte('earned_on', start).lt('earned_on', end).order('id').range(a, b)),
-    readPages<WorkTargetData['confirmations'][number] & { id: string }>((a, b) => client.from('courier_daily_confirmations')
-      .select('id,platform_id,earned_on,confirmed_amount', { count: 'exact' }).eq('user_id', userId)
-      .gte('earned_on', start).lt('earned_on', end).order('id').range(a, b)),
-    readPages<WorkTargetData['expenses'][number] & { id: string; description: string }>((a, b) => client.from('courier_expenses')
-      .select('id,description,category_id,occurred_at,amount', { count: 'exact' }).eq('user_id', userId)
-      .gte('occurred_at', from).lt('occurred_at', until).order('id').range(a, b)),
-    readPages<WorkTargetData['fuel'][number] & { id: string }>((a, b) => client.from('courier_fuel')
-      .select('id,occurred_at,amount', { count: 'exact' }).eq('user_id', userId)
-      .gte('occurred_at', from).lt('occurred_at', until).order('id').range(a, b)),
-    readPages<WorkTargetData['categories'][number] & { id: string; name: string }>((a, b) => client.from('courier_categories')
-      .select('id,name,kind', { count: 'exact' }).eq('user_id', userId).order('id').range(a, b)),
-  ]);
-  return { earnings, confirmations, expenses, fuel, categories };
 }

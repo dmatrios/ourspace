@@ -2,7 +2,8 @@ import type { connect } from '../lib/supabase';
 import { readPages } from '../lib/supabase-pages';
 import { cents } from '../lib/finance-plan';
 import { earningGross, limaDay, recognizedEarnings } from '../lib/income-target';
-import { readWorkLedger, type HomeMovement, type HomeScope } from './home-data';
+import { readWorkLedger } from './courier-data';
+import type { HomeMovement, HomeScope } from './home-data';
 
 export type Client = NonNullable<ReturnType<typeof connect>>;
 export type Scope = HomeScope | 'work';
