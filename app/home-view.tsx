@@ -35,7 +35,7 @@ function movementDate(day: string, created: string, today: string) {
   return day === savedDay ? date + ', ' + timeLabel.format(timestamp) : date;
 }
 
-function GoalCard({ goal, onOpen }: { goal: SharedGoal; onOpen: () => void }) {
+export function GoalCard({ goal, onOpen }: { goal: SharedGoal; onOpen: () => void }) {
   const percent = goalPercent(goal);
   const amount = (value: number | string) => goal.unit === 'soles' ? moneyFromCents(cents(value)) : Number(value).toLocaleString('es-PE');
   const housing = /departamento|casa|vivienda|apartamento|piso|mudanza/i.test(goal.title);

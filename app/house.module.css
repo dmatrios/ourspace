@@ -1,0 +1,160 @@
+.room, .editor, .progress {
+  display: grid;
+  min-width: 0;
+  gap: .85rem;
+  color: var(--os-ink);
+  font-family: var(--os-font);
+}
+.screen, .room {
+  width: 100%;
+  max-width: 48rem;
+  margin-inline: auto;
+}
+.stage {
+  position: relative;
+  background: var(--os-accent-pale);
+  border-radius: var(--os-radius-card);
+  overflow: hidden;
+  box-shadow: var(--os-shadow-card);
+}
+.stage :global(.room-art) {
+  height: clamp(18rem, 89vw, 31rem);
+  width: 100%;
+}
+.stage :global(.room-preview-scene) { border: 0; border-radius: 0; }
+.stage[data-expanded=true] {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  border-radius: 0;
+}
+.stage[data-expanded=true] :global(.room-art) { height: 100dvh; }
+.tools {
+  position: absolute;
+  right: .7rem;
+  top: max(.7rem, env(safe-area-inset-top));
+  display: flex;
+  gap: .45rem;
+}
+.tools button { background: var(--os-glass); backdrop-filter: var(--os-glass-blur); }
+.presence {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .45rem;
+  padding: .55rem .7rem;
+  font-size: .9rem;
+}
+.presence strong { margin-right: auto; }
+.presence span {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  border-radius: var(--os-radius-pill);
+  padding: .45rem .65rem;
+  background: var(--os-accent-pale);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.presence i { flex: none; width: .65rem; height: .65rem; border-radius: 50%; background: var(--os-muted); }
+.presence span[data-online=true] i { background: var(--os-success); }
+.presence small { color: var(--os-muted); }
+.actions { display: grid; gap: .45rem; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.actions button, .garden button, .controls button {
+  border: var(--os-stroke);
+  border-radius: 1rem;
+  background: var(--os-surface);
+  color: var(--os-ink);
+  box-shadow: var(--os-shadow-card);
+  min-height: 44px;
+}
+.actions button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .3rem;
+  font-size: .84rem;
+  font-weight: 700;
+  padding: .55rem .35rem;
+  white-space: normal;
+}
+.actions button:last-child { grid-column: 1 / -1; }
+.actions svg { color: var(--os-accent); flex-shrink: 0; }
+.actions button:disabled { opacity: .62; }
+.garden { display: flex; align-items: center; gap: .65rem; color: var(--os-muted); font-size: .9rem; }
+.garden button { flex: none; }
+.progress h2 { margin: 0; font-weight: 800; font-size: 1.2rem; }
+.progress button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: .45rem;
+  padding: .2rem 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.progress progress { grid-column: 1 / -1; }
+.controls :global(.room-control-row) { display: grid; grid-template-columns: auto 1fr; gap: .5rem; }
+.controls :global(.d-pad) { grid-row: span 2; }
+.controls :global(.desk-button) { margin: 0; }
+.editor { width: 100%; max-width: 32rem; margin: auto; }
+.avatar {
+  height: clamp(14rem, 63vw, 18rem);
+  overflow: hidden;
+  border-radius: var(--os-radius-card);
+  background: radial-gradient(ellipse 23% 5% at 50% 83%, var(--os-accent-soft) 80%, transparent 100%), var(--os-accent-pale);
+}
+.avatar canvas { image-rendering: pixelated; }
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .55rem;
+  padding: 0;
+  margin: 0;
+  border: none;
+  min-width: 0;
+}
+.choices legend { font-weight: 700; margin-bottom: .55rem; }
+.choices button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .45rem;
+  min-height: 6.2rem;
+  padding: .65rem .25rem;
+  color: var(--os-ink);
+  background: var(--os-surface);
+  border: var(--os-stroke);
+  border-radius: 1rem;
+  font-size: .85rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.choices button[aria-pressed=true] { border-color: var(--os-accent); box-shadow: inset 0 0 0 1px var(--os-accent); }
+.choices button:disabled { color: var(--os-muted); background: var(--os-accent-pale); }
+.choices button:disabled > span { opacity: .55; }
+.selected { position: absolute; right: .25rem; top: .25rem; color: var(--os-on-accent); background: var(--os-accent); border-radius: 50%; padding: .2rem; }
+.swatch, .shirt { width: 2.5rem; height: 2.2rem; border-radius: .5rem; }
+.shirt {
+  border-radius: 0;
+  clip-path: polygon(0 15%, 15% 15%, 15% 0, 35% 0, 35% 10%, 65% 10%, 65% 0, 85% 0, 85% 15%, 100% 15%, 100% 55%, 81% 55%, 81% 100%, 19% 100%, 19% 55%, 0 55%);
+  box-shadow: inset 0 -.3rem #0002;
+}
+.editor > small { color: var(--os-muted); text-align: center; }
+@media (max-width: 390px) {
+  .actions button { flex-direction: column; }
+  .actions button:last-child { flex-direction: row; }
+  .controls :global(.room-control-row) { grid-template-columns: 1fr; }
+}
+@media (min-width: 48rem) {
+  .actions { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .actions button:last-child { grid-column: auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage[data-expanded=true], .editor { animation: enter .22s ease-out; }
+  .choices button { transition: border-color .18s, transform .18s; }
+  .choices button:active { transform: scale(.97); }
+  @keyframes enter { from { opacity: .55; transform: scale(.98); } }
+}

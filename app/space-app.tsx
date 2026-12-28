@@ -21,7 +21,9 @@ import type { HomeScope } from './home-data';
 import TaskDayAgenda from './task-day-agenda';
 import type { AgendaTask, TaskFields } from './agenda-task';
 import { AgendaLoading } from './agenda-board';
-import { CoupleHub, MoreHub } from './lavender-hubs';
+import { MoreHub } from './lavender-hubs';
+import { CoupleHub } from './couple-hub';
+import houseStyles from './house.module.css';
 import Appearance from './appearance';
 import { LavenderBrand, type MainTab } from './lavender-ui';
 import { WorkspaceHeader, WorkspaceDock } from './workspace-navigation';
@@ -648,13 +650,9 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
             if (task && (!task.space_id || canEditHome)) changeTaskStatus(task, task.completed ? 'pending' : 'done');
           }} />
       ) : tab === 'couple' ? (
-        <CoupleHub state={space?.state ?? null} goalCount={goals.length} onNavigate={openHubDestination}
-          onMissYou={() => {
-            if (space?.state !== 'paired') { setMessage('Vincúlense para enviarse un cariño.'); return; }
-            void client.rpc('send_miss_you', { space_key: space.id }).then(({ data, error }) => {
-              setMessage(error ? 'No se pudo enviar. Comprueba tu conexión.' : data === 'sent' ? 'Se lo enviamos a tu pareja ♥' : data === 'cooldown' ? 'Podrás enviar otro en 15 minutos.' : 'Comprueba que siguen vinculados.');
-            });
-          }} />
+        <CoupleHub key={space?.id ?? 'personal'} state={space?.state ?? null} spaceId={space?.id ?? null}
+          data={onboarding} goals={canEditHome ? goals : []} pending={homeTasks.length - completed}
+          client={client} userId={userId} today={today} revision={financeRevision} onNavigate={openHubDestination} />
       ) : tab === 'more' ? (
         <MoreHub onNavigate={openHubDestination} />
       ) : tab === 'appearance' ? (
@@ -704,20 +702,16 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
             navigate(tool, null, tool === 'courier' ? 'work' : undefined);
           }} />
       ) : tab === 'home' || tab === 'avatar' || tab === 'decor' ? (
-        <section className="house-screen">
-          <h1>{tab === 'avatar' ? 'Mi avatar' : tab === 'decor' ? 'Decoración' : hasHome ? 'Nuestra casa' : 'Crea su espacio'}</h1>
+        <section className={`house-screen ${houseStyles.screen}`}>
           {hasHome ? (
             <>
-              {tab === 'home' && <div className="house-progress">
-                <p role="status">{completed} de {homeTasks.length} tareas de la casa completadas</p>
-                {homeTasks.length > 0 && <progress aria-label="Progreso de tareas de la casa" value={completed} max={homeTasks.length} data-tone={completed === homeTasks.length ? 'done' : completed > 0 ? 'progress' : 'pending'} />}
-                {goals.length > 0 && <p>{overallGoalPercent(goals)}% de avance en metas compartidas</p>}
-              </div>}
-              <Room key={space.id} completed={completed} goalProgress={overallGoalPercent(goals)} goalCount={goals.length}
+              <Room key={space.id} completed={completed} totalTasks={homeTasks.length} goalProgress={overallGoalPercent(goals)} goalCount={goals.length}
                 palette={roomStyle?.palette ?? 'forest'} avatar={memberAvatar}
                 client={client} spaceId={space.id} userId={userId} ownerId={space.owner_id} paired={space.state === 'paired'}
-                canEdit={canEditHome} onAvatarChange={saveAvatar} openTasks={() => navigate('tasks')}
-                openGoals={() => navigate('goals')} view={tab} />
+                canEdit={canEditHome} onAvatarChange={saveAvatar} openTasks={() => openHubDestination('coupleTasks')}
+                openGoals={() => navigate('goals')} view={tab} onDecor={() => navigate('decor')}
+                names={[onboarding?.introductions.find(item => item.is_mine)?.display_name || 'Tú',
+                  onboarding?.introductions.find(item => !item.is_mine)?.display_name || 'Tu pareja']} />
               {tab === 'decor' && canEditHome && roomStyle && (
                 <section className="decor-palettes"><h2>Colores de la casa</h2><fieldset className="room-palettes" disabled={busy}>
                   <legend className="visually-hidden">Paleta de colores</legend>
@@ -837,7 +831,7 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
             <button type="button" onClick={() => navigate('home')}>Ir a Casa</button></div>}
         </section>
       ) : tab === 'story' ? (
-        <section className="story-screen lav-child">
+        <section className={`story-screen ${houseStyles.screen}`}>
           {onboardingError && <p role="status" className="notice">No se pudo cargar su historia. Revisa la conexión.</p>}
           {space && onboarding ? <CoupleOnboarding key={space.id} data={onboarding} paired={space.state === 'paired'}
             canEdit={canEditCoupleProfile} onSave={async (values) => {
@@ -845,7 +839,7 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
               if (error) throw error;
               await refresh();
               return data;
-            }} /> : <div className="panel"><h1>Su historia</h1><p>{space
+            }} /> : <div className="panel"><p>{space
               ? 'No se pudo cargar la presentación. Revisa la conexión.' : 'Crea tu espacio para empezar tu presentación.'}</p>
             <button type="button" onClick={() => navigate('home')}>Ir a Casa</button></div>}
         </section>

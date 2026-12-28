@@ -77,9 +77,9 @@
 .remaining span { font-weight: 500; }
 .list .movement > strong { color: var(--tone); overflow-wrap: anywhere; max-width: 40%; text-align: right; }
 .movement .icon { border-radius: 50%; color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, var(--os-surface)); }
-.home button.goal { display: grid; justify-items: start; gap: .55rem; padding: 1.1rem var(--inset); min-height: 8rem;
+button.goal { --inset: clamp(.75rem, 3.7vw, 1rem); display: grid; justify-items: start; gap: .55rem; padding: 1.1rem var(--inset); min-height: 8rem;
   text-align: left; background: var(--os-surface); color: var(--os-ink); border-radius: var(--os-radius-card); box-shadow: var(--os-shadow-card); overflow-wrap: anywhere; }
-.home button.goal[data-housing="true"] { background: linear-gradient(90deg, var(--os-surface), transparent 74%), url('/goal-home.webp') right center / cover; padding-right: 33%; }
+button.goal[data-housing="true"] { background: linear-gradient(90deg, var(--os-surface), transparent 74%), url('/goal-home.webp') right center / cover; padding-right: 33%; }
 .goal > span { font-size: .9375rem; font-weight: 600; }
 .progress { display: flex; align-items: center; gap: .6rem; width: min(100%, 13rem); white-space: nowrap; }
 .progress > progress { flex: 1; min-width: 0; }
@@ -87,7 +87,7 @@
   --income: color-mix(in srgb, var(--os-success) 54%, white);
   --expense: color-mix(in srgb, var(--os-danger) 54%, white);
 }
-:global(html[data-mantine-color-scheme="dark"]) .home button.goal[data-housing="true"] {
+:global(html[data-mantine-color-scheme="dark"]) button.goal[data-housing="true"] {
   background-image: linear-gradient(90deg, var(--os-surface) 25%, transparent 90%), url('/goal-home.webp');
 }
 @media (max-width: 365px) {

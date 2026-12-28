@@ -6,7 +6,7 @@ import { readHomeFinance, readHomeWork, type HomeScope, type HomeFinance, type H
 import { HomeView, type HomeAction, type HomeTask, type HomeTarget } from './home-view';
 import { ShoppingHomeSummary } from './shopping';
 import { StartShiftSheet, startCourierShift } from './start-shift-sheet';
-import { goalPercent, type SharedGoal } from './shared-goals';
+import { activeGoals, type SharedGoal } from './shared-goals';
 
 type Client = NonNullable<ReturnType<typeof connect>>;
 type Result<T> = T | 'error' | null;
@@ -58,8 +58,7 @@ export default function LavenderHome({ client, userId, spaceId, name, today, tas
     return () => { active = false; window.clearTimeout(timer); window.removeEventListener('focus', update); };
   }, [client, userId, today, scope, revision, financeRevision]);
 
-  const goal = goals.filter(g => g.space_id === spaceId && goalPercent(g) < 100)
-    .sort((a, b) => (a.due_on ?? '9999').localeCompare(b.due_on ?? '9999') || a.id.localeCompare(b.id))[0];
+  const goal = activeGoals(goals, spaceId)[0];
   function handleAction(action: HomeAction) {
     if (action !== 'shift') return onAction(action);
     if (!work || work === 'error' || !work.enabled || !work.vehicle || !work.platforms.length || work.state) {

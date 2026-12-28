@@ -1,24 +1,24 @@
 'use client';
 
 import Link from 'next/link';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AgendaPreview } from './agenda-preview';
 import { CourierPreview } from './courier-preview';
-import { CoupleHub, MoreHub } from './lavender-hubs';
+import { MoreHub } from './lavender-hubs';
+import { CouplePreview } from './couple-preview';
+import { HouseHeader } from './workspace-navigation';
 import Appearance from './appearance';
 import { HomeView, type HomeTask } from './home-view';
 import { summarizeHome, type HomeScope, type HomeMovement } from './home-data';
 import { StartShiftSheet } from './start-shift-sheet';
 import type { FinanceBudget } from '../lib/finance-plan';
-import { LavenderBrand, LavenderIcon, isHouseTab, LavenderTabBar, type MainTab } from './lavender-ui';
+import { LavenderBrand, LavenderIcon, isHouseTab, LavenderTabBar, type MainTab, type HouseTab } from './lavender-ui';
 import styles from './design/navigation.module.css';
 import { GlassButton } from './design/components';
 import { MovementHistory } from './movement-history';
 import MovementSheet, { type SheetRequest } from './movement-sheet';
 import { expenseRow, type Scope } from './movement-data';
 import { periodBounds } from '../lib/finance-plan';
-
-const RoomScenePreview = lazy(() => import('./room').then((module) => ({ default: module.RoomScenePreview })));
 
 // Only the public preview uses example records. The authenticated dashboard reads Supabase.
 const today = '2026-12-26';
@@ -46,6 +46,7 @@ export default function LavenderPreview() {
   const [sheet, setSheet] = useState<SheetRequest | null>(null);
   const rows = movements.map(item => expenseRow({ ...item, owner_id: 'demo', paid_by: 'demo' }, []))
     .filter(item => item.day >= period.start && item.day < period.end && (movementScope === 'all' || item.scope === movementScope));
+  const [house, setHouse] = useState<HouseTab>();
   const [detail, setDetail] = useState('');
   const [scope, setScope] = useState<HomeScope>('all');
   const [tasks, setTasks] = useState(exampleTasks);
@@ -58,6 +59,7 @@ export default function LavenderPreview() {
     return () => window.clearTimeout(timer);
   }, []);
   function selectTab(next: MainTab) {
+    setHouse(undefined);
     setTab(next); setDetail(''); setSheet(null);
     const url = new URL(window.location.href);
     if (next === 'overview') url.searchParams.delete('tab'); else url.searchParams.set('tab', next);
@@ -65,22 +67,29 @@ export default function LavenderPreview() {
     window.scrollTo(0, 0);
   }
   function openDetail(next: string) {
+    if (tab === 'couple' && isHouseTab(next)) {
+      setHouse(next);
+      setDetail('');
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (next === 'coupleTasks') { selectTab('planner'); return; }
+    if (next === 'coupleMovements') { setMovementScope('shared'); selectTab('movements'); return; }
     if (next === 'movements') { selectTab('movements'); return; }
     setDetail(next);
   }
   return <div className="shell lav-preview-shell"><a href="#contenido" className="skip-link">Ir al contenido</a>
-    {(tab !== 'movements' && tab !== 'courier' && tab !== 'planner' || detail) && <header className={styles.header}><LavenderBrand /><div className={styles.actions}>
+    {house && !detail ? <HouseHeader tab={house} onBack={() => setHouse(undefined)} onSettings={() => setDetail('appearance')} />
+      : tab === 'couple' && !detail ? <header className={styles.header}><LavenderBrand /><div className={styles.actions}>
+        <GlassButton variant="icon" aria-label="Chat" onClick={() => setDetail('Chat')}><LavenderIcon name="chat" /></GlassButton>
+        <GlassButton aria-label="Te extraño" onClick={() => setDetail('Te extraño')}><LavenderIcon name="heart" /></GlassButton>
+      </div></header> : (tab !== 'movements' && tab !== 'courier' && tab !== 'planner' || detail) && <header className={styles.header}><LavenderBrand /><div className={styles.actions}>
       <GlassButton variant="icon" aria-label="Notificaciones" onClick={() => setDetail('Notificaciones')}><LavenderIcon name="bell" /></GlassButton>
       <GlassButton variant="icon" aria-label="Perfil y opciones" onClick={() => selectTab('more')}><LavenderIcon name="profile" /></GlassButton>
     </div></header>}
     <main id="contenido">
       {detail ? <section className="lav-preview-detail"><button type="button" onClick={() => setDetail('')}>← Volver</button>
-        {detail === 'house-preview' ? <><h1>Nuestra casa</h1>
-          <p className="room-preview-intro">Mira la habitación, sus muebles y el jardín de metas. Esta vista es solo ilustrativa.</p>
-          <Suspense fallback={<div className="room-preview-loading" role="status">Preparando la casa…</div>}>
-            <RoomScenePreview />
-          </Suspense>
-          </> : detail === 'appearance' ? <Appearance /> : <><h1>{detail}</h1>
+        {detail === 'appearance' ? <Appearance /> : <><h1>{detail}</h1>
         <p>Este acceso abre el módulo existente al entrar a tu cuenta. La vista previa no guarda cambios.</p><Link href="/">Entrar a OurSpace</Link></>}</section>
       : tab === 'overview' ? <HomeView name="Daniel" today={today} month={month} onMonth={setMonth} scope={scope} onScope={setScope}
           canShare finance={summarizeHome(movements, budgets, [], month + '-26', scope)}
@@ -102,7 +111,7 @@ export default function LavenderPreview() {
           }}
           onTask={task => setTasks(items => items.map(item => item.id === task.id ? { ...item, completed: !item.completed } : item))}
           onRetry={() => setMonth(today.slice(0, 7))} />
-        : tab === 'couple' ? <CoupleHub state="paired" goalCount={2} onNavigate={openDetail} onMissYou={() => setDetail('Te extraño')} />
+        : tab === 'couple' ? <CouplePreview house={house} onOpen={openDetail} />
           : tab === 'movements' ? <MovementHistory today={today} scope={movementScope} onScope={setMovementScope}
             period={period} onPeriod={setPeriod} rows={rows} onRetry={() => setPeriod(periodBounds(today, 'month'))}
             onOpen={row => setSheet({ row })} onRegister={() => setSheet({ kind: 'expense', scope: movementScope === 'all' ? 'personal' : movementScope })}
@@ -116,6 +125,9 @@ export default function LavenderPreview() {
       {shiftOpen && <StartShiftSheet platforms={demoWork.platforms} odometer={demoWork.vehicle.odometer_km}
         onClose={() => setShiftOpen(false)} onStart={async () => { throw new Error('Para iniciar una jornada, entra a tu cuenta.'); }} />}
     </main>
-    <LavenderTabBar active={tab} onNavigate={destination => { if (!isHouseTab(destination)) selectTab(destination); }} />
+    <LavenderTabBar active={tab} house={house} onNavigate={destination => {
+      if (isHouseTab(destination)) openDetail(destination);
+      else selectTab(destination);
+    }} />
   </div>;
 }

@@ -110,3 +110,20 @@
   .brand { gap: var(--os-space-1); }
   .actions { gap: var(--os-space-1); }
 }
+.houseHeader {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: .35rem;
+  padding-block: max(.8rem, env(safe-area-inset-top)) 1rem;
+  margin: auto;
+  max-width: 48rem;
+}
+.houseHeader h1 {
+  font: 800 clamp(1rem, 5vw, 1.55rem)/1.1 var(--os-font);
+  text-align: center;
+  letter-spacing: -.04em;
+}
+.houseHeader button:first-child { justify-self: start; padding-inline: .55rem; gap: .15rem; font-size: .85rem; }
+.houseHeader button:last-child { justify-self: end; }
+.actions :global(.miss-you-send) { color: var(--os-on-accent); background: var(--os-accent); }

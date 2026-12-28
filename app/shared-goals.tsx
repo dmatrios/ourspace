@@ -25,6 +25,11 @@ export function goalPercent(goal: SharedGoal) {
   return Math.min(100, Math.round(Number(goal.current_value) / Number(goal.target_value) * 100));
 }
 
+export function activeGoals(goals: SharedGoal[], spaceId: string | null) {
+  return goals.filter(goal => goal.space_id === spaceId && goalPercent(goal) < 100)
+    .sort((a, b) => (a.due_on ?? '9999').localeCompare(b.due_on ?? '9999') || a.id.localeCompare(b.id));
+}
+
 export function overallGoalPercent(goals: SharedGoal[]) {
   return goals.length ? Math.round(goals.reduce((sum, goal) => sum + goalPercent(goal), 0) / goals.length) : 0;
 }

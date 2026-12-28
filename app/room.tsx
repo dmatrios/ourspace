@@ -3,8 +3,11 @@
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Group } from 'three';
-import { AppSelect, type AppSelectOption } from './ui-fields';
-import StatusBadge from './status-badge';
+import type { AppSelectOption } from './ui-fields';
+import { AvatarEditor } from './avatar-editor';
+import { HouseProgress, HouseStage, Presence } from './house-panel';
+import { LavenderIcon } from './lavender-ui';
+import styles from './house.module.css';
 import { defaultAvatar, type AvatarAppearance, type AvatarHairColor, type AvatarHairStyle, type AvatarOutfit, type MemberAvatar } from './avatar';
 import { connect } from '../lib/supabase';
 import { roomPalettes, type RoomPalette } from '../lib/room-style';
@@ -73,7 +76,7 @@ function PixelHome({ colors, completed }: { colors: typeof roomPalettes[RoomPale
   </group>;
 }
 
-export function RoomScenePreview() {
+export function RoomScenePreview({ appearance = defaultAvatar.appearance }: { appearance?: AvatarAppearance }) {
   const colors = roomPalettes.sunset;
   const partnerAppearance: AvatarAppearance = {
     silhouette: 'feminine', hair_style: 'long', hair_color: 'blonde', outfit: 'plum',
@@ -89,11 +92,10 @@ export function RoomScenePreview() {
         <PixelHome colors={colors} completed={2} />
         <GoalGarden percent={55} />
         <FurnitureScene items={defaultRoomItems} editing={false} selectedId={null} onSelect={() => undefined} openTasks={() => undefined} />
-        <Avatar destination={{ x: .16, z: 1.02 }} appearance={defaultAvatar.appearance} reducedMotion />
+        <Avatar destination={{ x: .16, z: 1.02 }} appearance={appearance} reducedMotion />
         <Avatar destination={{ x: .68, z: 1.02 }} appearance={partnerAppearance} reducedMotion />
       </Canvas>
     </div>
-    <p className="room-preview-caption">Una casa para compartir y personalizar juntos.</p>
   </div>;
 }
 
@@ -268,11 +270,35 @@ function insideRoom(x: number, z: number): Destination {
   return { x: Math.max(-1.12, Math.min(2.42, x)), z: Math.max(-0.88, Math.min(2.07, z)) };
 }
 
-export default function Room({ completed, goalProgress, goalCount, palette, avatar, client, spaceId, userId, ownerId,
-  paired, canEdit, onAvatarChange, openTasks, openGoals, view = 'home' }: {
-  completed: number; goalProgress: number; goalCount: number; palette: RoomPalette; avatar: MemberAvatar;
+export function RoomAvatarEditor({ avatar, onSave }: {
+  avatar: MemberAvatar; onSave: (appearance: AvatarAppearance) => Promise<void>;
+}) {
+  return <AvatarEditor avatar={avatar} onSave={onSave} options={{
+    silhouette: silhouetteOptions,
+    hair_style: (Object.keys(hairStyleLabels) as AvatarHairStyle[]).map(value => ({
+      value, label: hairStyleLabels[value], locked: avatar.progress.unlocked_hair_styles.includes(value) ? undefined : '7 días activos',
+    })),
+    hair_color: hairColorOptions.map(option => ({ ...option, color: hairColors[option.value as AvatarHairColor] })),
+    outfit: (Object.keys(outfitLabels) as AvatarOutfit[]).map(value => ({
+      value, label: outfitLabels[value], color: outfitColors[value],
+      locked: avatar.progress.unlocked_outfits.includes(value) ? undefined : 'Rol de reparto',
+    })),
+  }} render={appearance => <Canvas orthographic camera={{ position: [0, 1.4, 5], zoom: 175 }}
+    dpr={0.5} gl={{ antialias: false }} frameloop="demand" fallback={<span>La vista 3D requiere WebGL.</span>}>
+    <ambientLight intensity={1.45} />
+    <directionalLight position={[4, 7, 3]} intensity={2.1} />
+    <group position={[0, -.43, 0]}>
+      <Avatar destination={{ x: 0, z: 0 }} appearance={appearance} reducedMotion />
+    </group>
+  </Canvas>} />;
+}
+
+export default function Room({ completed, totalTasks, goalProgress, goalCount, palette, avatar, client, spaceId, userId, ownerId,
+  paired, canEdit, onAvatarChange, openTasks, openGoals, names, onDecor, view = 'home' }: {
+  completed: number; totalTasks: number; goalProgress: number; goalCount: number; palette: RoomPalette; avatar: MemberAvatar;
   client: Client; spaceId: string; userId: string; ownerId: string; paired: boolean; canEdit: boolean;
   onAvatarChange: (appearance: AvatarAppearance) => Promise<void>; openTasks: () => void; openGoals: () => void;
+  names: string[]; onDecor: () => void;
   view?: 'home' | 'avatar' | 'decor';
 }) {
   const colors = roomPalettes[palette];
@@ -292,8 +318,6 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
   const latestAppearance = useRef(avatar.appearance);
   const trackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [savingAppearance, setSavingAppearance] = useState(false);
-  const [appearanceMessage, setAppearanceMessage] = useState('');
   const [classicHouse, setClassicHouse] = useState(false);
 
   useEffect(() => {
@@ -454,26 +478,16 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
     interactionTimer.current = setTimeout(() => { setInteraction(null); setSelfSmall(false); setPartnerSmall(false); }, 3800);
   }
 
-  async function changeAppearance(field: keyof AvatarAppearance, value: string) {
-    if (savingAppearance) return;
-    const next = { ...avatar.appearance, [field]: value } as AvatarAppearance;
-    setSavingAppearance(true);
-    setAppearanceMessage('');
-    try {
-      await onAvatarChange(next);
-      setAppearanceMessage('Estilo guardado.');
-    } catch {
-      setAppearanceMessage('No se pudo guardar. Inténtalo de nuevo.');
-    } finally {
-      setSavingAppearance(false);
-    }
-  }
-
-  const hairstyleOptions = avatar.progress.unlocked_hair_styles.map((style) => ({ value: style, label: hairStyleLabels[style] }));
-  const outfitOptions = avatar.progress.unlocked_outfits.map((outfit) => ({ value: outfit, label: outfitLabels[outfit] }));
+  if (view === 'avatar') return <RoomAvatarEditor avatar={avatar} onSave={onAvatarChange} />;
 
   return (
-    <div className="room" style={{ backgroundColor: colors.background }}>
+    <div className={styles.room}>
+      {paired && <Presence names={names} status={liveStatus === 'connected' && !partner ? 'away' : liveStatus}
+        reconnect={() => {
+          setLiveStatus('connecting');
+          setConnectionAttempt(attempt => attempt + 1);
+        }} />}
+      <HouseStage onDecor={view === 'home' && canEdit ? onDecor : undefined}>
       <div className={`room-art${classicHouse ? ' room-art-classic' : ' room-art-new'}`} aria-hidden="true">
         <Canvas orthographic camera={{ position: [8, 7, 10], zoom: 47 }} dpr={0.55} gl={{ antialias: false }}
           frameloop="demand" fallback={<div className="room-fallback">La vista 3D requiere WebGL.</div>}>
@@ -510,22 +524,19 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
             selectedId={furniture.selectedId} onSelect={furniture.setSelectedId} openTasks={openTasks} />
         </Canvas>
       </div>
-      {paired && <div className="room-presence-status" role="status"><StatusBadge tone={liveStatus === 'error' ? 'urgent' : liveStatus === 'connecting' ? 'progress' : partner ? 'done' : 'neutral'}>{liveStatus === 'error' ? 'Reconectando la casa en vivo…'
-          : liveStatus === 'connecting' ? 'Conectando la casa en vivo…'
-            : partner ? 'Los dos están en la casa.' : 'Tu pareja no está en la casa ahora.'}</StatusBadge>
-        {liveStatus === 'error' && <button type="button" className="text-button" onClick={() => {
-          setLiveStatus('connecting'); setConnectionAttempt((attempt) => attempt + 1);
-        }}>Reconectar</button>}</div>}
-      {view === 'home' && paired && <div className="room-interactions" role="group" aria-label="Interactuar con tu pareja">
+      </HouseStage>
+      {view === 'home' && paired && <div className={styles.actions} role="group" aria-label="Interactuar con tu pareja">
         {interactions.map((item) => <button key={item.kind} type="button" className="secondary" disabled={!partner || liveStatus !== 'connected'}
-          onClick={() => interact(item.kind)}>{item.label}</button>)}
+          onClick={() => interact(item.kind)}><LavenderIcon name={item.kind === 'hands' ? 'people' : item.kind === 'chipotle' ? 'sparkles' : 'heart'} size={17} />{item.label}</button>)}
       </div>}
-      {view === 'home' && <div className="room-goals-status"><p>{goalCount > 0
+      {view === 'home' && <HouseProgress completed={completed} total={totalTasks} percent={goalProgress}
+        onTasks={openTasks} onGoals={openGoals} />}
+      {view === 'home' && <div className={styles.garden}><p>{goalCount > 0
         ? `Jardín de metas: ${goalProgress}% de avance conjunto. Las flores crecen con sus metas.`
         : 'Su jardín de metas aparecerá aquí cuando creen la primera meta.'}</p>
         <button type="button" className="secondary" onClick={openGoals}>Abrir metas</button></div>}
-      {view === 'decor' && canEdit && <div className="room-controls"><FurnitureControls state={furniture} /></div>}
-      {view === 'home' && <div className="room-controls"><div className="room-control-row">
+      {view === 'decor' && canEdit && <div className={styles.controls}><FurnitureControls state={furniture} /></div>}
+      {view === 'home' && <div className={styles.controls}><div className="room-control-row">
           <div className="d-pad" role="group" aria-label="Mover avatar" onKeyDown={(event) => {
           const direction = movement.find(({ key }) => key === event.key);
           if (!direction) return;
@@ -542,30 +553,6 @@ export default function Room({ completed, goalProgress, goalCount, palette, avat
             {classicHouse ? 'Ver la nueva casa' : 'Volver a la casa clásica'}
           </button>
         </div></div>}
-      {view === 'avatar' && <div className="room-controls"><section className="avatar-customization" aria-labelledby="avatar-customization-title">
-          <h2 id="avatar-customization-title">Personaliza tu avatar</h2>
-          <fieldset className="avatar-options" disabled={savingAppearance}>
-            <AppSelect label="Silueta" name="avatar-silhouette" value={avatar.appearance.silhouette}
-              options={silhouetteOptions} onValueChange={(value) => void changeAppearance('silhouette', value)} />
-            <AppSelect label="Largo y peinado" name="avatar-hair-style" value={avatar.appearance.hair_style}
-              options={hairstyleOptions} onValueChange={(value) => void changeAppearance('hair_style', value)} />
-            <AppSelect label="Color de cabello" name="avatar-hair-color" value={avatar.appearance.hair_color}
-              options={hairColorOptions} onValueChange={(value) => void changeAppearance('hair_color', value)} />
-            <div className="avatar-tone-picker"><strong>Tono de ropa</strong><div role="group" aria-label="Tono de ropa">
-              {outfitOptions.map((option) => <button key={option.value} type="button" className="avatar-tone secondary"
-                aria-label={option.label} aria-pressed={avatar.appearance.outfit === option.value}
-                onClick={() => void changeAppearance('outfit', option.value)}>
-                <span style={{ background: outfitColors[option.value as AvatarOutfit] }} aria-hidden="true" />{option.label}
-              </button>)}
-            </div></div>
-          </fieldset>
-          <p className="avatar-progress">{avatar.progress.completed_tasks} tareas completadas · {avatar.progress.active_days} días activos</p>
-          {avatar.progress.courier_enabled && <p className="avatar-progress">Skin de repartidor desbloqueada por tu rol de trabajo.</p>}
-          <ul className="avatar-unlocks">
-            <li aria-label={avatar.progress.active_days >= 7 ? 'Desbloqueado' : 'Bloqueado'}>{avatar.progress.active_days >= 7 ? '✓' : '🔒'} Cabello rizado · 7 días activos</li>
-          </ul>
-          {appearanceMessage && <p role="status">{appearanceMessage}</p>}
-        </section></div>}
     </div>
   );
 }
