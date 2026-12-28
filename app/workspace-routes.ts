@@ -24,7 +24,7 @@ export const navigationGroups: { label: string; items: { tab: WorkspaceTab; labe
 export const navigation = navigationGroups.flatMap((group) => group.items);
 
 export function mainDestination(tab: WorkspaceTab, origin: string | null): MainTab {
-  if (origin === 'couple' && ['tasks', 'taskNew', 'movements', 'movementHistory', 'shopping'].includes(tab)) return 'couple';
+  if (origin === 'couple' && ['planner', 'tasks', 'taskNew', 'movements', 'movementHistory', 'shopping'].includes(tab)) return 'couple';
   if (origin === 'planner' && ['tasks', 'taskNew', 'courierAgenda', 'courier'].includes(tab)) return 'planner';
   if (origin === 'movements' && tab === 'courier') return 'movements';
   switch (tab) {

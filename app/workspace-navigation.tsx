@@ -22,7 +22,7 @@ export function WorkspaceHeader({ tab, mainTab, navigate, client, userId, paired
     onSignOut: () => Promise<void>;
   }) {
   const root = mainTab === 'movements' ? 'movementHistory' : mainTab;
-  if (tab === 'movementHistory' || tab === 'movements' || tab === 'expenses' || tab === 'courier') return null;
+  if (tab === 'movementHistory' || tab === 'movements' || tab === 'expenses' || tab === 'courier' || tab === 'planner') return null;
   const showBack = tab !== root || tab === 'more';
   function goBack() {
     if (tab === 'courier' && mainTab === 'movements') navigate('movementHistory', null, 'work');

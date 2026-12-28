@@ -19,6 +19,8 @@ import type { DashboardQuickAction } from './home-dashboard';
 import LavenderHome from './lavender-home';
 import type { HomeScope } from './home-data';
 import TaskDayAgenda from './task-day-agenda';
+import type { AgendaTask, TaskFields } from './agenda-task';
+import { AgendaLoading } from './agenda-board';
 import { CoupleHub, MoreHub } from './lavender-hubs';
 import Appearance from './appearance';
 import { LavenderBrand, type MainTab } from './lavender-ui';
@@ -44,7 +46,7 @@ const CoupleLists = dynamic(() => import('./couple-lists'), { ssr: false, loadin
 const Reminders = dynamic(() => import('./reminders'), { ssr: false, loading: () => <LoadingState /> });
 const CourierWork = dynamic(() => import('./courier-work'), { ssr: false, loading: () => <GlassSkeleton label="Cargando Reparto" rows={[[42, 38, 25], [48, 100], [36, 65], [55, 50, 50], [115, 100]]} /> });
 const Shopping = dynamic(() => import('./shopping'), { ssr: false, loading: () => <LoadingState label="Cargando compras…" /> });
-const Planner = dynamic(() => import('./planner'), { ssr: false, loading: () => <LoadingState label="Cargando planificador…" /> });
+const Planner = dynamic(() => import('./planner'), { ssr: false, loading: () => <AgendaLoading /> });
 const FinancePlanning = dynamic(() => import('./finance-planning'), { ssr: false, loading: () => <LoadingState label="Cargando tus finanzas…" /> });
 const IncomeTarget = dynamic(() => import('./income-target'), { ssr: false, loading: () => <LoadingState label="Preparando tu plan…" /> });
 const DebtsAndFunds = dynamic(() => import('./debts-and-funds'), { ssr: false, loading: () => <LoadingState label="Cargando deudas y fondos…" /> });
@@ -443,6 +445,19 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
     });
   }
 
+  async function saveAgendaTask(fields: TaskFields, task?: AgendaTask, reload = true) {
+    if (fields.space_id && (!canEditHome || fields.space_id !== space?.id)) throw new Error('Permiso');
+    if (task && fields.space_id !== task.space_id) throw new Error('Ámbito');
+    const { space_id, title, ...details } = fields;
+    const result = task
+      ? await client.from('tasks').update({ ...details, ...(title !== task.title ? { title } : {}) })
+        .eq('id', task.id).select('id').maybeSingle()
+      : await client.from('tasks').insert({ owner_id: userId, space_id, title, ...details }).select('id').single();
+    if (result.error || !result.data) throw result.error ?? new Error('Tarea');
+    setMessage(task ? 'Tarea actualizada.' : 'Tarea guardada.');
+    if (reload) await Promise.all([refresh(), refreshAvatar().catch(() => setAvatarReadError(true))]);
+  }
+
   function addTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -456,12 +471,11 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
     const dueOn = newTaskDue;
     const requirements = String(data.get('requirements') ?? '').trim();
     void act(async () => {
-      const { error } = await client.from('tasks').insert({
-        title, owner_id: userId, space_id: taskScope === 'home' && canEditHome ? space?.id : null,
+      await saveAgendaTask({
+        title, space_id: taskScope === 'home' && canEditHome ? space?.id ?? null : null,
         priority: newTaskPriority, status: newTaskStatus, due_on: dueOn || null,
         due_time: dueOn ? newTaskTime || null : null, end_time: dueOn ? newTaskEndTime || null : null, requirements: requirements || null,
-      });
-      if (error) { if (error.code === '42501') { setMessage('No se pudo guardar la tarea porque este acceso todavía no está habilitado. Tu formulario se conserva para volver a intentarlo.'); return; } throw error; }
+      }, undefined, false);
       setNewTaskTime(''); setNewTaskEndTime(''); setNewTaskPriority('medium'); setNewTaskStatus('pending');
       setTaskView(!dueOn ? 'backlog' : newTaskTime ? 'calendar' : dueOn === today ? 'today' : dueOn === tomorrow ? 'tomorrow' : 'date');
       if (dueOn) setSelectedDate(dueOn);
@@ -539,7 +553,7 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
   }
   function navigate(destination: WorkspaceTab, action: DashboardQuickAction | null = null, scope?: Scope) {
     if (destination === 'tasks' || destination === 'taskNew') setSelectedTaskId(null);
-    if (destination === 'tasks') setTaskScopeFilter(scope === 'shared' ? 'shared' : 'all');
+    if (destination === 'tasks' || destination === 'planner') setTaskScopeFilter(scope === 'shared' ? 'shared' : 'all');
     if (destination === 'movements' || destination === 'movementHistory') setMovementScope(scope ?? 'all');
     else setMovementMonth(undefined);
     if (destination === 'courier' && scope === 'work') setMovementScope('work');
@@ -587,8 +601,8 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
     navigate(destination[action], action);
   }
   function openHubDestination(destination: string) {
-    if (destination === 'taskAgenda') { setTaskView('calendar'); setSelectedDate(limaDate(new Date())); navigate('tasks'); return; }
-    if (destination === 'coupleTasks') { setTaskScope('home'); setTaskView('backlog'); navigate('tasks', null, 'shared'); return; }
+    if (destination === 'taskAgenda') { navigate('planner'); return; }
+    if (destination === 'coupleTasks') { navigate('planner', null, 'shared'); return; }
     if (destination === 'coupleMovements') { navigate('movementHistory', null, 'shared'); return; }
     navigate(destination as WorkspaceTab);
   }
@@ -650,7 +664,12 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
           initialScope={mainTab === 'couple' ? 'shared' : 'personal'} />
       ) : tab === 'planner' ? (
         <Planner client={client} userId={userId} spaceId={space?.id ?? null} canShare={canEditHome} tasks={tasks}
-          onOpenTask={(id) => { navigate('tasks'); setSelectedTaskId(id); }}
+          initialScope={taskScopeFilter} onTaskSave={saveAgendaTask}
+          onToggle={id => {
+            const task = tasks.find(item => item.id === id);
+            if (task && (!task.space_id || canEditHome) && !busy) changeTaskStatus(task, task.completed ? 'pending' : 'done');
+          }}
+          onNavigate={destination => navigate(destination, null, taskScopeFilter === 'shared' ? 'shared' : undefined)}
           onOpenWork={(section) => navigate(section === 'agenda' ? 'courierAgenda' : 'courier', null, 'work')} />
       ) : tab === 'financePlanning' ? (
         <FinancePlanning revision={financeRevision} initialBudgets={Boolean(budgetShortcut)} newBudget={budgetShortcut === 'new'} initialScope={budgetScope} client={client} userId={userId} spaceId={space?.id ?? null} canShare={canEditHome}
@@ -987,6 +1006,7 @@ function Workspace({ client, userId, email, onSignOut }: { client: Client; userI
       <section className="panel calendar-panel" hidden={tab !== 'calendar' || !loaded}>
         <h1>Google Calendar</h1>
         <nav className="section-tabs" aria-label="Secciones de tareas">
+          <button type="button" className="secondary" onClick={() => navigate('planner')}>Volver a Agenda</button>
           <button type="button" className="secondary" onClick={() => navigate('tasks')}>Lista de tareas</button>
           <button type="button" className="secondary" onClick={() => navigate('taskNew')}>+ Nueva tarea</button>
         </nav>
