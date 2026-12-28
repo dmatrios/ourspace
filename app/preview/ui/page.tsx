@@ -1,4 +1,6 @@
 "use client";
+import '../../styles/tasks.css';
+import '../../styles/auth.css';
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -13,11 +15,14 @@ import TaskDayAgenda from "../../task-day-agenda";
 import { LoadingState, LoadError } from "../../load-state";
 import Appearance from "../../appearance";
 import { confirmAction } from "../../confirm-action";
+import { BottomSheet } from "../../design/bottom-sheet";
+import { EmptyState, GlassAmount, GlassButton, GlassCard, GlassProgress, GlassRow, GlassSkeleton } from "../../design/components";
 export default function UiPreview() {
   const [time, setTime] = useState("");
   const [status, setStatus] = useState("pending");
   const [day, setDay] = useState("2026-12-09");
   const [message, setMessage] = useState("");
+  const [sheetOpen, setSheetOpen] = useState(false);
   return (
     <div className="shell lav-child">
       <header className="topbar">
@@ -29,6 +34,15 @@ export default function UiPreview() {
           Revisión visual. Estos controles no guardan registros ni consultan
           datos de una cuenta.
         </p>
+        <GlassCard>
+          <h2>Componentes compartidos</h2>
+          <GlassRow label="Ingreso de ejemplo" value={<GlassAmount cents={12000} signed />} />
+          <GlassProgress label="Progreso de ejemplo" value={60} />
+          <GlassButton onClick={() => setSheetOpen(true)}>Abrir panel inferior</GlassButton>
+          {sheetOpen && <BottomSheet title="Vista previa" onClose={() => setSheetOpen(false)}>
+            <EmptyState>Sin registros para mostrar.</EmptyState>
+          </BottomSheet>}
+        </GlassCard>
         <form
           className="task-form"
           onSubmit={(event) => {
@@ -150,6 +164,7 @@ export default function UiPreview() {
         />
         <section>
           <h2>Estados de carga y recuperación</h2>
+          <GlassSkeleton label="Cargando movimientos" rows={[[24, 50, 20], [52, 12, 53, 24], [52, 12, 53, 24]]} />
           <LoadingState />
           <LoadError onRetry={() => setMessage("Reintento de ejemplo")} />
         </section>

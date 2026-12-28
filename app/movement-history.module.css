@@ -1,0 +1,103 @@
+.history {
+  display: grid;
+  gap: .95rem;
+  max-width: 36rem;
+  min-width: 0;
+  margin: auto;
+  color: var(--os-ink);
+  font-family: var(--os-font);
+  font-variant-numeric: tabular-nums;
+  --income: var(--os-success);
+  --expense: var(--os-danger);
+}
+:global(html[data-mantine-color-scheme="dark"]) .history {
+  --income: color-mix(in srgb, var(--os-success) 55%, white);
+  --expense: color-mix(in srgb, var(--os-danger) 55%, white);
+}
+.header { display: flex; align-items: center; gap: .4rem; }
+.header h1 { flex: 1; font-size: clamp(1.15rem, 5.7vw, 1.65rem); font-weight: 800; text-align: center; letter-spacing: -.04em; }
+.header button[aria-pressed="true"] { color: var(--os-on-accent); background: var(--os-accent); }
+.history input, .history select, .period {
+  color: inherit;
+  background: var(--os-surface);
+  border: var(--os-stroke);
+  border-radius: var(--os-radius-button);
+  padding: .55rem .75rem;
+  min-height: 2.9rem;
+  min-width: 0;
+  width: 100%;
+  font-size: 1rem;
+}
+.period { display: flex; align-items: center; gap: .5rem; padding-block: 0; }
+.history .period input[type="month"] { border: 0; padding: 0; background: transparent; flex: 1; }
+.filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.filters label { display: grid; gap: .25rem; font-size: .875rem; font-weight: 600; }
+.filters label:last-of-type, .tools { grid-column: 1 / -1; }
+.tools, .types, .results { display: flex; flex-wrap: wrap; gap: .45rem; align-items: center; }
+.tools button, .types button, .history button.link {
+  font-size: .875rem;
+  box-shadow: none;
+  min-height: 2.75rem;
+  border: var(--os-stroke);
+  color: var(--os-ink);
+  background: var(--os-accent-pale);
+  padding: .4rem .85rem;
+  border-radius: var(--os-radius-pill);
+}
+.history button.link { border: none; background: transparent; color: var(--os-focus); padding: .15rem; }
+.results { justify-content: space-between; font-size: .875rem; }
+.types button[aria-pressed="true"] { background: var(--os-accent); color: var(--os-on-accent); }
+.summary { gap: .5rem; padding: .85rem; }
+.summary small { color: var(--os-muted); font-size: .875rem; }
+.totals { display: grid; grid-template-columns: 1fr 1fr; }
+.totals > div { display: flex; gap: .6rem; align-items: center; min-width: 0; }
+.totals > div + div { padding-left: .65rem; border-left: var(--os-stroke); }
+.totals span { display: grid; min-width: 0; font-size: .875rem; }
+.totals strong { color: var(--tone); font-size: clamp(1rem, 4.8vw, 1.25rem); letter-spacing: -.03em; }
+.history [data-kind="income"] { --tone: var(--income); }
+.history [data-kind="expense"] { --tone: var(--expense); }
+.history [data-kind="cash"] { --tone: var(--os-focus); }
+.totals svg, .icon {
+  color: var(--tone);
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tone) 12%, transparent);
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: .55rem;
+}
+.day h2 { padding: .45rem .75rem; font-weight: 800; font-size: 1.075rem; background: var(--os-accent-pale); border-radius: .75rem; }
+.day button.row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: .75rem;
+  text-align: left;
+  align-items: center;
+  min-height: 3.8rem;
+  padding: .55rem .65rem;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+.day button.row + button { border-top: var(--os-stroke); }
+.row > span { display: grid; }
+.row small { color: var(--os-muted); font-weight: 500; font-size: .825rem; }
+.row > strong { color: var(--tone); font-size: 1rem; text-align: right; max-width: 9rem; }
+.history button.register { font-weight: 700; min-height: 3rem; }
+@media (max-width: 370px) {
+  .header { gap: .2rem; }
+  .header button { width: 2.5rem; }
+  .totals svg { width: 1.7rem; height: 1.7rem; padding: .25rem; }
+  .totals > div, .day button.row { gap: .4rem; }
+  .row > strong { font-size: .925rem; max-width: 7rem; }
+  .types button { padding-inline: .6rem; }
+  .filters { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .types button, .day button.row { transition: background-color 150ms, color 150ms, transform 150ms; }
+  .day button.row:active { transform: scale(.985); }
+}

@@ -1,4 +1,6 @@
 'use client';
+import './styles/income-target.css';
+import './styles/finance.css';
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { connect } from '../lib/supabase';

@@ -1,0 +1,35 @@
+.courier-onboarding { gap: 1.25rem; }
+
+.courier-onboarding-hero { display: grid; gap: .55rem; padding: clamp(1rem, 3vw, 1.5rem); border: 1px solid var(--os-border); border-radius: 22px; background: linear-gradient(135deg, var(--os-card-start), var(--os-card-end)); box-shadow: 0 10px 26px color-mix(in srgb, var(--os-accent) 9%, transparent); }
+
+.courier-onboarding-hero h1 { color: var(--os-ink); }
+
+.courier-onboarding-hero .dashboard-eyebrow { color: var(--os-accent); }
+
+.courier-onboarding-hero p { color: var(--os-muted); }
+
+.courier-onboarding-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .55rem; margin: 0; padding: 0; list-style: none; }
+
+.courier-onboarding-steps li { display: flex; align-items: center; gap: .55rem; min-width: 0; padding: .6rem; border: 1px solid var(--os-border); border-radius: 15px; background: var(--os-surface); color: var(--os-muted); font-size: .83rem; }
+
+.courier-onboarding-steps li > span { display: grid; flex: none; place-items: center; width: 1.65rem; height: 1.65rem; border: 1px solid currentColor; border-radius: 50%; font-weight: 800; }
+
+.courier-onboarding-steps li[data-current='true'] { border-color: var(--os-accent); background: var(--os-accent-soft); color: var(--os-ink); }
+
+.courier-onboarding-steps li[data-complete='true'] { border-color: var(--os-border); background: var(--os-accent-pale); color: var(--os-focus); }
+
+.courier-onboarding-stage { display: grid; justify-items: start; gap: .85rem; width: min(100%, 40rem); padding: clamp(1rem, 3vw, 1.5rem); border: 1px solid var(--os-border); border-radius: 22px; background: var(--os-surface); box-shadow: 0 10px 26px color-mix(in srgb, var(--os-ink) 6%, transparent); }
+
+.courier-onboarding-stage > .courier-form, .courier-onboarding-stage > .app-select-field, .courier-onboarding-stage > .form-more { width: 100%; }
+
+.courier-onboarding-stage > p { max-width: 36rem; }
+
+.courier-onboarding-actions { display: flex; flex-wrap: wrap; gap: .3rem .75rem; padding-top: .6rem; border-top: 1px solid var(--os-border); }
+
+@media (max-width: 600px) {
+  .courier-onboarding-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.courier-onboarding-hero, .courier-onboarding-stage { box-shadow: 0 8px 24px color-mix(in srgb, var(--os-ink) 6%, transparent); }
+
+.courier-onboarding-steps li[data-current='true'] { color: var(--os-ink); }

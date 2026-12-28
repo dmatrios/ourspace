@@ -1,0 +1,35 @@
+.stack, .form {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  color: var(--os-ink);
+  font-family: var(--os-font);
+}
+.form[hidden] { display: none; }
+.scope { display: grid; gap: .4rem; }
+.stack p[role="alert"] { color: var(--os-danger); }
+.stack h3 { font-size: 1.25rem; font-weight: 700; }
+.actions, .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.actions button:only-child { grid-column: 1 / -1; }
+.stack :global(.mantine-InputWrapper-label) { font-weight: 700; font-size: 1rem; margin-bottom: .3rem; }
+.stack :global(.mantine-Input-input) { min-height: 3rem; font-size: 1rem; }
+.stack .amount :global(.mantine-Input-input) {
+  padding-left: 3.1rem !important;
+  font-size: clamp(2rem, 9vw, 3rem);
+  line-height: 1;
+  font-weight: 800;
+  border: 0;
+  background: transparent;
+  height: 4rem;
+  letter-spacing: -.04em;
+  font-variant-numeric: tabular-nums;
+}
+.stack .amount :global(.mantine-Input-section) { font-size: 2rem; width: 3rem; font-weight: 800; color: var(--os-ink); }
+.stack .amount input::-webkit-inner-spin-button { appearance: none; }
+.value { font-size: 2rem; letter-spacing: -.035em; }
+.form button.link { color: var(--os-focus); background: transparent; box-shadow: none; border: 0; padding: .25rem; font-size: .875rem; }
+.form button[type="submit"] { min-height: 3.25rem; font-weight: 700; }
+@media (max-width: 360px) {
+  .fields { grid-template-columns: 1fr; }
+  .stack :global(.mantine-SegmentedControl-label) { font-size: .825rem; padding-inline: .15rem; }
+}

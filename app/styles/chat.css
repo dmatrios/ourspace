@@ -1,0 +1,55 @@
+.couple-chat { display: grid; gap: .85rem; }
+
+.chat-messages { display: grid; align-content: start; gap: .7rem; min-height: 14rem; max-height: min(58vh, 34rem); overflow-y: auto; list-style: none; margin: 0; padding: .85rem; border: 2px solid var(--wood); background: #f0e7c7; }
+
+.chat-messages li { display: grid; gap: .35rem; width: fit-content; max-width: min(86%, 36rem); padding: .65rem .8rem; border: 2px solid var(--wood); background: #fffaf0; overflow-wrap: anywhere; }
+
+.chat-messages .chat-mine { justify-self: end; border-color: var(--green); background: #e7e8c8; }
+
+.chat-messages .chat-partner { justify-self: start; }
+
+.chat-messages li > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .75rem; }
+
+.chat-messages time { color: var(--muted); font-size: .8rem; }
+
+.chat-messages p { margin: 0; white-space: pre-wrap; }
+
+.chat-compose { display: grid; gap: .5rem; }
+
+.chat-compose textarea { width: 100%; min-height: 3.25rem; resize: vertical; }
+
+.chat-compose > div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
+
+.chat-compose > div > button { margin-left: auto; }
+
+.chat-status { width: fit-content; }
+
+.chat-compose span { color: var(--muted); font-size: .85rem; }
+
+.lav-child .chat-compose { border-color: var(--os-border); border-radius: 18px; background: var(--os-accent-pale); color: var(--os-ink); }
+
+.lav-child .chat-compose { padding: 1rem; }
+
+.lav-child .chat-messages { display: grid; gap: .7rem; margin: 0; padding: 0; list-style: none; }
+
+.lav-child .chat-compose { gap: .8rem; }
+
+.lav-child .chat-compose button { border: 0; border-radius: 14px; background: var(--os-accent); color: var(--os-on-accent); box-shadow: none; }
+
+.lav-child .chat-status { margin: 0; }
+
+.lav-child .chat-messages { max-height: min(58vh, 34rem); overflow-y: auto; padding: .4rem; }
+
+.lav-child .chat-messages li { max-width: 88%; padding: .75rem .9rem; border: 1px solid var(--os-border); border-radius: 18px; background: var(--os-accent-pale); color: var(--os-ink); }
+
+.lav-child .chat-messages .chat-mine { justify-self: end; border-color: var(--os-accent); background: var(--os-accent); color: var(--os-on-accent); }
+
+.lav-child .chat-messages .chat-mine p, .lav-child .chat-messages .chat-mine time { color: var(--os-on-accent); }
+
+.lav-child .chat-messages li > div { display: flex; justify-content: space-between; gap: .7rem; font-size: .8rem; }
+
+.lav-child .chat-compose { display: grid; }
+
+.lav-child .chat-compose > div { display: flex; justify-content: space-between; align-items: center; gap: .6rem; }
+
+.lav-child .chat-messages .chat-partner { justify-self: start; }

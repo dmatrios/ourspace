@@ -1,5 +1,9 @@
 'use client';
+import './styles/story.css';
 
+import { GlassButton, GlassCard } from './design/components';
+import { LavenderIcon } from './lavender-ui';
+import styles from './couple.module.css';
 import { AppDateInput, AppInput, AppLabel, AppTextarea } from './ui-fields';
 
 import { useRef, useState, type FormEvent } from 'react';
@@ -59,6 +63,40 @@ function startDraft(data: CoupleOnboardingData): Draft {
     long_goals: mine?.long_goals ?? '',
     started_on: data.relationship_since ?? '',
   };
+}
+
+export function Relationship({ data, paired, onOpen }: {
+  data: CoupleOnboardingData | null; paired: boolean; onOpen?: () => void;
+}) {
+  const names = data?.introductions.map(person => person.display_name) ?? [];
+  const date = data?.relationship_since;
+  const content = <>
+    <span className={styles.initials} aria-hidden="true">
+      {(names.length ? names : ['']).map((name, index) => <b key={index}>{Array.from(name)[0]?.toUpperCase() || <LavenderIcon name="people" />}</b>)}
+    </span>
+    <span className={styles.names}>
+      <strong>{names.join(' y ') || 'Nuestra historia'}</strong>
+      {date && paired && <span>{timeTogether(date, limaDay.format(new Date()))}</span>}
+      {date && !onOpen && <small>Desde el {dateLabel.format(new Date(date))}</small>}
+    </span>
+  </>;
+  return onOpen ? <button type="button" className={styles.relationship} onClick={onOpen}>
+    {content}<span className={styles.historyLink}>Nuestra historia <LavenderIcon name="chevron" size={14} /></span>
+  </button> : <GlassCard className={styles.relationship}>{content}</GlassCard>;
+}
+
+export function StoryProfiles({ data, paired }: { data: CoupleOnboardingData; paired: boolean }) {
+  return <>
+    <Relationship data={data} paired={paired} />
+    {data.introductions.map(person => <details key={String(person.is_mine)} className={styles.profile} open>
+      <summary><LavenderIcon name="profile" />{person.display_name}<LavenderIcon name="down" size={16} /></summary>
+      <dl>
+        {([['heart', 'Gustos e intereses', person.interests], ['goal', 'Metas a corto plazo', person.short_goals],
+          ['book', 'Metas a largo plazo', person.long_goals]] as const).map(([icon, label, value]) =>
+          <div key={label}><LavenderIcon name={icon} /><dt>{label}</dt><dd>{value || 'Por completar'}</dd></div>)}
+      </dl>
+    </details>)}
+  </>;
 }
 
 export default function CoupleOnboarding({ data, paired, canEdit, onSave }: {
@@ -133,7 +171,7 @@ export default function CoupleOnboarding({ data, paired, canEdit, onSave }: {
   }
 
   return (
-    <section className="couple-onboarding" aria-label="Su historia">
+    <section className={draft && canEdit ? "couple-onboarding" : styles.stack} aria-label="Su historia">
       {draft && canEdit ? (
         <form className="stack" onSubmit={submit}>
           <div className="onboarding-heading">
@@ -186,29 +224,14 @@ export default function CoupleOnboarding({ data, paired, canEdit, onSave }: {
           </div>
         </form>
       ) : (
-        <div className="stack">
-          <h2 ref={heading} tabIndex={-1}>Su historia</h2>
+        <>
+          <h2 className="visually-hidden" ref={heading} tabIndex={-1}>Nuestra historia</h2>
           {feedback && <p role="status">{feedback}</p>}
-          {data.relationship_since && <p>
-            {paired && <><strong>{timeTogether(data.relationship_since, today)}</strong> · </>}
-            Desde el <time dateTime={data.relationship_since}>{dateLabel.format(new Date(data.relationship_since))}</time>
-          </p>}
-          {data.introductions.length > 0 && <ul className="introductions">
-            {data.introductions.map(({ is_mine, display_name, interests, short_goals, long_goals }) => (
-              <li key={is_mine ? 'mine' : 'partner'}>
-                <h3>{display_name}</h3>
-                {(interests || short_goals || long_goals) && <dl>
-                  {interests && <><dt>Gustos e intereses</dt><dd>{interests}</dd></>}
-                  {short_goals && <><dt>Metas a corto plazo</dt><dd>{short_goals}</dd></>}
-                  {long_goals && <><dt>Metas a largo plazo</dt><dd>{long_goals}</dd></>}
-                </dl>}
-              </li>
-            ))}
-          </ul>}
-          {canEdit && <button type="button" className="secondary onboarding-edit" onClick={open}>
+          <StoryProfiles data={data} paired={paired} />
+          {canEdit && <GlassButton variant="secondary" onClick={open}>
             {mine ? 'Editar mi presentación' : 'Completar mi presentación'}
-          </button>}
-        </div>
+          </GlassButton>}
+        </>
       )}
     </section>
   );

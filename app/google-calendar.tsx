@@ -3,58 +3,68 @@
 import { useEffect, useRef, useState } from 'react';
 import AppToast from './app-toast';
 import StatusBadge from './status-badge';
+import { agendaZone, localInstant } from '../lib/agenda-time';
 import { useGoogleCalendarAuth } from './google-calendar-auth';
 
-type CalendarTask = { id: string; title: string; due_on: string | null; due_time: string | null; end_time: string | null; requirements: string | null; completed: boolean };
-type CalendarEvent = {
-  id: string; summary?: string; description?: string; start?: { dateTime?: string }; end?: { dateTime?: string };
-  extendedProperties?: { private?: { ourspace_task?: string } };
+export type CalendarTask = { space_id?: string | null; id: string; title: string; due_on: string | null; due_time: string | null; end_time: string | null; requirements: string | null; completed: boolean };
+export type CalendarEvent = { etag?: string; status?: string; recurringEventId?: string; organizer?: { self?: boolean };
+  id: string; summary?: string; description?: string; start?: { dateTime?: string; date?: string }; end?: { dateTime?: string; date?: string };
+  extendedProperties?: { private?: { ourspace_task?: string; ourspace_user?: string; ourspace_shift_plan?: string; ourspace_version?: string } };
 };
 
-const endpoint = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+export const endpoint = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
-async function calendarRequest<T>(token: string, url: string, method = 'GET', body?: unknown): Promise<T> {
+export async function calendarRequest<T>(token: string, url: string, method = 'GET', body?: unknown, etag?: string): Promise<T> {
   const response = await fetch(url, {
-    method, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    method, headers: { ...(etag ? { 'If-Match': etag } : {}), Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!response.ok) throw new Error(response.status === 401 ? 'expired' : `calendar-${response.status}`);
   return response.status === 204 ? undefined as T : await response.json() as T;
 }
 
-function eventBody(task: CalendarTask, userId: string) {
-  const start = taskStart(task);
-  return {
+export function eventBody(task: CalendarTask, userId: string) {
+  const zone = agendaZone(userId);
+  const start = taskStart(task, zone);
+  const body = {
     id: `a${task.id.replaceAll('-', '')}`,
     summary: `Our Space · ${task.title}`,
     description: task.requirements ? `Qué hace falta: ${task.requirements}` : 'Tarea de Our Space',
-    start: { dateTime: start.toISOString(), timeZone: 'America/Lima' },
-    end: { dateTime: taskEnd(task, start).toISOString(), timeZone: 'America/Lima' },
+    start: { dateTime: start.toISOString(), timeZone: zone },
+    end: { dateTime: taskEnd(task, start, zone).toISOString(), timeZone: zone },
     reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 30 }] },
     extendedProperties: { private: { ourspace_user: userId, ourspace_task: task.id } },
   };
+  return { ...body, extendedProperties: { private: { ...body.extendedProperties.private, ourspace_version: version(body) } } };
 }
 
-function taskStart(task: CalendarTask): Date {
-  return new Date(`${task.due_on}T${task.due_time?.slice(0, 5) ?? '09:00'}:00-05:00`);
+export function version(event: CalendarEvent) {
+  const value = JSON.stringify([event.summary, event.description, Date.parse(event.start?.dateTime ?? ''), Date.parse(event.end?.dateTime ?? '')]);
+  let hash = 0;
+  for (const letter of value) hash = Math.imul(hash, 31) + letter.charCodeAt(0) | 0;
+  return String(hash);
 }
 
-function taskEnd(task: CalendarTask, start: Date): Date {
+function taskStart(task: CalendarTask, zone: string): Date {
+  return new Date(localInstant(task.due_on!, task.due_time?.slice(0, 5) ?? '09:00', zone));
+}
+
+function taskEnd(task: CalendarTask, start: Date, zone: string): Date {
   return task.end_time && task.due_on
-    ? new Date(`${task.due_on}T${task.end_time.slice(0, 5)}:00-05:00`)
+    ? new Date(localInstant(task.due_on, task.end_time.slice(0, 5), zone))
     : new Date(start.getTime() + 15 * 60_000);
 }
 
-function calendarFile(tasks: CalendarTask[]): string {
+function calendarFile(tasks: CalendarTask[], zone: string): string {
   const escape = (value: string) => value.replaceAll('\\', '\\\\').replaceAll('\r', '').replaceAll('\n', '\\n')
     .replaceAll(',', '\\,').replaceAll(';', '\\;');
   const stamped = new Date().toISOString().replaceAll('-', '').replaceAll(':', '').replace(/\.\d{3}/, '');
   const events = tasks.filter((task) => !task.completed && task.due_on).map((task) => {
-    const start = taskStart(task);
+    const start = taskStart(task, zone);
     const stamp = (date: Date) => date.toISOString().replaceAll('-', '').replaceAll(':', '').replace(/\.\d{3}/, '');
     return ['BEGIN:VEVENT', `UID:${task.id}@ourspace`, `DTSTAMP:${stamped}`,
-      `DTSTART:${stamp(start)}`, `DTEND:${stamp(taskEnd(task, start))}`, `SUMMARY:${escape(`Our Space · ${task.title}`)}`,
+      `DTSTART:${stamp(start)}`, `DTEND:${stamp(taskEnd(task, start, zone))}`, `SUMMARY:${escape(`Our Space · ${task.title}`)}`,
       `DESCRIPTION:${escape(task.requirements ?? 'Tarea de Our Space')}`,
       'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escape(task.title)}`, 'TRIGGER:-PT30M', 'END:VALARM', 'END:VEVENT'].join('\r\n');
   });
@@ -75,22 +85,29 @@ async function syncEvents(token: string, userId: string, tasks: CalendarTask[]):
   } while (pageToken);
 
   const active = new Set<string>();
+  let conflicts = 0;
   for (const task of tasks) {
-    if (task.completed || !task.due_on) continue;
+    if (task.space_id || task.completed || !task.due_on) continue;
     const event = eventBody(task, userId);
     active.add(event.id);
     const found = existing.get(event.id);
+    if (found && (found.extendedProperties?.private?.ourspace_task !== task.id || !found.etag)) { conflicts++; continue; }
     if (!found) {
       await calendarRequest(token, endpoint, 'POST', event);
-    } else if (found.summary !== event.summary || found.description !== event.description
-      || new Date(found.start?.dateTime ?? '').getTime() !== new Date(event.start.dateTime).getTime()
-      || new Date(found.end?.dateTime ?? '').getTime() !== new Date(event.end.dateTime).getTime()) {
-      await calendarRequest(token, `${endpoint}/${encodeURIComponent(event.id)}`, 'PATCH', event);
+    } else if (version(found) !== version(event)) {
+      if (found.extendedProperties?.private?.ourspace_version !== version(found)) { conflicts++; continue; }
+      await calendarRequest(token, `${endpoint}/${encodeURIComponent(event.id)}`, 'PATCH', event, found.etag);
+    } else if (!found.extendedProperties?.private?.ourspace_version) {
+      await calendarRequest(token, `${endpoint}/${encodeURIComponent(event.id)}`, 'PATCH', { extendedProperties: event.extendedProperties }, found.etag);
     }
   }
   for (const event of existing.values()) {
-    if (!active.has(event.id)) await calendarRequest(token, `${endpoint}/${encodeURIComponent(event.id)}`, 'DELETE');
+    const link = event.extendedProperties?.private;
+    const task = tasks.find(item => item.id === link?.ourspace_task);
+    if (!active.has(event.id) && event.etag && task && !task.space_id && link?.ourspace_version === version(event))
+      await calendarRequest(token, `${endpoint}/${encodeURIComponent(event.id)}`, 'DELETE', undefined, event.etag);
   }
+  if (conflicts) throw new Error('conflict');
   return active.size;
 }
 
@@ -101,7 +118,7 @@ export default function GoogleCalendar({ userId, tasks, dataReady = false, activ
   const [syncing, setSyncing] = useState(false);
   const [message, setMessage] = useState('');
   const lastSync = useRef('');
-  const fingerprint = JSON.stringify(tasks.map(({ id, title, due_on, due_time, end_time, requirements, completed }) =>
+  const fingerprint = agendaZone(userId) + JSON.stringify(tasks.filter(task => !task.space_id).map(({ id, title, due_on, due_time, end_time, requirements, completed }) =>
     [id, title, due_on, due_time, end_time, requirements, completed]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
 
   useEffect(() => {
@@ -116,6 +133,8 @@ export default function GoogleCalendar({ userId, tasks, dataReady = false, activ
       if (error instanceof Error && error.message === 'expired') {
         expire();
         setMessage('La sesión de Google caducó. Vuelve a conectar el calendario.');
+      } else if (error instanceof Error && error.message === 'conflict') {
+        setMessage('Hay cambios en Google. Revisa los eventos vinculados en Agenda antes de sincronizar.');
       } else setMessage('No se pudieron sincronizar las tareas. Revisa los permisos de Calendar y vuelve a intentar.');
       lastSync.current = key;
     }).finally(() => setSyncing(false));
@@ -132,7 +151,7 @@ export default function GoogleCalendar({ userId, tasks, dataReady = false, activ
   }
 
   function downloadCalendar() {
-    const file = new Blob([calendarFile(tasks)], { type: 'text/calendar;charset=utf-8' });
+    const file = new Blob([calendarFile(tasks.filter(task => !task.space_id), agendaZone(userId))], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(file);
     const link = document.createElement('a');
     link.href = url; link.download = 'our-space-tareas.ics'; link.click();
@@ -144,9 +163,9 @@ export default function GoogleCalendar({ userId, tasks, dataReady = false, activ
     <section className="calendar-connect" aria-labelledby="calendar-connect-title">
       <h2 id="calendar-connect-title">Google Calendar</h2>
       <StatusBadge tone={!clientId ? 'pending' : syncing || !ready ? 'progress' : token ? 'done' : 'paused'}>{!clientId ? 'Pendiente de configurar' : syncing ? 'Sincronizando' : !ready ? 'Conectando' : token ? 'Conectado' : 'Sin conectar'}</StatusBadge>
-      <p>Al conectar tu cuenta, las actividades pendientes de OurSpace se reflejan en tu calendario principal con su horario y un aviso 30 minutos antes. Tu pareja conecta su propia cuenta. La conexión se renueva al volver a entrar.</p>
+      <p>Al sincronizar, tus tareas personales pendientes con fecha se reflejan en tu calendario principal. Los eventos de Google son privados. Las tareas compartidas quedan en OurSpace.</p>
       {!clientId ? <div className="calendar-actions"><p>La sincronización automática aún necesita el cliente OAuth de Google.</p>
-        <button type="button" className="secondary" disabled={!tasks.some((task) => !task.completed && task.due_on)} onClick={downloadCalendar}>
+        <button type="button" className="secondary" disabled={!tasks.some((task) => !task.space_id && !task.completed && task.due_on)} onClick={downloadCalendar}>
           Descargar tareas para Google Calendar (.ics)
         </button></div> : <div className="calendar-actions">
         {!token ? <button type="button" className="secondary" disabled={!ready} onClick={() => { setMessage(''); setSyncEnabled(true); connect(); }}>

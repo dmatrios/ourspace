@@ -1,0 +1,61 @@
+.table-scroll { overflow-x: auto; max-width: 100%; border: 2px solid var(--wood); }
+
+.data-table { width: 100%; min-width: 42rem; border-collapse: collapse; text-align: left; }
+
+.data-table th, .data-table td { padding: .7rem; border-bottom: 1px solid #d9c79a; vertical-align: top; }
+
+.data-table th { background: #e7e8c8; }
+
+.data-table td small { display: block; color: var(--muted); }
+
+.data-table .numeric { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+@media (max-width: 42rem) {
+  .table-scroll { overflow: visible; border: 0; }
+  .data-table { display: block; min-width: 0; background: transparent; }
+  .data-table thead { display: none; }
+  .data-table tbody { display: grid; gap: .65rem; }
+  .data-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem .7rem; padding: .75rem; border: 2px solid var(--wood); background: #fffaf0; }
+  .data-table tbody td { display: block; min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; }
+  .data-table tbody td::before { content: attr(data-label); display: block; margin-bottom: .15rem; color: var(--muted); font-size: .76rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  .data-table tbody td[data-label="Acciones"] { grid-column: 1 / -1; border-top: 1px solid #d9c79a; padding-top: .4rem; }
+  .data-table tbody td.numeric { text-align: left; white-space: normal; }
+}
+
+.lav-child .data-table { border: 0; border-radius: 16px; background: var(--os-surface); color: var(--os-ink); }
+
+.lav-child .data-table th { border-color: var(--os-border); background: var(--os-accent-pale); color: var(--os-ink); }
+
+.lav-child .data-table td { border-color: var(--os-border); color: var(--os-ink); }
+
+.lav-child .data-table td small { color: var(--os-muted); }
+
+.lav-child .table-scroll { overflow: hidden; border: 1px solid var(--os-border); border-radius: 16px; }
+
+.data-table tbody tr {
+  border-color: var(--os-border);
+  border-radius: 18px;
+  background-color: var(--os-surface);
+  color: var(--os-ink);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--os-ink) 6%, transparent);
+}
+
+.data-table tbody tr, .data-table tbody td[data-label="Acciones"] { border-color: var(--os-border); }
+
+.data-table tbody tr { border-width: 1px; background: var(--os-surface); }
+
+.lav-child .table-scroll { max-width:100%; overflow-x:auto; }
+
+.lav-child .data-table { width:100%; min-width:0; table-layout:fixed; }
+
+.lav-child .data-table th, .lav-child .data-table td { overflow-wrap:anywhere; white-space:normal; }
+
+.lav-child .data-table td[data-label='Acciones'] { display:flex; flex-wrap:wrap; gap:.4rem; }
+
+.lav-child .data-table td[data-label='Acciones'] button { white-space:normal; max-width:100%; }
+
+@media (max-width:42rem) {
+  .lav-child .data-table { display:block; table-layout:auto; }
+  .lav-child .data-table tbody, .lav-child .data-table tr { width:100%; min-width:0; }
+  .lav-child .table-scroll { overflow:visible; border:0; }
+}

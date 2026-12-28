@@ -1,4 +1,5 @@
 'use client';
+import './styles/shopping.css';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { connect } from '../lib/supabase';

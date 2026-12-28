@@ -1,0 +1,112 @@
+.card {
+  display: grid;
+  gap: var(--os-space-3);
+  min-width: 0;
+  padding: var(--os-space-4);
+  background: var(--os-surface);
+  color: var(--os-ink);
+  border: var(--os-stroke);
+  border-radius: var(--os-radius-card);
+  box-shadow: var(--os-shadow-card);
+  overflow-wrap: anywhere;
+}
+.empty { justify-items: center; text-align: center; }
+.empty p { color: var(--os-muted); }
+.skeleton > div { display: grid; gap: .65rem; }
+.skeleton > div > div { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.skeleton :global(.mantine-Skeleton-root)::before { background: var(--os-accent-pale); }
+.skeleton :global(.mantine-Skeleton-root)::after { background: var(--os-accent-soft); }
+@media (prefers-reduced-motion: no-preference) {
+  button.button:not(:disabled) { transition: transform 140ms ease-out, color 140ms, background-color 140ms; }
+  button.button:not(:disabled):active { transform: scale(.97); }
+  .progress::-webkit-progress-value { transition: width 180ms ease-out; }
+  .progress::-moz-progress-bar { transition: width 180ms ease-out; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton :global(.mantine-Skeleton-root)::after { animation: none; }
+  .selector .indicator { transition: none; }
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--os-space-3);
+  min-height: var(--os-control-height);
+  color: var(--os-ink);
+}
+.row > div { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.row small { font-size: var(--os-type-small); color: var(--os-muted); }
+.amount { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-align: end; }
+.amount[data-sign="1"] { color: var(--os-success); }
+.amount[data-sign="-1"] { color: var(--os-danger); }
+:global(html[data-mantine-color-scheme="dark"]) .amount[data-sign="1"] {
+  color: color-mix(in srgb, var(--os-success) 55%, white);
+}
+:global(html[data-mantine-color-scheme="dark"]) .amount[data-sign="-1"] {
+  color: color-mix(in srgb, var(--os-danger) 55%, white);
+}
+button.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--os-space-2);
+  min-height: var(--os-control-height);
+  padding: var(--os-space-3) var(--os-space-4);
+  border: var(--os-stroke);
+  border-radius: var(--os-radius-button);
+  color: var(--os-on-accent);
+  background: var(--os-accent);
+  box-shadow: var(--os-shadow-card);
+  line-height: 1.2;
+}
+button.button[data-variant="secondary"], button.button[data-variant="icon"] {
+  background: var(--os-glass);
+  color: var(--os-ink);
+  -webkit-backdrop-filter: var(--os-glass-blur);
+  backdrop-filter: var(--os-glass-blur);
+}
+button.button[data-variant="icon"] {
+  width: var(--os-control-height);
+  flex: none;
+  padding: 0;
+  border-radius: var(--os-radius-pill);
+}
+button.button[data-variant="danger"] { background: var(--os-danger); color: var(--os-on-danger); }
+@media (hover: hover) {
+  button.button:not(:disabled):hover { color: var(--os-on-accent); filter: brightness(.96); }
+  button.button[data-variant="danger"]:hover { color: var(--os-on-danger); }
+  button.button[data-variant="secondary"]:hover, button.button[data-variant="icon"]:hover { color: var(--os-ink); }
+}
+.selector {
+  padding: var(--os-space-1);
+  border: var(--os-stroke);
+  border-radius: var(--os-radius-button);
+  background: var(--os-accent-pale);
+  box-shadow: var(--os-shadow-card);
+}
+.selector .label {
+  min-height: var(--os-control-height);
+  padding: var(--os-space-2);
+  display: grid;
+  place-items: center;
+  color: var(--os-ink);
+  font-size: .9375rem;
+  font-weight: 650;
+}
+.selector .label[data-active] { color: var(--os-on-accent); }
+.selector .indicator { background: var(--os-accent); border-radius: 12px; }
+.progress {
+  --fill: var(--os-accent);
+  width: 100%;
+  height: .6rem;
+  border: 0;
+  border-radius: var(--os-radius-pill);
+  background: var(--os-accent-soft);
+  overflow: hidden;
+  accent-color: var(--fill);
+}
+.progress[data-color="success"] { --fill: var(--os-success); }
+.progress[data-color="warning"] { --fill: var(--os-warning); }
+.progress[data-color="danger"] { --fill: var(--os-danger); }
+.progress::-webkit-progress-bar { background: var(--os-accent-soft); }
+.progress::-webkit-progress-value { background: var(--fill); border-radius: var(--os-radius-pill); }
+.progress::-moz-progress-bar { background: var(--fill); border-radius: var(--os-radius-pill); }

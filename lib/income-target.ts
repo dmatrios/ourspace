@@ -20,18 +20,32 @@ type WorkPause = { shift_id: string; started_at: string; ended_at: string | null
 export type WorkTargetData = { earnings: WorkEarning[]; confirmations: WorkConfirmation[]; expenses: WorkExpense[];
   fuel: WorkFuel[]; categories: WorkCategory[]; shifts: WorkShift[]; pauses: WorkPause[] };
 
-const limaDay = (timestamp: string) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Lima',
-  year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(timestamp));
+const limaDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Lima',
+  year: 'numeric', month: '2-digit', day: '2-digit' });
+export const limaDay = (timestamp: string) => limaDate.format(new Date(timestamp));
 const overlap = (start: string, end: string | null, lower: number, upper: number) =>
   Math.max(0, Math.min(end ? Date.parse(end) : upper, upper) - Math.max(Date.parse(start), lower));
 
+export function earningGross(item: WorkEarning) {
+  return cents(item.reported_amount) + (item.tips_included ? 0 : cents(item.tips))
+    + (item.bonuses_included ? 0 : cents(item.bonuses));
+}
+
+export function recognizedEarnings<E extends WorkEarning, C extends WorkConfirmation>(data: { earnings: E[]; confirmations: C[] }) {
+  const confirmed = new Set(data.confirmations.map(item => item.platform_id + ':' + item.earned_on));
+  return {
+    confirmations: data.confirmations,
+    earnings: data.earnings.filter(item => !confirmed.has(item.platform_id + ':' + item.earned_on)),
+  };
+}
+
 export function workTargetActual(data: WorkTargetData, start: string, end: string, now: string) {
   const within = (day: string) => day >= start && day < end;
-  const confirmed = new Set(data.confirmations.map((item) => `${item.platform_id}:${item.earned_on}`));
-  const gross = data.confirmations.filter((item) => within(item.earned_on)).reduce((sum, item) => sum + cents(item.confirmed_amount), 0)
-    + data.earnings.filter((item) => within(item.earned_on) && !confirmed.has(`${item.platform_id}:${item.earned_on}`))
-      .reduce((sum, item) => sum + cents(item.reported_amount) + (item.tips_included ? 0 : cents(item.tips))
-        + (item.bonuses_included ? 0 : cents(item.bonuses)), 0);
+  const recognized = recognizedEarnings(data);
+  const gross = recognized.confirmations.filter(item => within(item.earned_on))
+    .reduce((sum, item) => sum + cents(item.confirmed_amount), 0)
+    + recognized.earnings.filter(item => within(item.earned_on))
+      .reduce((sum, item) => sum + earningGross(item), 0);
   const operationalCategories = new Set(data.categories.filter((item) => item.kind === 'operational').map((item) => item.id));
   const operational = data.expenses.filter((item) => within(limaDay(item.occurred_at)) && operationalCategories.has(item.category_id))
     .reduce((sum, item) => sum + cents(item.amount), 0);

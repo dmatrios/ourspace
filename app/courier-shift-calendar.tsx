@@ -1,4 +1,5 @@
 'use client';
+import './styles/courier-calendar.css';
 
 import { AppCheckbox, AppInput, AppLabel, AppTimeInput, AppSelect } from './ui-fields';
 
@@ -12,6 +13,8 @@ type Platform = { id: string; name: string; active: boolean };
 type Shift = { id: string; status: string };
 export type ShiftPlan = {
   id: string;
+  series_id?: string | null;
+  series_exception?: boolean;
   platform_id: string;
   scheduled_start_at: string;
   scheduled_end_at: string;
@@ -111,40 +114,12 @@ function changeMonth(value: string, distance: number) {
   return date.toISOString().slice(0, 7);
 }
 
-export default function CourierShiftCalendar({ client, userId, platforms, plans, shifts, unavailable, activeShift, onSaved, onStartPlan }: {
-  client: Client;
-  userId: string;
-  platforms: Platform[];
-  plans: ShiftPlan[];
-  shifts: Shift[];
-  unavailable: boolean;
-  activeShift: boolean;
-  onSaved: () => Promise<void>;
-  onStartPlan: (plan: ShiftPlan) => void;
+export function usePlanSync({ client, userId, platforms, plans, unavailable, onSaved }: {
+  client: Client; userId: string; platforms: Platform[]; plans: ShiftPlan[]; unavailable: boolean; onSaved: () => Promise<void>;
 }) {
-  const today = limaParts(new Date()).date;
-  const [month, setMonth] = useState(today.slice(0, 7));
-  const [selectedDate, setSelectedDate] = useState(today);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [platformId, setPlatformId] = useState(platforms.find((item) => item.active)?.id ?? '');
-  const [startTime, setStartTime] = useState('18:00');
-  const [endTime, setEndTime] = useState('22:00');
-  const [googleSyncEnabled, setGoogleSyncEnabled] = useState(false);
-  const [reminderMinutes, setReminderMinutes] = useState(30);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const { token: googleToken, expire: expireGoogle } = useGoogleCalendarAuth();
   const syncRunning = useRef(false);
   const verifiedEvents = useRef<{ token: string | null; plans: Map<string, string> }>({ token: null, plans: new Map() });
-  const days = useMemo(() => calendarMonth(month), [month]);
-  const plansByDate = useMemo(() => plans.reduce<Record<string, ShiftPlan[]>>((all, plan) => {
-    const key = limaParts(new Date(plan.scheduled_start_at)).date;
-    all[key] = [...(all[key] ?? []), plan];
-    return all;
-  }, {}), [plans]);
-  const selectedPlans = plansByDate[selectedDate] ?? [];
-  const selectedLabel = dateLabel.format(new Date(`${selectedDate}T12:00:00Z`));
-  const { ready: googleReady, token: googleToken, connect: connectGoogle, expire: expireGoogle, error: googleError } = useGoogleCalendarAuth();
-
   useEffect(() => {
     if (!googleToken || unavailable || syncRunning.current) return;
     if (verifiedEvents.current.token !== googleToken) {
@@ -186,8 +161,10 @@ export default function CourierShiftCalendar({ client, userId, platforms, plans,
             continue;
           }
           let event = existing;
+          if (!event && plan.google_sync_status === 'synced') throw new Error('conflict');
           if (!event) event = await googleRequest<GoogleEvent>(googleToken, googleEndpoint, 'POST', body);
           else if (!matchesPlanEvent(event, body)) {
+            if (plan.google_sync_status === 'synced') throw new Error('conflict');
             event = await googleRequest<GoogleEvent>(googleToken, `${googleEndpoint}/${encodeURIComponent(id)}`, 'PATCH', body);
           }
           const { error } = await client.from('courier_shift_plans').update({ google_event_id: event.id,
@@ -208,6 +185,42 @@ export default function CourierShiftCalendar({ client, userId, platforms, plans,
     };
     void sync().catch(() => undefined).finally(() => { syncRunning.current = false; });
   }, [googleToken, unavailable, plans, client, userId, platforms, onSaved, expireGoogle]);
+
+}
+
+export default function CourierShiftCalendar({ client, userId, platforms, plans, shifts, unavailable, activeShift, onSaved, onStartPlan }: {
+  client: Client;
+  userId: string;
+  platforms: Platform[];
+  plans: ShiftPlan[];
+  shifts: Shift[];
+  unavailable: boolean;
+  activeShift: boolean;
+  onSaved: () => Promise<void>;
+  onStartPlan: (plan: ShiftPlan) => void;
+}) {
+  const today = limaParts(new Date()).date;
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [selectedDate, setSelectedDate] = useState(today);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [platformId, setPlatformId] = useState(platforms.find((item) => item.active)?.id ?? '');
+  const [startTime, setStartTime] = useState('18:00');
+  const [endTime, setEndTime] = useState('22:00');
+  const [googleSyncEnabled, setGoogleSyncEnabled] = useState(false);
+  const [reminderMinutes, setReminderMinutes] = useState(30);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const days = useMemo(() => calendarMonth(month), [month]);
+  const plansByDate = useMemo(() => plans.reduce<Record<string, ShiftPlan[]>>((all, plan) => {
+    const key = limaParts(new Date(plan.scheduled_start_at)).date;
+    all[key] = [...(all[key] ?? []), plan];
+    return all;
+  }, {}), [plans]);
+  const selectedPlans = plansByDate[selectedDate] ?? [];
+  const selectedLabel = dateLabel.format(new Date(`${selectedDate}T12:00:00Z`));
+  const { ready: googleReady, token: googleToken, connect: connectGoogle, error: googleError } = useGoogleCalendarAuth();
+
+  usePlanSync({ client, userId, platforms, plans, unavailable, onSaved });
 
   function resetForm(date = selectedDate) {
     setEditingId(null); setPlatformId(platforms.find((item) => item.active)?.id ?? '');

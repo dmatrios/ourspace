@@ -1,4 +1,5 @@
 'use client';
+import './styles/chat.css';
 import { LoadingState, LoadError } from './load-state';
 
 import { AppLabel, AppTextarea } from './ui-fields';

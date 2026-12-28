@@ -1,17 +1,21 @@
 'use client';
+import './styles/appearance.css';
 
 import { defaultCustomPalette, useAppTheme, type AppTheme } from './ui-provider';
 import { AppField, AppInput } from './ui-fields';
 import { contrast } from '../lib/palette';
+import { useMantineColorScheme } from '@mantine/core';
+import { GlassSelector } from './design/components';
 
 const choices: { id: AppTheme; name: string; description: string }[] = [
   { id: 'lavender', name: 'Lavanda', description: 'El estilo original de OurSpace' },
-  { id: 'ocean', name: 'Océano', description: 'Azules suaves y fondo claro' },
+  { id: 'ocean', name: 'Océano', description: 'Azules suaves' },
   { id: 'rose', name: 'Rosa', description: 'Tonos cálidos y delicados' },
 ];
 
 export default function Appearance() {
   const { theme, setTheme, customPalette, setCustomPalette } = useAppTheme();
+  const { colorScheme, setColorScheme } = useMantineColorScheme();
   const updateColor = (key: keyof typeof customPalette, value: string) => setCustomPalette({ ...customPalette, [key]: value });
   const warnings = [
     contrast(customPalette.ink, customPalette.canvas) < 4.5 && 'El texto necesita más contraste con el fondo.',
@@ -21,6 +25,9 @@ export default function Appearance() {
   ].filter(Boolean);
   return <section className="lav-appearance">
     <div className="lav-page-heading"><h1>Apariencia</h1><p>Elige los colores de tu espacio. Puedes cambiarlos cuando quieras.</p></div>
+    <GlassSelector label="Modo de color" value={colorScheme === 'dark' ? 'dark' : 'light'}
+      options={[{ value: 'light', label: 'Claro' }, { value: 'dark', label: 'Oscuro' }]}
+      onChange={setColorScheme} />
     <div className="lav-appearance-options" role="group" aria-label="Colores de la aplicación">
       {choices.map((choice) => <button type="button" key={choice.id} data-palette={choice.id}
         aria-pressed={theme === choice.id} onClick={() => setTheme(choice.id)}>

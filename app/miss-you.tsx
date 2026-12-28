@@ -1,4 +1,5 @@
 'use client';
+import './styles/notifications.css';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AppToast from './app-toast';
@@ -12,7 +13,7 @@ const dateTime = new Intl.DateTimeFormat('es-PE', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Lima',
 });
 
-export default function MissYou({ client, spaceId, userId, onOpen }: { client: Client; spaceId: string; userId: string; onOpen?: () => void }) {
+export default function MissYou({ client, spaceId, userId, onOpen, hideSend = false, hideInbox = false }: { hideInbox?: boolean; hideSend?: boolean; client: Client; spaceId: string; userId: string; onOpen?: () => void }) {
   const [signals, setSignals] = useState<Signal[]>([]);
   const [activity, setActivity] = useState<Activity[]>([]);
   const [seenActivity, setSeenActivity] = useState<string[]>([]);
@@ -147,12 +148,12 @@ export default function MissYou({ client, spaceId, userId, onOpen }: { client: C
   ].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 12);
 
   return <div className="header-notifications" ref={rootRef}>
-    <button type="button" className="miss-you-send" aria-label="Enviar un te extraño" title="Enviar un te extraño"
-      disabled={busy} onClick={() => void send()}>♥</button>
-    <button type="button" className="notification-trigger secondary" aria-label={`Notificaciones${unread ? `, ${unread} nuevas` : ''}`}
+    {!hideSend && <button type="button" className="miss-you-send" aria-label="Enviar un te extraño" title="Enviar un te extraño"
+      disabled={busy} onClick={() => void send()}>♥</button>}
+    {!hideInbox && <button type="button" className="notification-trigger secondary" aria-label={`Notificaciones${unread ? `, ${unread} nuevas` : ''}`}
       aria-expanded={open} aria-controls="notification-inbox" onClick={toggleInbox}>
       <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" strokeLinejoin="miter"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
-      {unread > 0 && <b>{unread}</b>}</button>
+      {unread > 0 && <b>{unread}</b>}</button>}
     <section id="notification-inbox" className="notification-inbox" aria-label="Notificaciones recientes"
       data-open={open} aria-hidden={!open} inert={!open}>
       <div className="notification-heading"><strong>Notificaciones</strong><button type="button" className="text-button" onClick={() => setOpen(false)}>Cerrar</button></div>

@@ -1,4 +1,5 @@
 'use client';
+import './styles/courier-reports.css';
 
 import { useState } from 'react';
 import type { connect } from '../lib/supabase';
@@ -58,8 +59,8 @@ async function fingerprint(file: File) {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export default function CourierCloseImport({ client, platform, weekStart, onSaved }: {
-  client: Client; platform: Platform; weekStart: string; onSaved: () => Promise<void>;
+export default function CourierCloseImport({ client, platform, weekStart, onSaved, onBusy }: {
+  client: Client; platform: Platform; weekStart: string; onSaved: () => Promise<void>; onBusy?: (busy: boolean) => void;
 }) {
   const [kind, setKind] = useState<ImportKind>('activity');
   const [entries, setEntries] = useState<DayEntry[]>([]);
@@ -78,7 +79,7 @@ export default function CourierCloseImport({ client, platform, weekStart, onSave
     if (!file) return;
     if (!file.type.startsWith('image/')) { setMessage('Elige una captura en formato de imagen.'); return; }
     if (file.size > 12 * 1024 * 1024) { setMessage('La captura debe pesar menos de 12 MB.'); return; }
-    setReading(true); setProgress(0);
+    setReading(true); setProgress(0); onBusy?.(true);
     try {
       setHash(await fingerprint(file));
       const { createWorker, PSM } = await import('tesseract.js');
@@ -96,12 +97,12 @@ export default function CourierCloseImport({ client, platform, weekStart, onSave
     } catch {
       setEntries(kind === 'activity' ? Array.from({ length: 7 }, (_, index) => ({ day: shiftDay(weekStart, index), amount: '', source: '', confidence: null })) : []);
       setMessage('No se pudo leer la captura. Puedes escribir los valores manualmente antes de confirmar.');
-    } finally { setReading(false); }
+    } finally { setReading(false); onBusy?.(false); }
   }
 
   async function save() {
     if (!hash) { setMessage('Selecciona una captura para continuar.'); return; }
-    setSaving(true); setMessage('');
+    setSaving(true); setMessage(''); onBusy?.(true);
     try {
       if (kind === 'activity') {
         const rows = entries.filter((entry) => entry.amount.trim() !== '');
@@ -125,7 +126,7 @@ export default function CourierCloseImport({ client, platform, weekStart, onSave
       }
       await onSaved();
     } catch { setMessage('No se pudo guardar. Comprueba tu conexión e inténtalo de nuevo.'); }
-    finally { setSaving(false); }
+    finally { setSaving(false); onBusy?.(false); }
   }
 
   return <section className="courier-close-import" aria-labelledby="courier-close-import-title">

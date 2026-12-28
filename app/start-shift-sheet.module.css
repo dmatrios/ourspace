@@ -1,0 +1,19 @@
+.form { display: grid; gap: 1.15rem; }
+.form fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+.form legend { padding: 0; margin-bottom: .6rem; font-weight: 700; }
+.platforms { display: grid; grid-template-columns: repeat(auto-fit, minmax(4.35rem, 1fr)); gap: .45rem; }
+.platforms button {
+  flex-direction: column;
+  min-width: 0;
+  padding: .7rem .2rem;
+  min-height: 4.25rem;
+  overflow-wrap: anywhere;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.form :global(.mantine-InputWrapper-label) { font-size: 1rem; font-weight: 700; margin-bottom: .4rem; }
+.form :global(.mantine-Input-input) { padding-left: 3.1rem !important; height: 3.15rem; min-height: 3.15rem; font-size: 1.25rem; font-weight: 600; }
+.form :global(.mantine-Input-section) { color: var(--os-muted); width: 2.65rem; }
+.form > button { margin-top: 1rem; min-height: 3.15rem; font-size: 1.125rem; font-weight: 700; }
+.form p { text-align: center; font-size: .9375rem; }
+.form p[role="alert"] { color: var(--os-danger); }

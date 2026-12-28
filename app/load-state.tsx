@@ -1,16 +1,17 @@
 "use client";
+import { GlassButton, GlassCard } from "./design/components";
 export function LoadingState({
   label = "Cargando tu espacio…",
 }: {
   label?: string;
 }) {
   return (
-    <div className="app-loading" role="status" aria-busy="true">
+    <GlassCard className="app-loading" role="status" aria-busy="true">
       <span className="visually-hidden">{label}</span>
       <div className="lav-skeleton app-loading-heading" aria-hidden="true" />
       <div className="lav-skeleton" aria-hidden="true" />
       <div className="lav-skeleton" aria-hidden="true" />
-    </div>
+    </GlassCard>
   );
 }
 export function LoadError({
@@ -23,19 +24,18 @@ export function LoadError({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="app-load-error" role="alert">
+    <GlassCard className="app-load-error" role="alert">
       <p>
         {children ??
           "No pudimos actualizar los datos. Tus registros siguen guardados."}
       </p>
-      <button
-        type="button"
-        className="secondary"
+      <GlassButton
+        variant="secondary"
         disabled={busy}
         onClick={onRetry}
       >
         {busy ? "Reintentando…" : "Reintentar"}
-      </button>
-    </div>
+      </GlassButton>
+    </GlassCard>
   );
 }

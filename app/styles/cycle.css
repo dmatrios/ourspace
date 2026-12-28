@@ -1,0 +1,54 @@
+.cycle-calendar { gap: 1rem; }
+
+.cycle-estimate { padding: .75rem; border: 1px solid var(--wood); background: #f0e7c7; }
+
+.cycle-mantine-calendar { width: 100%; padding: .5rem; border: 1px solid #d9c79a; background: #fffaf0; }
+
+.cycle-mantine-calendar .cycle-recorded { border-radius: 12px; background: var(--os-accent-soft); color: var(--os-ink); font-weight: 700; }
+
+.cycle-mantine-calendar .cycle-predicted { outline: 2px dashed var(--os-focus); outline-offset: -4px; }
+
+.cycle-key { display: flex; gap: 1.4rem; font-size: .85rem; }
+
+.cycle-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: .7rem; }
+
+.cycle-notes { grid-column: 1 / -1; }
+
+@media (max-width: 42rem) {
+  .cycle-form { grid-template-columns: 1fr; }
+  .cycle-notes { grid-column: 1; }
+}
+
+.cycle-estimate, .cycle-mantine-calendar {
+  border-color: var(--os-border);
+  border-radius: 18px;
+  background-color: var(--os-surface);
+  color: var(--os-ink);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--os-ink) 6%, transparent);
+}
+
+.cycle-estimate { background: var(--os-accent-pale); }
+
+.cycle-mantine-calendar { border-color: var(--os-border); }
+
+.cycle-mantine-calendar { padding: .7rem; }
+
+.cycle-mantine-calendar .mantine-Calendar-day {
+  min-height: 2.65rem;
+  border-radius: 12px;
+  color: var(--os-ink);
+}
+
+.cycle-mantine-calendar .mantine-Calendar-day[data-selected] { background: var(--os-accent); color: var(--os-on-accent); }
+
+.cycle-mantine-calendar .cycle-recorded { border-radius: 12px; background: var(--os-accent-soft); color: var(--os-ink); }
+
+.cycle-mantine-calendar .cycle-predicted { outline-color: var(--os-focus); }
+
+.cycle-key { flex-wrap: wrap; color: var(--os-muted); }
+
+.cycle-mantine-calendar { width:100%; max-width:30rem; justify-self:center; }
+
+.cycle-mantine-calendar .mantine-Calendar-day { height:44px; max-height:44px; aspect-ratio:auto; }
+
+.cycle-mantine-calendar .mantine-Calendar-month { width:100%; }

@@ -1,4 +1,5 @@
 'use client';
+import './styles/task-agenda.css';
 
 import { useState } from 'react';
 import { Calendar } from '@mantine/dates';
